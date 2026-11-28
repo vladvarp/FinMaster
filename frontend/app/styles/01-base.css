@@ -1360,8 +1360,44 @@ html[data-theme="dark"] .line-note textarea { background: #1b2538; color: var(--
   border: 0;
 }
 .order-sort-menu { min-width: 250px; }
-.order-sort-menu .btn { display: flex; align-items: center; gap: 10px; text-align: left; }
-.order-sort-menu .btn span { display: inline-flex; width: 20px; justify-content: center; color: var(--accent); font-weight: 750; }
+.order-sort-menu .btn {
+  display: grid !important;
+  grid-template-columns: 20px minmax(0, 1fr);
+  width: 100%;
+  align-items: center;
+  justify-content: stretch !important;
+  gap: 10px;
+  text-align: left !important;
+}
+.order-sort-menu .btn .sort-icon,
+.order-sort-menu .btn .sort-symbol {
+  grid-column: 1;
+  grid-row: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  width: 20px;
+  height: 20px;
+  color: var(--accent);
+}
+.order-sort-menu .btn .sort-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+.order-sort-menu .btn .sort-label {
+  grid-column: 2;
+  grid-row: 1;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  justify-self: start;
+  text-align: left !important;
+}
+.order-sort-menu .btn.active .sort-label { color: #fff !important; }
+.order-sort-menu .btn.active .sort-icon,
+.order-sort-menu .btn.active .sort-symbol { color: #fff !important; }
 #btn-line-filter { gap: 0; }
 #btn-line-filter svg { margin: 0; }
 .work-pill {
