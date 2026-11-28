@@ -51,6 +51,8 @@
   const LS_REPORT_VIEWS = "finmaster.reportViews";
   const REPORT_VIEWS = new Set(["orders", "dashboard", "analytics", "cashflow", "forecast", "calendar", "calculator", "presentation", "cloud", "vault", "customers", "catalogs"]);
   const SYNCED_PREFS = {
+    "finmaster.orders.sort": "orders_sort",
+    "finmaster.orders.linesCompact": "orders_lines_compact",
     "finmaster.shareProfiles": "share_profiles",
     "finmaster.pdfProfiles": "pdf_profiles",
     "finmaster.sharePdf": "share_pdf",

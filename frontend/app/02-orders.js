@@ -3461,6 +3461,25 @@
   }
 
   function renderOrders() {
+    try {
+      const savedSort = localStorage.getItem("finmaster.orders.sort");
+      const sortSelect = $("order-sort");
+      if (savedSort && sortSelect && [...sortSelect.options].some((option) => option.value === savedSort)) sortSelect.value = savedSort;
+      const savedCompact = localStorage.getItem("finmaster.orders.linesCompact");
+      if (savedCompact != null) ordersLinesCompact = savedCompact === "true";
+    } catch { /* ignore */ }
+    const selectedSort = $("order-sort")?.value || "date-desc";
+    $("order-sort-menu")?.querySelectorAll("[data-order-sort]").forEach((item) => {
+      const active = item.dataset.orderSort === selectedSort;
+      item.classList.toggle("active", active);
+      item.setAttribute("aria-current", active ? "true" : "false");
+    });
+    const compactButton = $("btn-orders-lines-compact");
+    compactButton?.setAttribute("aria-pressed", ordersLinesCompact ? "true" : "false");
+    if (compactButton) {
+      compactButton.title = ordersLinesCompact ? "Развернуть позиции заказов" : "Свернуть позиции заказов";
+      compactButton.setAttribute("aria-label", compactButton.title);
+    }
     closeProductSuggest();
     (state.doc?.orders || []).forEach((order) => syncOrderEndWithPositions(order));
     const editingId = document.activeElement?.closest?.(".order-card")?.dataset.order || "";
@@ -3486,17 +3505,24 @@
         const shown = (order.lines || []).filter((line) => linePasses(order, line));
         const tot = orderTotals({ lines: shown });
         const { income, expense, frozen } = splitLines(shown);
+        const cardLinesCompact = ordersLinesCompactOverrides.has(order.id)
+          ? ordersLinesCompactOverrides.get(order.id)
+          : ordersLinesCompact;
+        const statusCounts = unique(shown.map((line) => String(line.status || "Без статуса")))
+          .map((name) => [name, shown.filter((line) => String(line.status || "Без статуса") === name).length]);
+        const typeCounts = unique(shown.map((line) => String(line.order_type || "Без типа")))
+          .map((name) => [name, shown.filter((line) => String(line.order_type || "Без типа") === name).length]);
+        const compactBreakdown = (items) => items.map(([name, count]) => `<span>${esc(name)}: <strong>${count}</strong></span>`).join("");
         const ctx = { statusNames, units, types, order };
-        return `<article class="order-card" data-order="${order.id}">
+        return `<article class="order-card${cardLinesCompact ? " lines-compact" : ""}" data-order="${order.id}">
           <div class="order-head">
             <div class="field"><label>Номер заказа</label><input data-k="number" value="${esc(order.number)}" /></div>
             <div class="field"><label>Заказчик</label><input data-k="customer" data-suggest="customer" autocomplete="off" spellcheck="false" value="${esc(order.customer)}" /></div>
             <div class="field"><label>Название заказа</label><input data-k="name" value="${esc(order.name)}" /></div>
             <div class="order-head-actions">
-              <button type="button" class="note-btn ${order.notes ? "has-note" : ""}" data-act="notes" title="Заметки к заказу" aria-label="Заметки к заказу">i</button>
-              <button class="btn small" data-act="share">Снимок</button>
-              <button class="btn small" data-act="dup">Дублировать</button>
-              <button class="btn small danger" data-act="del">Удалить</button>
+              <button type="button" class="btn icon small" data-act="share" title="Снимок" aria-label="Снимок">▣</button>
+              <button type="button" class="btn icon small" data-act="dup" title="Дублировать" aria-label="Дублировать">⧉</button>
+              <button type="button" class="btn icon small danger" data-act="del" title="Удалить" aria-label="Удалить">×</button>
             </div>
           </div>
           <div class="order-work">
@@ -3505,12 +3531,16 @@
             <span class="work-pill work-pill-${esc(workStatusMeta(order).id)}">${esc(workStatusMeta(order).label)}</span>
             <button class="btn small" type="button" data-act="work-start-today" title="Поставить начало на сегодня">Начать сегодня</button>
             <button class="btn small" type="button" data-act="work-end-today" ${orderPlacedOnCalendar(order) ? "disabled" : ""} title="${esc(orderPlacedOnCalendar(order) ? "Конечную дату меняют, пока заказа нет в календаре" : "Поставить конец на сегодня")}">Закончить сегодня</button>
+            <button class="btn small primary" data-act="payall" title="Допишет оплату до итога. Если дата уже стоит, спросит, менять ли её на сегодня">Оплатить все</button>
+            <button class="btn icon small order-lines-toggle" type="button" data-act="toggle-order-lines" title="${cardLinesCompact ? "Развернуть позиции заказа" : "Свернуть позиции заказа"}" aria-label="${cardLinesCompact ? "Развернуть позиции заказа" : "Свернуть позиции заказа"}" aria-pressed="${cardLinesCompact ? "true" : "false"}">${cardLinesCompact ? "▤" : "▥"}</button>
+            ${cardLinesCompact ? "" : `<button class="btn icon small order-bulk-toggle" type="button" data-act="toggle-bulk" title="Массовые действия" aria-label="Массовые действия" aria-expanded="${openOrderBulkActions.has(order.id) ? "true" : "false"}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6h7m4 0h5M4 12h3m4 0h9M4 18h9m4 0h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="13" cy="6" r="2" fill="var(--card)" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="12" r="2" fill="var(--card)" stroke="currentColor" stroke-width="1.8"/><circle cx="15" cy="18" r="2" fill="var(--card)" stroke="currentColor" stroke-width="1.8"/></svg></button>`}
+            <button type="button" class="note-btn ${order.notes ? "has-note" : ""}" data-act="notes" title="Заметки к заказу" aria-label="Заметки к заказу">i</button>
           </div>
           <div class="order-notes">
             <label>Заметки к заказу</label>
             <textarea data-k="notes" rows="3" placeholder="Комментарий, договорённости, детали…">${esc(order.notes || "")}</textarea>
           </div>
-          <div class="order-globals">
+          <div class="order-globals" ${!cardLinesCompact && openOrderBulkActions.has(order.id) ? "" : "hidden"}>
             <div class="field"><label>Тип всем строкам</label>
               <select data-g="order_type"><option value="">— не менять —</option>${optionList(typeNames("income"), "")}</select>
             </div>
@@ -3520,7 +3550,23 @@
             <div class="field"><label>Статус всем строкам</label>
               <select data-g="status"><option value="">— не менять —</option>${optionList(statusNames, "")}</select>
             </div>
-            <button class="btn small primary" data-act="payall" title="Допишет оплату до итога. Если дата уже стоит, спросит, менять ли её на сегодня">Оплатить все</button>
+          </div>
+          <div class="order-lines-compact">
+            <div class="compact-line-summary">
+              <span>Всего: <strong>${shown.length}</strong></span>
+              <span>Доходных: <strong>${income.length}</strong></span>
+              <span>Расходных: <strong>${shown.filter((line) => isExpenseLine(line)).length}</strong></span>
+              <span>Заморожено: <strong>${frozen.length}</strong> (доходных: ${frozen.filter((line) => !isExpenseLine(line)).length}, расходных: ${frozen.filter((line) => isExpenseLine(line)).length})</span>
+            </div>
+            <div class="compact-line-summary"><b>По статусам:</b>${compactBreakdown(statusCounts)}</div>
+            <div class="compact-line-summary"><b>По типам:</b>${compactBreakdown(typeCounts)}</div>
+            <div class="compact-line-summary">
+              <span>Итог: <strong>${esc(money(tot.after))}</strong></span>
+              <span>Оплачено: <strong>${esc(money(tot.paid))}</strong></span>
+              <span>Долг: <strong>${esc(money(tot.unpaid))}</strong></span>
+              <span>Расходы: <strong>${esc(money(tot.cost))}</strong></span>
+              <span>Чистыми: <strong>${esc(money(tot.net))}</strong></span>
+            </div>
           </div>
           <div class="table-wrap">
             <table class="data">

@@ -1233,6 +1233,10 @@
     toast(line.frozen ? "Позиция заморожена" : "Позиция снова в заказе");
   }
 
+  const openOrderBulkActions = new Set();
+  const ordersLinesCompactOverrides = new Map();
+  let ordersLinesCompact = false;
+
   function onOrderClick(e) {
     const act = e.target.dataset.act || e.target.closest("button")?.dataset.act;
     if (!act) return;
@@ -1240,6 +1244,31 @@
     if (!card) return;
     const order = findOrder(card.dataset.order);
     if (!order) return;
+    if (act === "toggle-order-lines") {
+      const current = ordersLinesCompactOverrides.has(order.id)
+        ? ordersLinesCompactOverrides.get(order.id)
+        : ordersLinesCompact;
+      const next = !current;
+      ordersLinesCompactOverrides.set(order.id, next);
+      if (next) openOrderBulkActions.delete(order.id);
+      const scroller = document.querySelector(".content");
+      const top = card.getBoundingClientRect().top;
+      renderOrders();
+      requestAnimationFrame(() => {
+        const nextCard = orderCardBox(order.id);
+        if (scroller && nextCard) scroller.scrollTop += nextCard.getBoundingClientRect().top - top;
+      });
+      return;
+    }
+    if (act === "toggle-bulk") {
+      if (openOrderBulkActions.has(order.id)) openOrderBulkActions.delete(order.id);
+      else openOrderBulkActions.add(order.id);
+      const panel = card.querySelector(".order-globals");
+      const button = card.querySelector('[data-act="toggle-bulk"]');
+      if (panel) panel.hidden = !openOrderBulkActions.has(order.id);
+      button?.setAttribute("aria-expanded", openOrderBulkActions.has(order.id) ? "true" : "false");
+      return;
+    }
     if (act === "toggle-frozen") {
       const open = openFrozenOrders.has(order.id);
       if (open) openFrozenOrders.delete(order.id);
