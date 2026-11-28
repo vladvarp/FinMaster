@@ -828,7 +828,7 @@ FAQ/                   справка: кнопка ? и тот же сайт и
 | `GET /desk` | тот же интерфейс, что на компьютере; в браузере управление у одного окна |
 | `GET /api/bootstrap` | стартовые данные: тема, недавние, папка FinMaster, автосохранение, состояние доступа |
 | `POST /api/dirty`, `/api/autosave`, `/api/theme` | состояние документа и настройки |
-| `POST /api/ui-pref` | сохранить настройку интерфейса в `config.json` (`key`: `share_profiles`, `pdf_profiles`, `share_pdf`, `share_grand`, `formula_profiles`, `cal_follow`, `cal_hide_pause`, `cal_show_undated`) |
+| `POST /api/ui-pref` | сохранить настройку интерфейса в `config.json` (включая сортировку и компактный режим вкладки заказов) |
 | `POST /api/dialog/open`, `/dialog/save`, `/dialog/export`, `/dialog/png`, `/dialog/pdf` | системные диалоги |
 | `POST /api/write`, `/write-text`, `/write-bytes` | запись отчёта, текста и PNG |
 | `GET /api/library` | список отчётов в папке FinMaster |

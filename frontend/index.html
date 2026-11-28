@@ -302,17 +302,21 @@
         <div class="view" id="view-orders">
           <div class="toolbar">
             <div class="left">
-              <button class="btn primary" id="btn-add-order">+ Заказ</button>
-              <button class="btn" type="button" id="btn-share-many">Снимок заказов</button>
-              <select id="order-sort" class="btn">
-                <option value="date-desc">Сначала новые (по дате заказа)</option>
-                <option value="date-asc">Сначала старые (по дате заказа)</option>
-                <option value="created-desc">Сначала недавно созданные</option>
-                <option value="created-asc">Сначала давно созданные</option>
-                <option value="number">По номеру</option>
-                <option value="customer">По заказчику</option>
-                <option value="amount-desc">По сумме ↓</option>
-              </select>
+              <button class="btn primary icon" id="btn-add-order" type="button" title="+ заказ" aria-label="+ заказ">+</button>
+              <button class="btn icon" type="button" id="btn-share-many" title="Снимок заказов" aria-label="Снимок заказов">▣</button>
+              <div class="cal-filter order-sort-control" id="order-sort-control">
+                <button type="button" class="btn icon" id="btn-order-sort" title="Сортировка" aria-label="Сортировка" aria-haspopup="menu" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                <div class="cal-filter-menu order-sort-menu" id="order-sort-menu" hidden role="menu">
+                  <button type="button" class="btn" data-order-sort="date-desc"><span>↓</span> Сначала новые (по дате заказа)</button>
+                  <button type="button" class="btn" data-order-sort="date-asc"><span>↑</span> Сначала старые (по дате заказа)</button>
+                  <button type="button" class="btn" data-order-sort="created-desc"><span>↓</span> Сначала недавно созданные</button>
+                  <button type="button" class="btn" data-order-sort="created-asc"><span>↑</span> Сначала давно созданные</button>
+                  <button type="button" class="btn" data-order-sort="number"><span>№</span> По номеру</button>
+                  <button type="button" class="btn" data-order-sort="customer"><span>А</span> По заказчику</button>
+                  <button type="button" class="btn" data-order-sort="amount-desc"><span>↓</span> По сумме ↓</button>
+                </div>
+                <select id="order-sort" class="order-sort-native" aria-hidden="true" tabindex="-1"><option value="date-desc">Сначала новые (по дате заказа)</option><option value="date-asc">Сначала старые (по дате заказа)</option><option value="created-desc">Сначала недавно созданные</option><option value="created-asc">Сначала давно созданные</option><option value="number">По номеру</option><option value="customer">По заказчику</option><option value="amount-desc">По сумме ↓</option></select>
+              </div>
               <div class="cal-filter" id="order-filter">
                 <button type="button" class="btn" id="btn-order-filter" title="Фильтр заказов" aria-haspopup="menu" aria-expanded="false" aria-controls="order-filter-menu">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -327,10 +331,12 @@
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                     <path d="M4 7h16M4 12h12M4 17h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
                   </svg>
-                  <span id="line-filter-label">Позиции</span>
                 </button>
                 <div class="line-filter-menu" id="line-filter-menu" hidden role="dialog" aria-label="Фильтр позиций"></div>
               </div>
+              <button class="btn icon" type="button" id="btn-orders-lines-compact" title="Свернуть позиции заказов" aria-label="Свернуть позиции заказов" aria-pressed="false">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h10M4 20h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m17 16 3 3-3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
             </div>
             <div class="right" id="orders-summary"></div>
           </div>

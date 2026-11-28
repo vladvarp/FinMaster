@@ -3139,6 +3139,58 @@
       requestAnimationFrame(() => flashOrder(order.id));
     });
     $("btn-share-many").addEventListener("click", () => openShareVisible());
+    const sortNative = $("order-sort");
+    const updateSortMenu = () => {
+      const selected = sortNative.value || "date-desc";
+      $("order-sort-menu")?.querySelectorAll("[data-order-sort]").forEach((item) => {
+        const active = item.dataset.orderSort === selected;
+        item.classList.toggle("active", active);
+        item.setAttribute("aria-current", active ? "true" : "false");
+      });
+    };
+    $("btn-order-sort")?.addEventListener("click", () => {
+      const menu = $("order-sort-menu");
+      const open = !!menu && menu.hidden;
+      updateSortMenu();
+      if (menu) menu.hidden = !open;
+      $("btn-order-sort")?.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    $("order-sort-menu")?.addEventListener("click", (e) => {
+      const option = e.target.closest("[data-order-sort]");
+      if (!option) return;
+      sortNative.value = option.dataset.orderSort;
+      persistPref("finmaster.orders.sort", sortNative.value, { now: true });
+      updateSortMenu();
+      $("order-sort-menu").hidden = true;
+      $("btn-order-sort")?.setAttribute("aria-expanded", "false");
+      renderOrders();
+    });
+    sortNative.addEventListener("change", () => {
+      persistPref("finmaster.orders.sort", sortNative.value, { now: true });
+      updateSortMenu();
+      renderOrders();
+    });
+    $("btn-orders-lines-compact")?.addEventListener("click", () => {
+      const scroller = document.querySelector(".content");
+      const cards = [...($("orders-list")?.querySelectorAll(":scope > .order-card") || [])];
+      const view = scroller?.getBoundingClientRect();
+      const anchor = cards.find((card) => {
+        const rect = card.getBoundingClientRect();
+        return !view || (rect.bottom > view.top + 12 && rect.top < view.bottom - 12);
+      });
+      const anchorId = anchor?.dataset.order || "";
+      const anchorTop = anchor?.getBoundingClientRect().top ?? 0;
+      ordersLinesCompact = !ordersLinesCompact;
+      ordersLinesCompactOverrides.clear();
+      if (ordersLinesCompact) openOrderBulkActions.clear();
+      persistPref("finmaster.orders.linesCompact", JSON.stringify(ordersLinesCompact), { now: true });
+      renderOrders();
+      requestAnimationFrame(() => {
+        if (!scroller || !anchorId) return;
+        const next = orderCardBox(anchorId);
+        if (next) scroller.scrollTop += next.getBoundingClientRect().top - anchorTop;
+      });
+    });
     $("dash-focus")?.addEventListener("click", (e) => {
       if (e.target.closest("#focus-clear")) {
         state.remoteStats = null;
