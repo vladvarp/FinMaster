@@ -3389,7 +3389,7 @@
     }
     const dims = $("mark-modal")?.querySelector("[data-mark-dims]");
     if (dims) {
-      dims.hidden = ctx.node.type !== "tiles";
+      dims.hidden = !["tiles", "openings", "electrics"].includes(ctx.node.type);
       dims.classList.toggle("is-on", !!session.mark?.dims);
       dims.setAttribute("aria-pressed", session.mark?.dims ? "true" : "false");
     }
@@ -3408,7 +3408,7 @@
     }
     if (film) {
       const holes = ctx.node.type === "openings" ? ctx.full?.openings || [] : ctx.base?.openings || [];
-      const fixtures = ctx.node.type === "electrics" ? ctx.node.fixtures : [];
+      const fixtures = ctx.node.type === "electrics" && ctx.feed ? ctx.node.fixtures.filter((fix) => fix.feed === ctx.feed.id) : [];
       film.innerHTML = ctx.base ? filmStrip(ctx.base, "", surface, holes, fixtures, markTones(ctx.node, ctx.base.color)) : `<div class="calc-empty">Нет чертежа</div>`;
     }
     let locate = $("mark-locate");
@@ -3652,7 +3652,8 @@
       const sideB = view.toAlong(0, height);
       tileDimLine(g, tileDimShift(bottomA, bottomB, mid, 22).a, tileDimShift(bottomA, bottomB, mid, 22).b, tileDimText(len));
       tileDimLine(g, tileDimShift(sideA, sideB, mid, 22).a, tileDimShift(sideA, sideB, mid, 22).b, tileDimText(height));
-      const holes = (ctx.base.openings || [])
+      const dimensionPlan = ctx.node.type === "openings" ? (ctx.full || ctx.base) : ctx.base;
+      const holes = (dimensionPlan?.openings || [])
         .filter((hole) => hole.surface === "wall" && hole.wallId === view.wall.id && hole.shape !== "circle")
         .map((hole) => ({ a: hole.along, b: hole.along + hole.w, rise: hole.rise, h: hole.h }))
         .sort((p, q) => p.a - q.a);
@@ -3695,7 +3696,8 @@
     const heightB = view.view.to({ x: minX, y: maxY });
     tileDimLine(g, tileDimShift(widthA, widthB, mid, 18).a, tileDimShift(widthA, widthB, mid, 18).b, tileDimText(maxX - minX));
     tileDimLine(g, tileDimShift(heightA, heightB, mid, 18).a, tileDimShift(heightA, heightB, mid, 18).b, tileDimText(maxY - minY));
-    (ctx.base.openings || []).forEach((hole) => {
+    const dimensionPlan = ctx.node.type === "openings" ? (ctx.full || ctx.base) : ctx.base;
+    (dimensionPlan?.openings || []).forEach((hole) => {
       if (hole.surface !== face.surface || hole.shape === "circle") return;
       const p = view.view.to({ x: hole.x, y: hole.y });
       const q = view.view.to({ x: hole.x + hole.w, y: hole.y });
@@ -4459,6 +4461,7 @@
         });
       });
     }
+    if (ctx.node.type !== "tiles") tileDrawDims(g, view, ctx);
     const guides = session.mark.guides;
     if (guides && session.mark.drag && !session.mark.drag.pan) {
       g.save();
