@@ -1468,9 +1468,16 @@
     const linked = linkedFromPorts(node.id, links || host?.links || []);
     const ports = [];
     const counts = new Map();
+    const lights = new Map();
     const frames = new Map();
     node.fixtures.filter((fix) => fix.feed === feed.id).forEach((fix) => {
-      if (fix.kind === "light") return;
+      if (fix.kind === "light") {
+        const typeId = String(fix.light || "chandelier");
+        const id = feedKey(feed, "type", `light:${typeId}`);
+        if (!lights.has(id)) lights.set(id, { id, name: lightById(typeId)?.name || "Свет", value: 0 });
+        lights.get(id).value += 1;
+        return;
+      }
       const key = frameKey(fix);
       const frameId = feedKey(feed, "frame", key);
       if (!frames.has(frameId)) frames.set(frameId, { id: frameId, name: frameLabel(fix), value: 0, n: Number(key) });
@@ -1482,9 +1489,9 @@
         counts.get(id).value += 1;
       });
     });
-    counts.forEach((row) => {
+    [counts, lights].forEach((group) => group.forEach((row) => {
       if (all || markShown(node, row.id, linked, row.value > 0)) ports.push({ ...row, unit: "шт", feed: feed.id });
-    });
+    }));
     [...frames.values()]
       .sort((a, b) => a.n - b.n)
       .forEach((row) => {
@@ -3248,12 +3255,24 @@
       })
       .join("");
     const typeRows = [];
+    const lightRows = [];
     const frameRows = [];
     const seenType = new Set();
+    const seenLight = new Set();
     const seenFrame = new Set();
     const mine = node.fixtures.filter((fix) => !ctx.feed || fix.feed === ctx.feed.id);
     mine.forEach((fix) => {
-      if (fix.kind === "light") return;
+      if (fix.kind === "light") {
+        const typeId = String(fix.light || "chandelier");
+        if (seenLight.has(typeId)) return;
+        seenLight.add(typeId);
+        const id = feedKey(ctx.feed || node.feeds[0], "type", `light:${typeId}`);
+        const value = mine.filter((item) => item.kind === "light" && String(item.light || "chandelier") === typeId).length;
+        const linked = linkedFromPorts(node.id, bp.links).has(id);
+        const name = lightById(typeId)?.name || "Свет";
+        lightRows.push(`<label class="planner-part"><input type="checkbox" data-mark-out="${esc(id)}" ${markChecked(node, id, true) || linked ? "checked" : ""} ${linked ? "disabled" : ""} /> <span>${esc(name)}</span> <em>${value}</em></label>`);
+        return;
+      }
       const key = frameKey(fix);
       if (!seenFrame.has(key)) {
         seenFrame.add(key);
@@ -3278,7 +3297,7 @@
       ${fixtures || `<div class="calc-empty">На этой поверхности точек нет</div>`}
     </div>
     <div class="planner-block"><div class="planner-block-h">На ноду</div>
-      <div class="planner-parts">${typeRows.join("")}${frameRows.map((row) => row.html).join("") || `<div class="calc-empty">Пока нечего считать</div>`}</div>
+      <div class="planner-parts">${typeRows.join("")}${lightRows.join("")}${frameRows.map((row) => row.html).join("") || (typeRows.length || lightRows.length ? "" : `<div class="calc-empty">Пока нечего считать</div>`)}</div>
     </div>`;
   }
 

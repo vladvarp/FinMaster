@@ -948,6 +948,8 @@
       }
     });
     $("mark-side")?.addEventListener("input", (e) => {
+      const customForm = e.target.closest?.("form.mark-custom");
+      if (customForm) { refreshPresetDraft(customForm); return; }
       const named = markNode();
       if (named && handleCommonInput(e, named)) return;
       if (e.target.dataset?.counterName) {
@@ -1145,6 +1147,10 @@
         if (hole) hole.picked = !!e.target.checked;
         markCommit(true);
       }
+    });
+    $("mark-menu-card")?.addEventListener("input", (e) => {
+      const form = e.target.closest?.("form.mark-custom");
+      if (form) refreshPresetDraft(form);
     });
     $("mark-menu-card")?.addEventListener("submit", onMarkCustom);
     $("mark-side")?.addEventListener("submit", onMarkCustom);
