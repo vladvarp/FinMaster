@@ -1219,13 +1219,16 @@
           <div class="pdf-group">
             <div class="pdf-group-title">Форматирование</div>
             <div class="pdf-label">Шрифт</div>
-            <select id="pdf-font" data-pdf-select="font">
-              <option value="segoe">Segoe UI</option>
-              <option value="arial">Arial</option>
-              <option value="calibri">Calibri</option>
-              <option value="georgia">Georgia</option>
-              <option value="times">Times New Roman</option>
-            </select>
+            <div class="pdf-font-picker">
+              <button type="button" id="pdf-font-trigger" aria-haspopup="listbox" aria-expanded="false">Segoe UI</button>
+              <select id="pdf-font" data-pdf-select="font" hidden>
+                <option value="segoe">Segoe UI</option>
+                <option value="arial">Arial</option>
+                <option value="calibri">Calibri</option>
+                <option value="georgia">Georgia</option>
+                <option value="times">Times New Roman</option>
+              </select>
+            </div>
             <div class="pdf-label">Размер текста <b id="pdf-scale-val">100%</b></div>
             <input type="range" id="pdf-scale" data-pdf-range="scale" min="70" max="200" step="5" />
             <div class="pdf-label">Высота строк</div>

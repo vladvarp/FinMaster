@@ -4274,6 +4274,67 @@
       const p = loadShareProfiles()[Number(apply.dataset.profileApply)];
       if (p) applyShareProfile(p);
     });
+    function closePdfFontMenu() {
+      const menu = $("pdf-font-menu");
+      menu?.remove();
+      $("pdf-font-trigger")?.setAttribute("aria-expanded", "false");
+    }
+
+    function openPdfFontMenu(trigger) {
+      closePdfFontMenu();
+      const select = $("pdf-font");
+      if (!select) return;
+      const menu = document.createElement("div");
+      menu.id = "pdf-font-menu";
+      menu.className = "pdf-font-menu";
+      menu.setAttribute("role", "listbox");
+      [...select.options].forEach((option) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.textContent = option.textContent;
+        item.dataset.value = option.value;
+        item.setAttribute("role", "option");
+        item.setAttribute("aria-selected", String(option.value === select.value));
+        item.addEventListener("click", () => {
+          select.value = option.value;
+          const triggerLabel = $("pdf-font-trigger");
+          if (triggerLabel) triggerLabel.textContent = option.textContent;
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+          closePdfFontMenu();
+          trigger.focus();
+        });
+        menu.appendChild(item);
+      });
+      document.body.appendChild(menu);
+      const rect = trigger.getBoundingClientRect();
+      const gap = 4;
+      const maxHeight = Math.min(220, window.innerHeight - 24);
+      menu.style.maxHeight = `${maxHeight}px`;
+      menu.style.width = `${rect.width}px`;
+      const menuHeight = Math.min(menu.scrollHeight, maxHeight);
+      const below = window.innerHeight - rect.bottom - gap;
+      const above = rect.top - gap;
+      const top = below >= menuHeight || below >= above
+        ? Math.min(rect.bottom + gap, window.innerHeight - menuHeight - 8)
+        : Math.max(8, rect.top - menuHeight - gap);
+      menu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - rect.width - 8))}px`;
+      menu.style.top = `${top}px`;
+      trigger.setAttribute("aria-expanded", "true");
+      menu.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+    }
+
+    document.addEventListener("pointerdown", (e) => {
+      if (e.target.closest?.("#pdf-font-trigger, #pdf-font-menu")) return;
+      closePdfFontMenu();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || !$("pdf-font-menu")) return;
+      closePdfFontMenu();
+      $("pdf-font-trigger")?.focus();
+    });
+    window.addEventListener("resize", closePdfFontMenu);
+    window.addEventListener("scroll", closePdfFontMenu, true);
+
     $("share-pdf")?.addEventListener("click", openSharePdf);
     $("pdf-back")?.addEventListener("click", () => $("pdf-modal").classList.remove("open"));
     $("pdf-save")?.addEventListener("click", saveSharePdf);
@@ -4281,6 +4342,13 @@
       if (e.target === $("pdf-modal")) $("pdf-modal").classList.remove("open");
     });
     $("pdf-tools")?.addEventListener("click", (e) => {
+      const fontTrigger = e.target.closest("#pdf-font-trigger");
+      if (fontTrigger) {
+        e.preventDefault();
+        if ($("pdf-font-menu")) closePdfFontMenu();
+        else openPdfFontMenu(fontTrigger);
+        return;
+      }
       const applyBtn = e.target.closest("[data-pdf-profile-apply]");
       if (applyBtn) {
         const p = loadPdfProfiles()[Number(applyBtn.dataset.pdfProfileApply)];

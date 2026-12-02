@@ -3099,6 +3099,64 @@ table.data tfoot td {
   gap: 7px;
 }
 .pdf-group .share-opt { margin: 0; }
+
+.pdf-font-picker { min-width: 0; }
+#pdf-font-trigger {
+  position: relative;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 30px 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: var(--control-bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+#pdf-font-trigger::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-70%) rotate(45deg);
+  opacity: .7;
+}
+.pdf-font-menu {
+  position: fixed;
+  z-index: 2147483000;
+  display: grid;
+  gap: 2px;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 12px 32px rgba(0,0,0,.28);
+}
+.pdf-font-menu button {
+  min-height: 34px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+.pdf-font-menu button:hover,
+.pdf-font-menu button[aria-selected="true"] {
+  background: color-mix(in srgb, var(--accent-2) 16%, transparent);
+}
+
 .pdf-group-title {
   font-size: 11px;
   font-weight: 700;

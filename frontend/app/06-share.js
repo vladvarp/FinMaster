@@ -465,7 +465,11 @@
       el.checked = !!pdfOpts[el.dataset.pdfCheck];
     });
     const fontSel = $("pdf-font");
-    if (fontSel) fontSel.value = pdfOpts.font;
+    if (fontSel) {
+      fontSel.value = pdfOpts.font;
+      const trigger = $("pdf-font-trigger");
+      if (trigger) trigger.textContent = fontSel.selectedOptions[0]?.textContent || "Segoe UI";
+    }
     const scale = $("pdf-scale");
     if (scale) scale.value = String(pdfOpts.scale);
     const scaleVal = $("pdf-scale-val");
