@@ -1325,6 +1325,8 @@
     ensureFeeds(node);
     const feedIds = new Set(node.feeds.map((feed) => feed.id));
     const firstFeed = node.feeds[0].id;
+    const calc = ensureState();
+    const lightTypes = lightCatalog();
     const list = [];
     node.fixtures.forEach((raw) => {
       if (!raw || typeof raw !== "object") return;
@@ -1332,6 +1334,29 @@
       let id = String(raw.id || "").trim();
       if (!id || list.some((item) => item.id === id)) id = uid();
       const kind = raw.kind === "light" ? "light" : "socket";
+      let lightId = String(raw.lightTypeId || raw.lightId || raw.light || "").trim();
+      let lightType = lightTypes.find((item) => item.id === lightId) || null;
+      const lightName = String(raw.lightName || raw.lightTypeName || "").trim().slice(0, 32);
+      if (kind === "light" && !lightType && lightName) {
+        if (!lightId || (lightId === "chandelier" && lightName !== (LIGHT_BUILTIN.find((item) => item.id === "chandelier")?.name || "Люстра"))) {
+          lightId = `c-${uid()}`;
+        }
+        lightType = {
+          id: lightId,
+          name: lightName,
+          shape: ["square", "diamond", "rect", "line"].includes(raw.lightShape) ? raw.lightShape : "circle",
+          color: markHex(raw.lightColor, "#facc15"),
+          size: Math.round(plannerClamp(plannerNum(raw.lightSize, 120), 20, 800)),
+        };
+        if (calc && !lightTypes.some((item) => item.id === lightId)) {
+          if (!Array.isArray(calc.lightTypes)) calc.lightTypes = [];
+          calc.lightTypes.push(lightType);
+          lightTypes.push(lightType);
+          dirtyLive();
+        }
+      }
+      if (!lightId) lightId = "chandelier";
+      if (!lightType) lightType = lightTypes.find((item) => item.id === lightId) || LIGHT_BUILTIN.find((item) => item.id === lightId) || null;
       const surface = raw.surface === "floor" || raw.surface === "ceiling" ? raw.surface : "wall";
       const cells = [];
       (Array.isArray(raw.cells) ? raw.cells : ["socket"]).forEach((cell) => {
@@ -1350,7 +1375,12 @@
         y: plannerRound(plannerClamp(plannerNum(raw.y, 0), -500, 500)),
         orient: raw.orient === "v" ? "v" : "h",
         cells,
-        light: String(raw.light || "chandelier"),
+        light: kind === "light" ? lightId : String(raw.light || "chandelier"),
+        lightTypeId: kind === "light" ? lightId : "",
+        lightName: kind === "light" ? String(lightType?.name || lightName || "Свет").slice(0, 32) : "",
+        lightShape: kind === "light" ? (lightType?.shape || "circle") : "",
+        lightColor: kind === "light" ? markHex(lightType?.color, "#facc15") : "",
+        lightSize: kind === "light" ? Math.round(plannerClamp(plannerNum(lightType?.size, 120), 20, 800)) : 120,
         name: String(raw.name || "").trim().slice(0, 48),
         lw: plannerRound(plannerClamp(plannerNum(raw.lw, 0.6), 0.05, 8)),
         ll: plannerRound(plannerClamp(plannerNum(raw.ll, 1.2), 0.05, 12)),
@@ -1474,7 +1504,7 @@
     const frames = new Map();
     node.fixtures.filter((fix) => fix.feed === feed.id).forEach((fix) => {
       if (fix.kind === "light") {
-        const typeId = String(fix.light || "chandelier");
+        const typeId = String(fix.lightTypeId || fix.light || "chandelier");
         const id = feedKey(feed, "type", `light:${typeId}`);
         if (!lights.has(id)) lights.set(id, { id, name: lightById(typeId)?.name || "Свет", value: 0 });
         lights.get(id).value += 1;
@@ -4776,8 +4806,17 @@
     }
     if (extra.kind === "light") {
       const lightId = extra.light || "chandelier";
-      const shape = lightById(lightId)?.shape;
-      const fix = { id: uid(), feed: feedId, kind: "light", ...spot, orient: "h", cells: ["socket"], light: lightId, lw: shape === "rect" ? 0.6 : 0.6, ll: shape === "line" ? 1.2 : 0.3 };
+      const type = lightById(lightId);
+      const shape = type?.shape;
+      const fix = {
+        id: uid(), feed: feedId, kind: "light", ...spot, orient: "h", cells: ["socket"],
+        light: lightId, lightTypeId: lightId,
+        lightName: String(type?.name || "Свет").slice(0, 32),
+        lightShape: type?.shape || "circle",
+        lightColor: markHex(type?.color, "#facc15"),
+        lightSize: Math.round(plannerClamp(plannerNum(type?.size, 120), 20, 800)),
+        lw: 0.6, ll: shape === "line" ? 1.2 : 0.3,
+      };
       node.fixtures.push(fix);
       session.mark.sel = fix.id;
       return fix.id;
