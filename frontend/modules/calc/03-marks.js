@@ -419,7 +419,7 @@
       return groups;
     }
     ensureElectrics(node);
-    const groups = node.feeds.filter((feed) => links.some((link) => link.to === node.id && link.toPort === feedPort(feed))).map((feed) => ({
+    const groups = node.feeds.filter((feed) => links.some((link) => link.to === node.id && link.toPort === feedPort(feed)) || node.fixtures.some((fix) => fix.feed === feed.id)).map((feed) => ({
       id: feed.id,
       name: feedTitle(node, feed, host),
       rows: electricFeedPorts(node, host, links, feed, true, values).map((port) => ({
@@ -840,7 +840,7 @@
     if (!Array.isArray(calc[key])) calc[key] = [];
     const list = [];
     calc[key].forEach((raw) => {
-      if (!raw || typeof raw !== "object" || list.length >= 40) return;
+      if (!raw || typeof raw !== "object" || raw.archived === true || list.length >= 40) return;
       let id = String(raw.id || "").trim();
       if (!id || list.some((item) => item.id === id)) id = `c-${uid()}`;
       const name = String(raw.name || "").trim().slice(0, 32);
@@ -866,7 +866,8 @@
         size: Math.round(plannerClamp(plannerNum(raw.size, 80), 20, 400)),
       });
     });
-    calc[key] = list;
+    const archived = (Array.isArray(calc[key]) ? calc[key] : []).filter((raw) => raw && typeof raw === "object" && raw.archived === true);
+    calc[key] = [...list, ...archived];
     return list;
   }
 
@@ -935,7 +936,8 @@
     const calc = ensureState();
     if (!calc) return;
     const key = kind === "light" ? "lightTypes" : "socketTypes";
-    calc[key] = list.slice(0, 40).map((item) => (
+    const archived = (Array.isArray(calc[key]) ? calc[key] : []).filter((item) => item && item.archived === true);
+    calc[key] = [...list.slice(0, 40).map((item) => (
       kind === "light"
         ? {
           id: item.id,
@@ -951,7 +953,7 @@
           color: markHex(item.color, "#a78bfa"),
           size: Math.round(plannerClamp(plannerNum(item.size, 80), 20, 400)),
         }
-    )).filter((item) => item.id && item.name && (kind === "light" || item.letters));
+    )).filter((item) => item.id && item.name && (kind === "light" || item.letters)), ...archived];
   }
 
   function patchPreset(kind, id, patch) {
@@ -980,11 +982,37 @@
   }
 
   function socketById(id) {
-    return socketCatalog().find((item) => item.id === id) || SOCKET_BUILTIN.find((item) => item.id === id) || null;
+    const calc = ensureState();
+    return socketCatalog().find((item) => item.id === id) || (Array.isArray(calc?.socketTypes) ? calc.socketTypes.find((item) => item?.id === id) : null) || SOCKET_BUILTIN.find((item) => item.id === id) || null;
   }
 
   function lightById(id) {
-    return lightCatalog().find((item) => item.id === id) || LIGHT_BUILTIN.find((item) => item.id === id) || null;
+    const calc = ensureState();
+    return lightCatalog().find((item) => item.id === id) || (Array.isArray(calc?.lightTypes) ? calc.lightTypes.find((item) => item?.id === id) : null) || LIGHT_BUILTIN.find((item) => item.id === id) || null;
+  }
+
+  async function removePreset(kind, id) {
+    const calc = ensureState();
+    if (!calc || !id) return false;
+    let used = 0;
+    (calc.blueprints || []).forEach((bp) => (bp.nodes || []).forEach((node) => {
+      if (node.type !== "electrics") return;
+      (node.fixtures || []).forEach((fix) => {
+        const match = kind === "light" ? fix.kind === "light" && String(fix.lightTypeId || fix.lightId || fix.light || "") === id : fix.kind !== "light" && (fix.cells || []).some((cell) => String(cell) === id);
+        if (match) used += 1;
+      });
+    }));
+    const builtins = kind === "light" ? LIGHT_BUILTIN : SOCKET_BUILTIN;
+    if (used) {
+      const type = kind === "light" ? lightById(id) : socketById(id);
+      const ok = api?.confirm ? await api.confirm({ title: "Тип используется", text: `Тип «${type?.name || "Без названия"}» используется в ${used} размещённых элементах. Он будет скрыт из списка, но сохранится для уже размещённых объектов.`, ok: "Скрыть тип", danger: true }) : false;
+      if (!ok) return false;
+      if (builtins.some((item) => item.id === id)) { const mark = `${kind}:${id}`; if (!typeOff().includes(mark)) calc.typeOff.push(mark); }
+      else { const key = kind === "light" ? "lightTypes" : "socketTypes"; const entry = (calc[key] || []).find((item) => item?.id === id); if (entry) entry.archived = true; }
+      return true;
+    }
+    dropPreset(kind, id);
+    return true;
   }
 
   function dropPreset(kind, id) {
@@ -1506,7 +1534,7 @@
       if (fix.kind === "light") {
         const typeId = String(fix.lightTypeId || fix.light || "chandelier");
         const id = feedKey(feed, "type", `light:${typeId}`);
-        if (!lights.has(id)) lights.set(id, { id, name: lightById(typeId)?.name || "Свет", value: 0 });
+        if (!lights.has(id)) lights.set(id, { id, name: lightById(typeId)?.name || fix.lightName || "Свет", value: 0 });
         lights.get(id).value += 1;
         return;
       }

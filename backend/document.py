@@ -857,6 +857,7 @@ def _calc_socket_types(raw: Any) -> list[dict[str, Any]]:
                 "letters": letters,
                 "color": _hex_color(item.get("color"), "#a78bfa"),
                 "size": _int_in_range(item.get("size"), 80, 20, 400),
+                "archived": item.get("archived") is True,
             }
         )
     return types
@@ -883,6 +884,7 @@ def _calc_light_types(raw: Any) -> list[dict[str, Any]]:
                 "shape": shape,
                 "color": _hex_color(item.get("color"), "#facc15"),
                 "size": _int_in_range(item.get("size"), 120, 20, 800),
+                "archived": item.get("archived") is True,
             }
         )
     return types
