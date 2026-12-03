@@ -419,10 +419,10 @@
       return groups;
     }
     ensureElectrics(node);
-    const groups = node.feeds.filter((feed) => upstreamPlan(node, host, [], values || {}, feedPort(feed))).map((feed) => ({
+    const groups = node.feeds.filter((feed) => links.some((link) => link.to === node.id && link.toPort === feedPort(feed))).map((feed) => ({
       id: feed.id,
       name: feedTitle(node, feed, host),
-      rows: electricFeedPorts(node, host, links, feed, true).map((port) => ({
+      rows: electricFeedPorts(node, host, links, feed, true, values).map((port) => ({
         id: port.id,
         name: port.name,
         value: port.value,
@@ -1462,9 +1462,9 @@
     return `${markLabel("frame", "Рамка")} · ${frameKey(fix)}`;
   }
 
-  function electricFeedPorts(node, bp, links, feed, all) {
+  function electricFeedPorts(node, bp, links, feed, all, values) {
     const host = bp || blueprintOf(node);
-    if (!upstreamPlan(node, host, [], {}, feedPort(feed))) return [];
+    if (!all && !upstreamPlan(node, host, [], values || {}, feedPort(feed))) return [];
     const linked = linkedFromPorts(node.id, links || host?.links || []);
     const ports = [];
     const counts = new Map();
@@ -1506,7 +1506,7 @@
     const ports = [];
     const catalog = [];
     node.feeds.forEach((feed) => {
-      ports.push(...electricFeedPorts(node, host, links, feed, false));
+      ports.push(...electricFeedPorts(node, host, links, feed, false, values));
       catalog.push(...electricFeedPorts(node, host, links, feed, true));
     });
     appendCommons(node, ports, linkedFromPorts(node.id, links || host?.links || []), catalog, values, links || host?.links || []);
