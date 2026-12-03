@@ -491,6 +491,9 @@
                 <input type="checkbox" data-pay-fact="forecast" />
                 По факту оплаты
               </label>
+              <button type="button" class="btn icon small forecast-mode-button" id="forecast-mode-switch" data-forecast-mode-toggle hidden title="Режим прогноза" aria-label="Режим прогноза">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M7.5 3v4M16.5 3v4M4 9.5h16M8 13h2M14 13h2M8 16.5h2M14 16.5h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              </button>
               <select id="forecast-horizon" class="btn" title="На сколько вперёд считать">
                 <option value="6">6 месяцев</option>
                 <option value="12" selected>12 месяцев</option>
@@ -499,11 +502,15 @@
                 <option value="60">5 лет</option>
               </select>
             </div>
-            <div class="right hint" id="forecast-note"></div>
           </div>
           <div class="kpis" id="forecast-kpi"></div>
           <div class="card">
-            <h3>Факт и прогноз <span class="insights-sub" id="forecast-chart-sub">медианный ансамбль и коридор моделей</span></h3>
+            <h3>Факт и прогноз <span class="insights-sub" id="forecast-chart-sub">медианный ансамбль и коридор моделей</span>
+              <span class="calc-hint hint-i forecast-info">
+                <button type="button" class="info-btn" title="Информация о прогнозе" aria-label="Информация о прогнозе">i</button>
+                <span class="hint-i-pop" id="forecast-note" role="tooltip">Прогноз рассчитывается по истории открытого отчёта.</span>
+              </span>
+            </h3>
             <div class="chart-legend" id="forecast-legend"></div>
             <div class="chart-box"><canvas id="chart-forecast"></canvas></div>
           </div>
