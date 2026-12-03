@@ -224,6 +224,68 @@
     return { point, low, high };
   }
 
+
+  function forecastQuantile(values, probability) {
+    const sorted = values.filter(Number.isFinite).slice().sort((a, b) => a - b);
+    if (!sorted.length) return 0;
+    const position = (sorted.length - 1) * probability;
+    const lower = Math.floor(position);
+    const upper = Math.ceil(position);
+    return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
+  }
+
+  function forecastWape(actual, predicted) {
+    const count = Math.min(actual.length, predicted.length);
+    if (!count) return null;
+    let error = 0;
+    let volume = 0;
+    for (let index = 0; index < count; index++) {
+      error += Math.abs(actual[index] - predicted[index]);
+      volume += Math.abs(actual[index]);
+    }
+    return volume > 0.005 ? error / volume : null;
+  }
+
+  function forecastIntermittentFit(values, horizon, method) {
+    const first = values.findIndex((value) => value > 0.005);
+    if (first < 0 || values.some((value) => value < -0.005)) return null;
+    const alpha = 0.1;
+    const beta = 0.1;
+    let size = values[first];
+    let interval = first + 1;
+    let probability = 1 / interval;
+    let lastDemand = first;
+    const residuals = [];
+    for (let index = first + 1; index < values.length; index++) {
+      const expected = method === "tsb"
+        ? probability * size
+        : (1 - (method === "sba" ? alpha / 2 : 0)) * size / Math.max(interval, 1e-9);
+      residuals.push(values[index] - expected);
+      if (method === "tsb") {
+        probability += beta * ((values[index] > 0.005 ? 1 : 0) - probability);
+        if (values[index] > 0.005) size += alpha * (values[index] - size);
+      } else if (values[index] > 0.005) {
+        const gap = index - lastDemand;
+        size += alpha * (values[index] - size);
+        interval += beta * (gap - interval);
+        lastDemand = index;
+      }
+    }
+    const expected = method === "tsb"
+      ? probability * size
+      : (1 - (method === "sba" ? alpha / 2 : 0)) * size / Math.max(interval, 1e-9);
+    const sigma = forecastStdev(residuals);
+    const lowerError = residuals.length >= 12 ? forecastQuantile(residuals, 0.1) : -1.28155 * sigma;
+    const upperError = residuals.length >= 12 ? forecastQuantile(residuals, 0.9) : 1.28155 * sigma;
+    return {
+      point: Array(horizon).fill(round2(Math.max(0, expected))),
+      low: Array(horizon).fill(round2(Math.max(0, expected + lowerError))),
+      high: Array(horizon).fill(round2(Math.max(0, expected + upperError))),
+      errors: residuals,
+    };
+  }
+
+
   function forecastDailySeries(history, future, metric, allowNegative) {
     const firstMonth = history.months[0];
     const lastMonth = history.months[history.months.length - 1];
@@ -234,24 +296,58 @@
     const futureEnd = forecastDayShift(forecastMonthShift(future[future.length - 1], 1) + "-01", -1);
     const futureDays = [];
     for (let day = forecastDayShift(lastMonthEnd, 1); day <= futureEnd; day = forecastDayShift(day, 1)) futureDays.push(day);
-    const fitted = forecastDailyFit(historyDays, actualValues, futureDays, allowNegative);
-    const hold = actualValues.length >= 120 ? 28 : 0;
-    let smape = null;
+
+    const calendar = forecastDailyFit(historyDays, actualValues, futureDays, allowNegative);
+    const models = [{
+      id: "calendar",
+      name: "Календарный профиль",
+      point: calendar.point,
+      low: calendar.low,
+      high: calendar.high,
+      score: null,
+    }];
+    const positiveCount = actualValues.filter((value) => value > 0.005).length;
+    if (!allowNegative && positiveCount >= 2) {
+      [
+        { id: "croston", name: "Кростон", method: "croston" },
+        { id: "sba", name: "Кростон — SBA", method: "sba" },
+        { id: "tsb", name: "TSB", method: "tsb" },
+      ].forEach((spec) => {
+        const fitted = forecastIntermittentFit(actualValues, futureDays.length, spec.method);
+        if (fitted) models.push({ id: spec.id, name: spec.name, point: fitted.point, low: fitted.low, high: fitted.high, score: null });
+      });
+    }
+
+    const hold = actualValues.length >= 90 ? 28 : 0;
     if (hold) {
       const split = actualValues.length - hold;
-      const check = forecastDailyFit(historyDays.slice(0, split), actualValues.slice(0, split), historyDays.slice(split), allowNegative);
-      smape = forecastSmape(actualValues.slice(split), check.point);
+      const train = actualValues.slice(0, split);
+      const actual = actualValues.slice(split);
+      if (train.filter((value) => value > 0.005).length >= 2) {
+        const calendarCheck = forecastDailyFit(historyDays.slice(0, split), train, historyDays.slice(split), allowNegative);
+        models[0].score = forecastWape(actual, calendarCheck.point);
+        models.slice(1).forEach((model) => {
+          const method = model.id === "sba" ? "sba" : model.id === "tsb" ? "tsb" : "croston";
+          const check = forecastIntermittentFit(train, hold, method);
+          model.score = check ? forecastWape(actual, check.point) : null;
+        });
+      }
     }
-    const monthlyPoint = Array(future.length).fill(0);
-    const monthlyLow = Array(future.length).fill(0);
-    const monthlyHigh = Array(future.length).fill(0);
-    futureDays.forEach((day, index) => {
-      const monthIndex = future.indexOf(day.slice(0, 7));
-      if (monthIndex < 0) return;
-      monthlyPoint[monthIndex] += fitted.point[index] || 0;
-      monthlyLow[monthIndex] += fitted.low[index] || 0;
-      monthlyHigh[monthIndex] += fitted.high[index] || 0;
+
+    const sumByMonth = (values) => {
+      const totals = Array(future.length).fill(0);
+      futureDays.forEach((day, index) => {
+        const monthIndex = future.indexOf(day.slice(0, 7));
+        if (monthIndex >= 0) totals[monthIndex] += values[index] || 0;
+      });
+      return forecastRound(totals);
+    };
+    models.forEach((model) => {
+      model.monthlyPoint = sumByMonth(model.point);
+      model.monthlyLow = sumByMonth(model.low);
+      model.monthlyHigh = sumByMonth(model.high);
     });
+
     const visibleStart = Math.max(0, historyDays.length - 365);
     const visibleDays = historyDays.slice(visibleStart);
     const visibleValues = actualValues.slice(visibleStart);
@@ -261,15 +357,10 @@
       labels: visibleDays.concat(futureDays).map(forecastDayLabel),
       fact: visibleValues.concat(futureDays.map(() => null)),
       lineOf,
-      point: fitted.point,
-      low: fitted.low,
-      high: fitted.high,
-      monthlyPoint: forecastRound(monthlyPoint),
-      monthlyLow: forecastRound(monthlyLow),
-      monthlyHigh: forecastRound(monthlyHigh),
-      smape,
+      models,
       hold,
       fallback: historyDays.length < 730,
+      positiveCount,
     };
   }
 
@@ -755,14 +846,13 @@
     }
     let choices;
     if (dailyMode) {
-      choices = [{
-        id: "daily",
-        name: "Ежедневная модель",
-        color: "#2563eb",
-        point: lineOf(dailyResult.point),
-        monthlyPoint: dailyResult.monthlyPoint,
-        smape: dailyResult.smape,
-      }];
+      choices = dailyResult.models.map((model, index) => ({
+        ...model,
+        color: index === 0 ? "#2563eb" : FORECAST_MODEL_COLORS[(index - 1) % FORECAST_MODEL_COLORS.length],
+        point: lineOf(model.point),
+        low: lineOf(model.low),
+        high: lineOf(model.high),
+      }));
     } else {
       const rankedModels = result.models.slice().sort((a, b) => (a.smape ?? 9) - (b.smape ?? 9));
       choices = [{ id: "ensemble", name: "Ансамбль", color: "#2563eb", point: result.ensemble, monthlyPoint: result.ensemble }].concat(
@@ -786,8 +876,8 @@
     if (showBand) {
       if (dailyMode) {
         datasets.push(
-          { values: lineOf(dailyResult.low), color: "#94a3b8", label: "Нижняя граница", dashed: true, fill: false },
-          { values: lineOf(dailyResult.high), color: "#94a3b8", label: "Верхняя граница", dashed: true, fill: false }
+          { values: selected.low, color: "#94a3b8", label: "Нижняя граница", dashed: true, fill: false },
+          { values: selected.high, color: "#94a3b8", label: "Верхняя граница", dashed: true, fill: false }
         );
       } else {
         datasets.push(
@@ -801,8 +891,8 @@
       .map((item) => `<button type="button" class="chart-leg ${item.id === selected.id ? "on" : ""}" data-forecast-series="${esc(item.id)}" title="Показать на графике"><i style="background:${item.color}"></i>${esc(item.name)}</button>`)
       .join("");
     const activePoint = selected.monthlyPoint || selected.point;
-    const lowPoint = dailyMode ? dailyResult.monthlyLow : result?.low;
-    const highPoint = dailyMode ? dailyResult.monthlyHigh : result?.high;
+    const lowPoint = dailyMode ? selected.monthlyLow : result?.low;
+    const highPoint = dailyMode ? selected.monthlyHigh : result?.high;
     const next = activePoint[0] || 0;
     const yearSum = forecastSum(activePoint.slice(0, Math.min(12, activePoint.length)));
     const past = forecastSum(history.values.slice(-Math.min(12, history.values.length)));
@@ -816,26 +906,29 @@
     const years = forecastYearRows(future, activePoint, showBand ? lowPoint : activePoint, showBand ? highPoint : activePoint);
     $("forecast-years").innerHTML = `<table class="data"><thead><tr><th>Год</th><th class="num">Прогноз</th><th class="num">Коридор</th><th class="num">Месяцев</th></tr></thead><tbody>${years.map((row) => `<tr><td>${esc(row.year)}</td><td class="num">${esc(money(row.point))}</td><td class="num">${showBand ? `${esc(money(row.low))} … ${esc(money(row.high))}` : "—"}</td><td class="num">${row.count}</td></tr>`).join("")}</tbody></table>`;
     const score = (value) => (value == null ? "—" : `${(value * 100).toFixed(1)}%`);
-    const modelRow = (id, name, sum, smape) => `<tr class="${id === selected.id ? "is-on" : ""}" data-forecast-series="${esc(id)}"><td>${id === selected.id ? `<b>${esc(name)}</b>` : esc(name)}</td><td class="num">${esc(money(sum))}</td><td class="num">${esc(score(smape))}</td></tr>`;
+    const modelRow = (id, name, sum, metricScore) => `<tr class="${id === selected.id ? "is-on" : ""}" data-forecast-series="${esc(id)}"><td>${id === selected.id ? `<b>${esc(name)}</b>` : esc(name)}</td><td class="num">${esc(money(sum))}</td><td class="num">${esc(score(metricScore))}</td></tr>`;
     const body = dailyMode
-      ? modelRow("daily", "Ежедневная модель", forecastSum(activePoint), dailyResult.smape)
+      ? choices.map((model) => modelRow(model.id, model.name, forecastSum(model.monthlyPoint), model.score)).join("")
       : result.models.slice().sort((a, b) => (a.smape ?? 9) - (b.smape ?? 9)).map((model) => modelRow(model.id, model.name, forecastSum(model.point), model.smape)).join("");
     const ensembleRow = dailyMode ? "" : modelRow("ensemble", "Ансамбль", forecastSum(result.ensemble), result.ensembleSmape);
-    $("forecast-models").innerHTML = `<table class="data"><thead><tr><th>Модель</th><th class="num">Сумма горизонта</th><th class="num">sMAPE</th></tr></thead><tbody>${ensembleRow}${body}</tbody></table>`;
+    $("forecast-models").innerHTML = `<table class="data"><thead><tr><th>Модель</th><th class="num">Сумма горизонта</th><th class="num">${dailyMode ? "WAPE" : "sMAPE"}</th></tr></thead><tbody>${ensembleRow}${body}</tbody></table>`;
     const checked = dailyMode
-      ? dailyResult.hold ? "Проверка ежедневной модели на последних 28 днях." : "Для проверки ежедневной модели нужно не менее 120 дней истории."
+      ? dailyResult.hold && dailyResult.models.some((model) => model.score != null)
+        ? "WAPE рассчитан на последних 28 днях без использования этих данных при настройке прогноза."
+        : "Для честного сравнения нужно не менее 90 дней истории и хотя бы два поступления до контрольного отрезка."
       : result.hold ? `Проверка на последних ${result.hold} мес.` : "Ряд короткий, проверка на хвосте недоступна.";
     const partial = history.partial ? " Текущий неполный месяц в обучение не входит." : "";
     const factNote = byPayment ? " Ряд по дате оплаты." : "";
     const dailyNote = dailyMode
-      ? (dailyResult.fallback ? " Недельный профиль учитывается; для годовой сезонности пока недостаточно двух лет истории." : " Учитываются недельная и годовая сезонность.")
+      ? (dailyResult.fallback ? " Календарная модель учитывает недельный профиль; для годовой сезонности недостаточно двух лет истории." : " Календарная модель учитывает недельную и годовую сезонность.")
+        + (dailyResult.positiveCount >= 2 && !meta.allowNegative ? " К ней добавлены методы для прерывистых поступлений: Кростон, SBA и TSB." : meta.allowNegative ? " Методы прерывистого спроса не применяются к отрицательным значениям чистого потока." : " Для методов прерывистого спроса пока недостаточно положительных наблюдений.")
       : datesMode
         ? dailyProfile.fallback ? " Исторического распределения по числам месяца нет — прогноз распределён равномерно." : " Месячная сумма распределена по фактическим числам оплат."
         : "";
     const note = checked + partial + factNote + dailyNote + (dailyMode ? "" : " Медиана моделей: " + result.picked.slice(0, 4).join(", ") + ".");
     const noteBox = $("forecast-note");
     if (noteBox) noteBox.textContent = note;
-    const basis = dailyMode ? "ежедневная модель · " : datesMode ? "распределение по фактическим датам · " : byPayment ? "по дате оплаты · " : "";
+    const basis = dailyMode ? "ежедневные модели · " : datesMode ? "распределение по фактическим датам · " : byPayment ? "по дате оплаты · " : "";
     $("forecast-chart-sub").textContent = showBand
       ? `${basis}${meta.label.toLowerCase()} · прогноз и коридор неопределённости`
       : `${basis}${meta.label.toLowerCase()} · ${selected.name}`;
