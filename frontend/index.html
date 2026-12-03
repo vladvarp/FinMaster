@@ -506,12 +506,16 @@
           <div class="kpis" id="forecast-kpi"></div>
           <div class="card">
             <h3>Факт и прогноз <span class="insights-sub" id="forecast-chart-sub">медианный ансамбль и коридор моделей</span>
-              <span class="calc-hint hint-i forecast-info">
-                <button type="button" class="info-btn" title="Информация о прогнозе" aria-label="Информация о прогнозе">i</button>
-                <span class="hint-i-pop" id="forecast-note" role="tooltip">Прогноз рассчитывается по истории открытого отчёта.</span>
+              <span class="hint-i forecast-info">
+                <button type="button" class="info-btn" title="Пояснения к прогнозу" aria-label="Пояснения к прогнозу">i</button>
+                <span class="hint-i-pop" id="forecast-note" role="tooltip">Пояснения к прогнозу появятся после расчёта.</span>
               </span>
+              <button type="button" class="btn icon small forecast-zero-toggle" id="forecast-zero-toggle" hidden aria-pressed="false" title="Скрыть дни без поступлений" aria-label="Скрыть дни без поступлений">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="2.7" stroke="currentColor" stroke-width="1.7"/></svg>
+              </button>
             </h3>
             <div class="chart-legend" id="forecast-legend"></div>
+            <div class="chart-zoom" id="forecast-chart-zoom" hidden></div>
             <div class="chart-box"><canvas id="chart-forecast"></canvas></div>
           </div>
           <div class="grid-2" style="margin-top:12px">

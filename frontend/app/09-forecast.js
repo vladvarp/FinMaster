@@ -1,7 +1,10 @@
   const FORECAST_MONTHS = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
   const FORECAST_PERIOD = 12;
   const FORECAST_MODEL_COLORS = ["#c9a227", "#7c3aed", "#0891b2", "#db2777", "#ea580c", "#16a34a", "#64748b", "#0ea5e9"];
-  const forecastUi = { metric: "revenue", horizon: 12, series: "ensemble", mode: "monthly" };
+  const forecastUi = { metric: "revenue", horizon: 12, series: "ensemble", mode: "monthly", hideZeroDays: false };
+  const forecastZoom = { from: 0, to: -1 };
+  const forecastZoomData = { labels: [], datasets: [], daily: false };
+
 
   function forecastAvg(values) {
     if (!values.length) return 0;
@@ -766,6 +769,11 @@
     $("forecast-models").innerHTML = "";
     $("forecast-legend").innerHTML = "";
     $("forecast-note").textContent = "";
+    forecastZoomData.labels = [];
+    forecastZoomData.datasets = [];
+    forecastZoom.from = 0;
+    forecastZoom.to = -1;
+    $("forecast-chart-zoom").hidden = true;
     FinCharts.line($("chart-forecast"), { labels: [], datasets: [] });
   }
 
@@ -796,6 +804,7 @@
     if (horizonBox) horizonBox.value = String(horizon);
     const savedMode = state.doc?.ui?.forecast_mode;
     forecastUi.mode = ["monthly", "dates", "daily"].includes(savedMode) ? savedMode : "monthly";
+    forecastUi.hideZeroDays = state.doc?.ui?.forecast_hide_zero_days === true;
     const modeButton = $("forecast-mode-switch");
     if (modeButton) {
       const details = forecastModeDetails(forecastUi.mode);
@@ -804,6 +813,18 @@
       modeButton.title = "Режим: " + details.label + " · Нажмите, чтобы включить: " + details.next;
       modeButton.setAttribute("aria-label", modeButton.title);
       modeButton.setAttribute("aria-pressed", String(byPayment));
+    }
+    const zeroToggle = $("forecast-zero-toggle");
+    const dateChartMode = byPayment && forecastUi.mode !== "monthly";
+    if (zeroToggle) {
+      zeroToggle.hidden = !dateChartMode;
+      zeroToggle.classList.toggle("on", forecastUi.hideZeroDays);
+      zeroToggle.setAttribute("aria-pressed", String(forecastUi.hideZeroDays));
+      zeroToggle.title = forecastUi.hideZeroDays ? "Показывать дни без поступлений" : "Скрыть дни без поступлений";
+      zeroToggle.setAttribute("aria-label", zeroToggle.title);
+      zeroToggle.innerHTML = forecastUi.hideZeroDays
+        ? '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c6.1 0 9.5 6 9.5 6a15 15 0 0 1-3.1 3.6M6.2 6.3C3.8 7.8 2.5 12 2.5 12s3.4 6 9.5 6c1 0 1.9-.2 2.7-.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>'
+        : '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="2.7" stroke="currentColor" stroke-width="1.7"/></svg>';
     }
     const history = forecastHistory(metric);
     if (history.values.length < 3) {
@@ -886,7 +907,13 @@
         );
       }
     }
-    FinCharts.line($("chart-forecast"), { labels, datasets });
+    const chartDatasets = forecastUi.hideZeroDays && byPayment && (dailyMode || datesMode)
+      ? datasets.map((dataset) => ({
+          ...dataset,
+          values: dataset.values.map((value) => value != null && Math.abs(Number(value)) < 0.005 ? null : value),
+        }))
+      : datasets;
+    paintForecastZoom(labels, chartDatasets, dailyMode || datesMode);
     $("forecast-legend").innerHTML = choices
       .map((item) => `<button type="button" class="chart-leg ${item.id === selected.id ? "on" : ""}" data-forecast-series="${esc(item.id)}" title="Показать на графике"><i style="background:${item.color}"></i>${esc(item.name)}</button>`)
       .join("");
@@ -916,8 +943,8 @@
       ? dailyResult.hold && dailyResult.models.some((model) => model.score != null)
         ? "WAPE проверяет прогноз на последних 28 днях: модель обучается только на предыдущих днях, а затем прогноз сравнивается с фактом."
         : "Для WAPE нужны 90 дней истории и минимум два поступления до контрольных 28 дней; также на проверке должен быть ненулевой фактический объём."
-      : result.hold ? `sMAPE проверяется на последних ${result.hold} месяцах: модель строится на более ранней истории и сравнивается с фактом на отложенном отрезке.` : "Для sMAPE нужно не менее 8 месяцев истории: при более коротком ряде контрольный отрезок не формируется.";
-    const partial = history.partial ? " Текущий неполный месяц в обучение не входит." : "";
+      : result.hold ? `sMAPE проверяется на последних ${result.hold} месяцах. Модель обучается на более ранних месяцах, а затем её прогноз сравнивается с фактическими суммами.` : "Ряд короткий, проверка на хвосте недоступна.";
+    const partial = history.partial ? " Текущий неполный месяц в обучение не входит: его сумма ещё может измениться." : "";
     const factNote = byPayment ? " Ряд по дате оплаты." : "";
     const dailyNote = dailyMode
       ? (dailyResult.fallback ? " Календарная модель учитывает недельный профиль; для годовой сезонности недостаточно двух лет истории." : " Календарная модель учитывает недельную и годовую сезонность.")
@@ -932,6 +959,124 @@
     $("forecast-chart-sub").textContent = showBand
       ? `${basis}${meta.label.toLowerCase()} · прогноз и коридор неопределённости`
       : `${basis}${meta.label.toLowerCase()} · ${selected.name}`;
+  }
+
+  function forecastZoomRange(length) {
+    if (!length) return { from: 0, to: -1 };
+    const from = Math.max(0, Math.min(forecastZoom.from, length - 1));
+    const to = forecastZoom.to < 0 ? length - 1 : Math.max(from, Math.min(forecastZoom.to, length - 1));
+    return { from, to };
+  }
+
+  function setForecastZoomPreset(value) {
+    const length = forecastZoomData.labels.length;
+    if (!length) return;
+    if (value === "all") {
+      forecastZoom.from = 0;
+      forecastZoom.to = length - 1;
+      return;
+    }
+    const amount = Math.max(3, Number(value) || length);
+    forecastZoom.to = length - 1;
+    forecastZoom.from = Math.max(0, length - amount);
+  }
+
+  function renderForecastZoomBar(labels, range, daily) {
+    const el = $("forecast-chart-zoom");
+    if (!el) return;
+    const length = labels.length;
+    el.hidden = length < 4;
+    if (length < 4) return;
+    const presets = daily
+      ? [["all", "Всё"], ["365", "Год"], ["180", "6 мес"], ["90", "3 мес"], ["30", "Месяц"]]
+      : [["all", "Всё"], ["12", "Год"], ["6", "6 мес"], ["3", "3 мес"]];
+    el.innerHTML = `<div class="chart-zoom-presets">${presets.map(([value, title]) =>
+      `<button type="button" class="chart-leg zoom-preset ${value === "all" && range.from === 0 && range.to === length - 1 ? "on" : value !== "all" && range.to === length - 1 && range.from === Math.max(0, length - Number(value)) ? "on" : ""}" data-forecast-zoom="${value}">${title}</button>`
+    ).join("")}</div>
+    <span class="chart-zoom-range">${esc(labels[range.from])} — ${esc(labels[range.to])} · ${range.to - range.from + 1} из ${length}</span>
+    <button type="button" class="info-btn chart-zoom-hint" title="Колесо — масштаб. Перетаскивание — сдвиг. Двойной щелчок — весь график." aria-label="Как управлять графиком">i</button>`;
+  }
+
+  function paintForecastZoom(labels, datasets, daily) {
+    forecastZoomData.labels = labels;
+    forecastZoomData.datasets = datasets;
+    forecastZoomData.daily = daily;
+    const length = labels.length;
+    if (forecastZoom.to < 0 || forecastZoom.to >= length || forecastZoom.from >= length) {
+      forecastZoom.from = 0;
+      forecastZoom.to = length - 1;
+    }
+    paintForecastZoomRange();
+    bindForecastZoom($("chart-forecast"));
+  }
+
+  function paintForecastZoomRange() {
+    const canvas = $("chart-forecast");
+    if (!canvas) return;
+    const { labels, datasets, daily } = forecastZoomData;
+    const range = forecastZoomRange(labels.length);
+    canvas.dataset.forecastLength = String(labels.length);
+    FinCharts.line(canvas, {
+      labels: labels.slice(range.from, range.to + 1),
+      datasets: datasets.map((dataset) => ({ ...dataset, values: dataset.values.slice(range.from, range.to + 1) })),
+    });
+    renderForecastZoomBar(labels, range, daily);
+  }
+
+  function bindForecastZoom(canvas) {
+    if (!canvas || canvas.dataset.forecastZoomBound) return;
+    canvas.dataset.forecastZoomBound = "1";
+    const PAD_L = 58;
+    const PAD_R = 18;
+    let drag = null;
+    canvas.addEventListener("wheel", (event) => {
+      const length = forecastZoomData.labels.length;
+      if (length < 4) return;
+      event.preventDefault();
+      const range = forecastZoomRange(length);
+      const span = range.to - range.from;
+      const rect = canvas.getBoundingClientRect();
+      const anchor = Math.min(1, Math.max(0, (event.clientX - rect.left - PAD_L) / Math.max(1, rect.width - PAD_L - PAD_R)));
+      const nextSpan = Math.min(length - 1, Math.max(2, Math.round(span * (event.deltaY > 0 ? 1.25 : 0.8))));
+      if (nextSpan === span) return;
+      let from = Math.round(range.from + anchor * span - anchor * nextSpan);
+      from = Math.max(0, Math.min(from, length - 1 - nextSpan));
+      forecastZoom.from = from;
+      forecastZoom.to = from + nextSpan;
+      paintForecastZoomRange();
+    }, { passive: false });
+    canvas.addEventListener("pointerdown", (event) => {
+      const length = forecastZoomData.labels.length;
+      if (event.button !== 0 || length < 4) return;
+      const range = forecastZoomRange(length);
+      if (range.from === 0 && range.to === length - 1) return;
+      drag = { x: event.clientX, from: range.from, to: range.to };
+      canvas.setPointerCapture?.(event.pointerId);
+      canvas.classList.add("is-panning");
+    });
+    canvas.addEventListener("pointermove", (event) => {
+      if (!drag) return;
+      const length = forecastZoomData.labels.length;
+      const rect = canvas.getBoundingClientRect();
+      const span = drag.to - drag.from;
+      const perPoint = Math.max(1, rect.width - PAD_L - PAD_R) / Math.max(1, span);
+      const from = Math.max(0, Math.min(drag.from + Math.round((drag.x - event.clientX) / perPoint), length - 1 - span));
+      if (from === forecastZoom.from) return;
+      forecastZoom.from = from;
+      forecastZoom.to = from + span;
+      paintForecastZoomRange();
+    });
+    const stop = () => {
+      drag = null;
+      canvas.classList.remove("is-panning");
+    };
+    canvas.addEventListener("pointerup", stop);
+    canvas.addEventListener("pointercancel", stop);
+    canvas.addEventListener("dblclick", () => {
+      forecastZoom.from = 0;
+      forecastZoom.to = forecastZoomData.labels.length - 1;
+      paintForecastZoomRange();
+    });
   }
 
   function bindForecast() {
@@ -957,6 +1102,21 @@
         }
         forecastUi.mode = next;
         renderForecast();
+        return;
+      }
+      const zeroToggle = event.target.closest("#forecast-zero-toggle");
+      if (zeroToggle && payFactOn("forecast") && forecastUi.mode !== "monthly") {
+        forecastUi.hideZeroDays = !forecastUi.hideZeroDays;
+        const ui = state.doc.ui && typeof state.doc.ui === "object" ? state.doc.ui : (state.doc.ui = {});
+        ui.forecast_hide_zero_days = forecastUi.hideZeroDays;
+        markDirty("Отображение нулевых дней прогноза");
+        renderForecast();
+        return;
+      }
+      const zoomButton = event.target.closest("[data-forecast-zoom]");
+      if (zoomButton) {
+        setForecastZoomPreset(zoomButton.dataset.forecastZoom);
+        paintForecastZoomRange();
         return;
       }
       const pick = event.target.closest("[data-forecast-series]");
