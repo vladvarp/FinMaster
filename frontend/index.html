@@ -491,6 +491,10 @@
                 <input type="checkbox" data-pay-fact="forecast" />
                 По факту оплаты
               </label>
+              <div class="forecast-mode-switch" id="forecast-mode-switch" role="group" aria-label="Способ отображения прогноза по оплатам" hidden>
+                <button type="button" class="btn small on" data-forecast-mode="monthly" aria-pressed="true">По месяцам</button>
+                <button type="button" class="btn small" data-forecast-mode="dates" aria-pressed="false">По датам оплаты</button>
+              </div>
               <select id="forecast-horizon" class="btn" title="На сколько вперёд считать">
                 <option value="6">6 месяцев</option>
                 <option value="12" selected>12 месяцев</option>
