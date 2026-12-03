@@ -94,10 +94,12 @@
       if (delCustom) {
         e.preventDefault(); e.stopPropagation();
         const kind = delCustom.dataset.delCustom === "light" ? "light" : "socket";
+        delCustom.disabled = true;
         removePreset(kind, delCustom.dataset.customId).then((ok) => {
-          if (!ok) return;
+          if (!ok) { delCustom.disabled = false; return; }
           const body = $("mark-preset-body"); if (body) body.innerHTML = markPresetHtml();
           const inline = $("mark-menu-card")?.querySelector("[data-presets]"); if (inline) inline.outerHTML = markPresetHtml();
+          const side = $("mark-side")?.querySelector("[data-presets]"); if (side) side.outerHTML = markPresetHtml();
           markCommit(true);
         });
         return;
@@ -526,7 +528,11 @@
       if (delCustom) {
         e.preventDefault(); e.stopPropagation();
         const kind = delCustom.dataset.delCustom === "light" ? "light" : "socket";
-        removePreset(kind, delCustom.dataset.customId).then((ok) => { if (ok) markCommit(true); });
+        delCustom.disabled = true;
+        removePreset(kind, delCustom.dataset.customId).then((ok) => {
+          if (ok) markCommit(true);
+          else delCustom.disabled = false;
+        });
         return;
       }
       const btn = e.target.closest("[data-mark-act]");
@@ -888,7 +894,11 @@
       if (delCustom) {
         e.preventDefault(); e.stopPropagation();
         const kind = delCustom.dataset.delCustom === "light" ? "light" : "socket";
-        removePreset(kind, delCustom.dataset.customId).then((ok) => { if (ok) markCommit(true); });
+        delCustom.disabled = true;
+        removePreset(kind, delCustom.dataset.customId).then((ok) => {
+          if (ok) markCommit(true);
+          else delCustom.disabled = false;
+        });
         return;
       }
     });
