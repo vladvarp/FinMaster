@@ -907,13 +907,16 @@
         );
       }
     }
-    const chartDatasets = forecastUi.hideZeroDays && byPayment && (dailyMode || datesMode)
-      ? datasets.map((dataset) => ({
-          ...dataset,
-          values: dataset.values.map((value) => value != null && Math.abs(Number(value)) < 0.005 ? null : value),
-        }))
-      : datasets;
-    paintForecastZoom(labels, chartDatasets, dailyMode || datesMode);
+    const hideZeroDays = forecastUi.hideZeroDays && byPayment && (dailyMode || datesMode);
+    const visibleIndexes = hideZeroDays
+      ? labels.map((_, index) => index).filter((index) => fact[index] == null || Math.abs(Number(fact[index])) >= 0.005)
+      : labels.map((_, index) => index);
+    const chartLabels = visibleIndexes.map((index) => labels[index]);
+    const chartDatasets = datasets.map((dataset) => ({
+      ...dataset,
+      values: visibleIndexes.map((index) => dataset.values[index]),
+    }));
+    paintForecastZoom(chartLabels, chartDatasets, dailyMode || datesMode);
     $("forecast-legend").innerHTML = choices
       .map((item) => `<button type="button" class="chart-leg ${item.id === selected.id ? "on" : ""}" data-forecast-series="${esc(item.id)}" title="Показать на графике"><i style="background:${item.color}"></i>${esc(item.name)}</button>`)
       .join("");
