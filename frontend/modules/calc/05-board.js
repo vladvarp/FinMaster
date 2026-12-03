@@ -1,5 +1,46 @@
 /* bundle-seam */
 (() => {
+  function fitTeleportNodeWidths(bp) {
+    const host = nodesRoot();
+    if (!host || !bp) return;
+    const teleNodes = (bp.nodes || []).filter((node) => node.type === "teleport" || node.type === "teleout");
+    if (!teleNodes.length) return;
+    const required = new Map();
+    teleNodes.forEach((node) => {
+      const el = host.querySelector(`[data-node="${cssEsc(node.id)}"]`);
+      if (!el) return;
+      let width = 220;
+      el.querySelectorAll(".calc-row.tele").forEach((row) => {
+        const name = row.querySelector(".calc-tele-name");
+        const value = row.querySelector(".calc-tele-value");
+        const port = row.querySelector(".calc-port");
+        const pencil = row.querySelector(".calc-tele-pencil");
+        const style = getComputedStyle(row);
+        const gap = Number.parseFloat(style.columnGap || style.gap) || 0;
+        const parts = [name?.scrollWidth || 0, value?.offsetWidth || 0, port?.offsetWidth || 0, pencil?.offsetWidth || 0].filter((n) => n > 0);
+        const gaps = Math.max(0, parts.length - 1) * gap;
+        const padding = (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0);
+        width = Math.max(width, parts.reduce((sum, n) => sum + n, 0) + gaps + padding + 20);
+      });
+      required.set(node.id, Math.ceil(width));
+    });
+    const assigned = new Map();
+    teleNodes.forEach((node) => {
+      const groups = (bp.nodes || []).filter((item) => item.type === "group" &&
+        nodesInsideGroup(bp, item).some((child) => child.id === node.id));
+      groups.sort((a, b) => (Number(a.w || 320) * Number(a.h || 220)) - (Number(b.w || 320) * Number(b.h || 220)));
+      const group = groups[0];
+      const key = group ? `group:${group.id}` : `node:${node.id}`;
+      assigned.set(key, Math.max(assigned.get(key) || 220, required.get(node.id) || 220));
+      node._teleportWidthGroup = key;
+    });
+    teleNodes.forEach((node) => {
+      const el = host.querySelector(`[data-node="${cssEsc(node.id)}"]`);
+      if (el) el.style.width = `${assigned.get(node._teleportWidthGroup) || required.get(node.id) || 220}px`;
+      delete node._teleportWidthGroup;
+    });
+  }
+
   function renderNodes(bp, graph) {
     const host = nodesRoot();
     const groups = groupsRoot();
@@ -40,8 +81,8 @@
         if (node.type === "formula") return formulaNodeHtml(node, bp, graph);
         if (node.type === "comment") return commentNodeHtml(node);
         if (node.type === "joint") return jointNodeHtml(node);
-        if (node.type === "teleport") return teleportNodeHtml(node, bp);
-        if (node.type === "teleout") return teleoutNodeHtml(node, bp);
+        if (node.type === "teleport") return teleportNodeHtml(node, bp, graph);
+        if (node.type === "teleout") return teleoutNodeHtml(node, bp, graph);
         if (node.type === "bus") return busNodeHtml(node, bp, graph);
         if (node.type === "scheme") return schemeNodeHtml(node, graph);
         if (node.type === "filter") return filterNodeHtml(node, graph);
@@ -54,6 +95,7 @@
         return orderNodeHtml(node, api.findOrder(node.orderId), graph, bp);
       })
       .join("");
+    fitTeleportNodeWidths(bp);
     fitScreenNodes();
     applyWorld(bp);
     if (multiOpen?.nodeId && multiOpen?.field) {

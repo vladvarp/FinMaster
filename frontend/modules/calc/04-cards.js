@@ -3775,14 +3775,17 @@
     return String(src.name || "").trim().slice(0, 48);
   }
 
-  function teleportNodeHtml(node, bp) {
+  function teleportNodeHtml(node, bp, graph) {
     const rows = teleportEntries(node).map((port) => {
       const signal = port.signal === "plan" ? ` data-signal="plan"` : "";
       const name = teleportPortName(bp, node, port);
+      const value = port.signal === "plan" ? null : graph?.values?.[`${node.id}:${teleportInId(node, port)}`];
+      const shown = value != null && Number.isFinite(value) ? formatCalcNumber(value) : "";
       return `<div class="calc-row tele">
         <i class="calc-port in" data-port="${esc(teleportInId(node, port))}" data-io="in"${signal} data-pass="any" title="Вход"></i>
         <span class="calc-tele-name" data-tele-in="${esc(port.id)}" title="Потянуть, чтобы перенести">${esc(name)}</span>
         ${teleportPencil(port.id)}
+        <b class="calc-tele-value">${esc(shown)}</b>
       </div>`;
     }).join("");
     return `<article class="calc-node is-teleport ${nodeSelected(node.id) ? "is-on" : ""}" data-node="${esc(node.id)}" style="left:${node.x}px;top:${node.y}px">
@@ -3792,7 +3795,7 @@
     </article>`;
   }
 
-  function teleoutNodeHtml(node, bp) {
+  function teleoutNodeHtml(node, bp, graph) {
     const rows = (node.ports || []).map((port) => {
       const host = teleportHost(bp, port.source);
       const entry = host && teleportEntry(host, port.source);
@@ -3801,8 +3804,11 @@
       const color = toneColor(port.tone);
       const paint = color && port.signal !== "plan" ? ` style="background:${color}"` : "";
       const name = (host && entry && teleportPortName(bp, host, entry)) || "Выход";
+      const value = port.signal === "plan" ? null : graph?.values?.[`${node.id}:out:${port.id}`];
+      const shown = value != null && Number.isFinite(value) ? formatCalcNumber(value) : "";
       return `<div class="calc-row tele out">
         <span class="calc-tele-name" data-tele-split="${esc(port.id)}" data-tele-source="${esc(port.source || "")}" title="Потянуть, чтобы отделить">${esc(name)}</span>
+        <b class="calc-tele-value">${esc(shown)}</b>
         <i class="calc-port out" data-port="out:${esc(port.id)}" data-io="out"${signal}${pass}${paint} title="Выход"></i>
       </div>`;
     }).join("");

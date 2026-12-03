@@ -827,8 +827,17 @@ html[data-theme="dark"] .calc-mini-toggle {
 .calc-node.is-bus { width: 220px; }
 .calc-node.is-teleport,
 .calc-node.is-teleout { width: 220px; }
-.calc-row.tele { grid-template-columns: auto minmax(0, 1fr) auto; }
-.calc-row.tele.out { grid-template-columns: minmax(0, 1fr) auto; }
+.calc-row.tele { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.calc-row.tele.out { grid-template-columns: minmax(0, 1fr) auto auto; }
+.calc-tele-value {
+  min-width: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .calc-node.is-teleport .calc-row .calc-pname { width: 100%; min-width: 0; }
 .calc-tele-name {
   min-width: 0;
