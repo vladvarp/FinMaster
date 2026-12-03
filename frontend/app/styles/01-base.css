@@ -822,6 +822,7 @@ input[type="search"]::-webkit-search-decoration {
   white-space: nowrap;
 }
 .pay-fact:has(input:checked) { color: var(--ink); }
+.forecast-mode-switch[hidden] { display: none !important; }
 .forecast-mode-switch {
   display: inline-flex;
   align-items: center;
