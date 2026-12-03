@@ -909,7 +909,13 @@
     }
     const hideZeroDays = forecastUi.hideZeroDays && byPayment && (dailyMode || datesMode);
     const visibleIndexes = hideZeroDays
-      ? labels.map((_, index) => index).filter((index) => fact[index] == null || Math.abs(Number(fact[index])) >= 0.005)
+      ? labels.map((_, index) => index).filter((index) => {
+          const actual = fact[index];
+          const forecast = datasets[1]?.values?.[index];
+          const hasActual = actual != null && Number.isFinite(Number(actual)) && Math.abs(Number(actual)) >= 0.005;
+          const hasForecast = forecast != null && Number.isFinite(Number(forecast)) && Math.abs(Number(forecast)) >= 0.005;
+          return hasActual || hasForecast;
+        })
       : labels.map((_, index) => index);
     const chartLabels = visibleIndexes.map((index) => labels[index]);
     const chartDatasets = datasets.map((dataset) => ({
