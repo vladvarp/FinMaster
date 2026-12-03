@@ -822,6 +822,29 @@ input[type="search"]::-webkit-search-decoration {
   white-space: nowrap;
 }
 .pay-fact:has(input:checked) { color: var(--ink); }
+.forecast-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg-2);
+}
+.forecast-mode-switch .btn {
+  min-height: 27px;
+  padding: 3px 9px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.forecast-mode-switch .btn.on {
+  border-color: var(--line);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(0,0,0,.08);
+}
 .chart-legend { display: flex; flex-wrap: wrap; gap: 6px; }
 .chart-leg {
   display: inline-flex;
