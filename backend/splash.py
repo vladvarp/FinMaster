@@ -271,7 +271,7 @@ def _splash_build_info() -> tuple[str, str]:
     if version and count:
         number = max(0, int(count))
         program_version = f"{number // 1000}.{(number // 100) % 10}.{number % 100}"
-        return year, f"Версия {program_version} · {version}"
+        return year, f"Версия {program_version}"
     if version:
         return year, f"Версия {version}"
     return year, ""
