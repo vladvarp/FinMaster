@@ -40,8 +40,8 @@
         if (node.type === "formula") return formulaNodeHtml(node, bp, graph);
         if (node.type === "comment") return commentNodeHtml(node);
         if (node.type === "joint") return jointNodeHtml(node);
-        if (node.type === "teleport") return teleportNodeHtml(node, bp);
-        if (node.type === "teleout") return teleoutNodeHtml(node, bp);
+        if (node.type === "teleport") return teleportNodeHtml(node, bp, graph);
+        if (node.type === "teleout") return teleoutNodeHtml(node, bp, graph);
         if (node.type === "bus") return busNodeHtml(node, bp, graph);
         if (node.type === "scheme") return schemeNodeHtml(node, graph);
         if (node.type === "filter") return filterNodeHtml(node, graph);
@@ -54,6 +54,7 @@
         return orderNodeHtml(node, api.findOrder(node.orderId), graph, bp);
       })
       .join("");
+    fitTeleportNodeWidths(bp);
     fitScreenNodes();
     applyWorld(bp);
     if (multiOpen?.nodeId && multiOpen?.field) {
