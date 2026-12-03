@@ -769,6 +769,11 @@
     $("forecast-models").innerHTML = "";
     $("forecast-legend").innerHTML = "";
     $("forecast-note").textContent = "";
+    forecastZoomData.labels = [];
+    forecastZoomData.datasets = [];
+    forecastZoom.from = 0;
+    forecastZoom.to = -1;
+    $("forecast-chart-zoom").hidden = true;
     FinCharts.line($("chart-forecast"), { labels: [], datasets: [] });
   }
 
