@@ -92,10 +92,14 @@
       }
       const delCustom = e.target.closest("[data-del-custom]");
       if (delCustom) {
-        dropPreset(delCustom.dataset.delCustom === "light" ? "light" : "socket", delCustom.dataset.customId);
-        const body = $("mark-preset-body");
-        if (body) body.innerHTML = markPresetHtml();
-        markCommit(true);
+        e.preventDefault(); e.stopPropagation();
+        const kind = delCustom.dataset.delCustom === "light" ? "light" : "socket";
+        removePreset(kind, delCustom.dataset.customId).then((ok) => {
+          if (!ok) return;
+          const body = $("mark-preset-body"); if (body) body.innerHTML = markPresetHtml();
+          const inline = $("mark-menu-card")?.querySelector("[data-presets]"); if (inline) inline.outerHTML = markPresetHtml();
+          markCommit(true);
+        });
         return;
       }
       if (!e.target.closest(".mark-select")) document.querySelectorAll("#mark-preset-modal .mark-select-list").forEach((el) => { el.hidden = true; });
@@ -520,8 +524,9 @@
     $("mark-menu-card")?.addEventListener("click", (e) => {
       const delCustom = e.target.closest("[data-del-custom]");
       if (delCustom) {
-        dropPreset(delCustom.dataset.delCustom === "light" ? "light" : "socket", delCustom.dataset.customId);
-        markCommit(true);
+        e.preventDefault(); e.stopPropagation();
+        const kind = delCustom.dataset.delCustom === "light" ? "light" : "socket";
+        removePreset(kind, delCustom.dataset.customId).then((ok) => { if (ok) markCommit(true); });
         return;
       }
       const btn = e.target.closest("[data-mark-act]");
@@ -881,8 +886,10 @@
       }
       const delCustom = e.target.closest("[data-del-custom]");
       if (delCustom) {
-        dropPreset(delCustom.dataset.delCustom === "light" ? "light" : "socket", delCustom.dataset.customId);
-        markCommit(true);
+        e.preventDefault(); e.stopPropagation();
+        const kind = delCustom.dataset.delCustom === "light" ? "light" : "socket";
+        removePreset(kind, delCustom.dataset.customId).then((ok) => { if (ok) markCommit(true); });
+        return;
       }
     });
     $("mark-side")?.addEventListener("change", (e) => {
