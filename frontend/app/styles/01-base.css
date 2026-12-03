@@ -3810,14 +3810,20 @@ html[data-theme="dark"] #view-orders > .toolbar { box-shadow: 0 10px 24px rgba(0
   .program-about-meta { grid-template-columns: 1fr; }
 }
 
-/* Подсказки прогнозирования: не наследуют абсолютное позиционирование калькулятора. */
-.hint-i.forecast-info {
+/* Подсказка прогноза — отдельный позиционируемый элемент, не калькуляторный .calc-hint. */
+.forecast-info {
   position: relative;
-  left: auto;
-  bottom: auto;
-  z-index: 20;
+  display: inline-flex;
+  z-index: 30;
   margin-left: 6px;
   vertical-align: middle;
+}
+.forecast-info .hint-i-pop {
+  left: 0;
+  right: auto;
+  top: calc(100% + 8px);
+  bottom: auto;
+  z-index: 90;
 }
 .forecast-metric-info {
   position: relative;
@@ -3830,3 +3836,5 @@ html[data-theme="dark"] #view-orders > .toolbar { box-shadow: 0 10px 24px rgba(0
   right: 0;
   bottom: calc(100% + 8px);
 }
+.forecast-zero-toggle.on { border-color: var(--accent-2); color: var(--accent); }
+.forecast-zero-toggle[hidden] { display: none; }
