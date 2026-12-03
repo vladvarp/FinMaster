@@ -588,7 +588,13 @@
         const fix = node.fixtures.find((item) => item.id === menu.hitId);
         if (fix) {
           fix.light = btn.dataset.type || fix.light;
-          const shape = lightById(fix.light)?.shape;
+          fix.lightTypeId = fix.light;
+          const type = lightById(fix.light);
+          fix.lightName = String(type?.name || "Свет").slice(0, 32);
+          fix.lightShape = type?.shape || "circle";
+          fix.lightColor = markHex(type?.color, "#facc15");
+          fix.lightSize = Math.round(plannerClamp(plannerNum(type?.size, 120), 20, 800));
+          const shape = type?.shape;
           if (shape === "rect" && !(fix.lw > 0)) fix.lw = 0.6;
           if (shape === "line" && !(fix.ll > 0.2)) fix.ll = 1.2;
         }
@@ -710,7 +716,15 @@
         const light = opt.dataset.light;
         if (light) {
           const fix = node.fixtures.find((item) => item.id === light);
-          if (fix) fix.light = value;
+          if (fix) {
+            fix.light = value;
+            fix.lightTypeId = value;
+            const type = lightById(value);
+            fix.lightName = String(type?.name || "Свет").slice(0, 32);
+            fix.lightShape = type?.shape || "circle";
+            fix.lightColor = markHex(type?.color, "#facc15");
+            fix.lightSize = Math.round(plannerClamp(plannerNum(type?.size, 120), 20, 800));
+          }
           markCommit(true);
         }
         return;
@@ -943,7 +957,15 @@
       const light = e.target.dataset?.light;
       if (light) {
         const fix = node.fixtures.find((item) => item.id === light);
-        if (fix) fix.light = e.target.value;
+        if (fix) {
+          fix.light = e.target.value;
+          fix.lightTypeId = e.target.value;
+          const type = lightById(e.target.value);
+          fix.lightName = String(type?.name || "Свет").slice(0, 32);
+          fix.lightShape = type?.shape || "circle";
+          fix.lightColor = markHex(type?.color, "#facc15");
+          fix.lightSize = Math.round(plannerClamp(plannerNum(type?.size, 120), 20, 800));
+        }
         markCommit(true);
       }
     });
