@@ -3809,3 +3809,24 @@ html[data-theme="dark"] #view-orders > .toolbar { box-shadow: 0 10px 24px rgba(0
 @media (max-width: 560px) {
   .program-about-meta { grid-template-columns: 1fr; }
 }
+
+/* Подсказки прогнозирования: не наследуют абсолютное позиционирование калькулятора. */
+.hint-i.forecast-info {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  z-index: 20;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.forecast-metric-info {
+  position: relative;
+  display: inline-flex;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.forecast-metric-info .hint-i-pop {
+  left: auto;
+  right: 0;
+  bottom: calc(100% + 8px);
+}
