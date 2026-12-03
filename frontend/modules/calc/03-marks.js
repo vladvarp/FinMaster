@@ -1009,9 +1009,9 @@
     if (used) {
       const type = kind === "light" ? lightById(id) : socketById(id);
       const message = `Тип «${type?.name || "Без названия"}» используется в ${used} размещённых элементах в ${new Set(usedIn.map((item) => item.blueprint)).size} схемах. Существующие размещения сохранят этот тип, но добавить новые будет нельзя.`;
-      const ok = api?.confirm
-        ? await api.confirm({ title: "Тип используется", text: message, ok: "Скрыть тип", danger: true })
-        : window.confirm(`${message}\n\nСкрыть тип?`);
+      const ok = api?.askConfirm
+        ? await api.askConfirm({ title: "Удалить используемый тип?", text: message, ok: "Удалить тип", danger: true })
+        : false;
       if (!ok) return false;
       if (builtins.some((item) => item.id === id)) { const mark = `${kind}:${id}`; if (!typeOff().includes(mark)) calc.typeOff.push(mark); }
       else { const key = kind === "light" ? "lightTypes" : "socketTypes"; const entry = (calc[key] || []).find((item) => item?.id === id); if (entry) entry.archived = true; }
@@ -3352,7 +3352,7 @@
         const typeId = String(fix.light || "chandelier");
         if (seenLight.has(typeId)) return;
         seenLight.add(typeId);
-        const id = feedKey(ctx.feed || node.feeds[0], "type", `light:${typeId}`);
+        const id = feedKey(ctx.feed || node.feeds[0], "type", typeId);
         const value = mine.filter((item) => item.kind === "light" && String(item.light || "chandelier") === typeId).length;
         const linked = linkedFromPorts(node.id, bp.links).has(id);
         const name = lightById(typeId)?.name || "Свет";
