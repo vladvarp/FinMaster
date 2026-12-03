@@ -3811,7 +3811,7 @@ html[data-theme="dark"] #view-orders > .toolbar { box-shadow: 0 10px 24px rgba(0
 }
 
 /* Подсказки прогнозирования: не наследуют абсолютное позиционирование калькулятора. */
-.forecast-info {
+.hint-i.forecast-info {
   position: relative;
   left: auto;
   bottom: auto;
