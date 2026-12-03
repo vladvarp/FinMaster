@@ -994,18 +994,24 @@
   async function removePreset(kind, id) {
     const calc = ensureState();
     if (!calc || !id) return false;
-    let used = 0;
+    const usedIn = [];
     (calc.blueprints || []).forEach((bp) => (bp.nodes || []).forEach((node) => {
-      if (node.type !== "electrics") return;
       (node.fixtures || []).forEach((fix) => {
-        const match = kind === "light" ? fix.kind === "light" && String(fix.lightTypeId || fix.lightId || fix.light || "") === id : fix.kind !== "light" && (fix.cells || []).some((cell) => String(cell) === id);
-        if (match) used += 1;
+        const typeIds = [fix.lightTypeId, fix.lightId, fix.light].filter(Boolean).map(String);
+        const match = kind === "light"
+          ? fix.kind === "light" && typeIds.includes(String(id))
+          : fix.kind !== "light" && (fix.cells || []).some((cell) => String(cell) === String(id));
+        if (match) usedIn.push({ blueprint: bp.name || "Схема", node: node.name || "Электрика", fixture: fix.id });
       });
     }));
+    const used = usedIn.length;
     const builtins = kind === "light" ? LIGHT_BUILTIN : SOCKET_BUILTIN;
     if (used) {
       const type = kind === "light" ? lightById(id) : socketById(id);
-      const ok = api?.confirm ? await api.confirm({ title: "Тип используется", text: `Тип «${type?.name || "Без названия"}» используется в ${used} размещённых элементах. Он будет скрыт из списка, но сохранится для уже размещённых объектов.`, ok: "Скрыть тип", danger: true }) : false;
+      const message = `Тип «${type?.name || "Без названия"}» используется в ${used} размещённых элементах в ${new Set(usedIn.map((item) => item.blueprint)).size} схемах. Существующие размещения сохранят этот тип, но добавить новые будет нельзя.`;
+      const ok = api?.confirm
+        ? await api.confirm({ title: "Тип используется", text: message, ok: "Скрыть тип", danger: true })
+        : window.confirm(`${message}\n\nСкрыть тип?`);
       if (!ok) return false;
       if (builtins.some((item) => item.id === id)) { const mark = `${kind}:${id}`; if (!typeOff().includes(mark)) calc.typeOff.push(mark); }
       else { const key = kind === "light" ? "lightTypes" : "socketTypes"; const entry = (calc[key] || []).find((item) => item?.id === id); if (entry) entry.archived = true; }
@@ -1416,8 +1422,28 @@
         feed,
       });
     });
-    node.fixtures = list;
+    // Старый формат выхода света содержал дополнительный префикс "light:".
+    // Переводим ссылки на ключ, аналогичный выходам розеток.
+    const lightPortAliases = new Map();
+    list.filter((fix) => fix.kind === "light").forEach((fix) => {
+      const feed = node.feeds.find((item) => item.id === fix.feed) || node.feeds[0];
+      const typeId = String(fix.light || fix.lightTypeId || "chandelier");
+      lightPortAliases.set(feedKey(feed, "type", `light:${typeId}`), feedKey(feed, "type", typeId));
+    });
     if (!node.outOn || typeof node.outOn !== "object") node.outOn = {};
+    lightPortAliases.forEach((next, old) => {
+      if (Object.prototype.hasOwnProperty.call(node.outOn, old)) {
+        node.outOn[next] = node.outOn[old];
+        delete node.outOn[old];
+      }
+      (node.commons || []).forEach((row) => (row.terms || []).forEach((term) => {
+        if (term.port === old) term.port = next;
+      }));
+      (calc?.blueprints || []).forEach((bp) => (bp.links || []).forEach((link) => {
+        if (link.from === node.id && link.fromPort === old) link.fromPort = next;
+      }));
+    });
+    node.fixtures = list;
     node.name = String(node.name || "").trim().slice(0, 48) || "Электрика";
     return node;
   }
@@ -1532,8 +1558,8 @@
     const frames = new Map();
     node.fixtures.filter((fix) => fix.feed === feed.id).forEach((fix) => {
       if (fix.kind === "light") {
-        const typeId = String(fix.lightTypeId || fix.light || "chandelier");
-        const id = feedKey(feed, "type", `light:${typeId}`);
+        const typeId = String(fix.light || fix.lightTypeId || "chandelier");
+        const id = feedKey(feed, "type", typeId);
         if (!lights.has(id)) lights.set(id, { id, name: lightById(typeId)?.name || fix.lightName || "Свет", value: 0 });
         lights.get(id).value += 1;
         return;
