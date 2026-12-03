@@ -1464,7 +1464,9 @@
 
   function electricFeedPorts(node, bp, links, feed, all, values) {
     const host = bp || blueprintOf(node);
-    if (!all && !upstreamPlan(node, host, [], values || {}, feedPort(feed))) return [];
+    // Количество светильников и розеток определяется сохранёнными объектами.
+    // Не скрываем выходы, если план временно недоступен во время перерасчёта.
+
     const linked = linkedFromPorts(node.id, links || host?.links || []);
     const ports = [];
     const counts = new Map();
