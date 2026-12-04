@@ -69,8 +69,7 @@
 
   function forecastDayLabel(iso) {
     const [year, month, day] = iso.split("-").map(Number);
-    const label = day + " " + (FORECAST_MONTHS[month - 1] || "");
-    return month === 1 && day === 1 ? label + " " + String(year).slice(2) : label;
+    return day + " " + (FORECAST_MONTHS[month - 1] || "") + " " + year;
   }
 
   function forecastMetricValue(row, metric) {
@@ -914,7 +913,9 @@
           const forecast = datasets[1]?.values?.[index];
           const hasActual = actual != null && Number.isFinite(Number(actual)) && Math.abs(Number(actual)) >= 0.005;
           const hasForecast = forecast != null && Number.isFinite(Number(forecast)) && Math.abs(Number(forecast)) >= 0.005;
-          return hasActual || hasForecast;
+          const isForecastBoundary = index === fact.findLastIndex((value) => value != null)
+            || index === fact.findLastIndex((value) => value != null) + 1;
+          return hasActual || hasForecast || isForecastBoundary;
         })
       : labels.map((_, index) => index);
     const chartLabels = visibleIndexes.map((index) => labels[index]);
