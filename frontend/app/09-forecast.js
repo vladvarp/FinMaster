@@ -58,7 +58,7 @@
 
   function forecastMonthLabel(ym) {
     const [year, month] = ym.split("-").map(Number);
-    return (FORECAST_MONTHS[month - 1] || ym) + " " + String(year).slice(2);
+    return (FORECAST_MONTHS[month - 1] || ym) + " " + year;
   }
 
   function forecastDayShift(iso, delta) {
@@ -907,15 +907,21 @@
       }
     }
     const hideZeroDays = forecastUi.hideZeroDays && byPayment && (dailyMode || datesMode);
+    if (hideZeroDays) {
+      const lastActualIndex = fact.findLastIndex((value) => value != null && Number.isFinite(Number(value)) && Math.abs(Number(value)) >= 0.005);
+      if (lastActualIndex >= 0) {
+        datasets.slice(1).forEach((dataset) => {
+          dataset.values[lastActualIndex] = fact[lastActualIndex];
+        });
+      }
+    }
     const visibleIndexes = hideZeroDays
       ? labels.map((_, index) => index).filter((index) => {
           const actual = fact[index];
           const forecast = datasets[1]?.values?.[index];
           const hasActual = actual != null && Number.isFinite(Number(actual)) && Math.abs(Number(actual)) >= 0.005;
           const hasForecast = forecast != null && Number.isFinite(Number(forecast)) && Math.abs(Number(forecast)) >= 0.005;
-          const isForecastBoundary = index === fact.findLastIndex((value) => value != null)
-            || index === fact.findLastIndex((value) => value != null) + 1;
-          return hasActual || hasForecast || isForecastBoundary;
+          return hasActual || hasForecast;
         })
       : labels.map((_, index) => index);
     const chartLabels = visibleIndexes.map((index) => labels[index]);
