@@ -570,7 +570,8 @@ input[type="search"]::-webkit-search-decoration {
 .content:has(#view-calendar.active),
 .content:has(#view-calculator.active),
 .content:has(#view-cloud.active),
-.content:has(#view-presentation.active) {
+.content:has(#view-presentation.active),
+.content:has(#view-map.active) {
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -580,7 +581,8 @@ input[type="search"]::-webkit-search-decoration {
 .view.active { display: block; }
 .view.cal-view.active,
 .view.calc-view.active,
-.view.cloud-view.active {
+.view.cloud-view.active,
+.view#view-map.active {
   display: flex;
   flex-direction: column;
   flex: 1;
