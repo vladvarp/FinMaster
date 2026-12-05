@@ -245,6 +245,32 @@ button.insight {
   line-height: 1.4;
 }
 .insight-modal-body { overflow: auto; min-height: 0; padding-bottom: 2px; }
+.table-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.table-sort i {
+  color: var(--muted);
+  font-size: 9px;
+  font-style: normal;
+  opacity: .48;
+}
+.table-sort:hover, .table-sort.active { color: var(--accent-2); }
+.table-sort.active i { opacity: 1; color: var(--accent-2); }
+.table-sort:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; border-radius: 4px; }
 .insight-table {
   margin-top: 0;
   max-height: min(54vh, 520px);

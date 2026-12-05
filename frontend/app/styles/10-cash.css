@@ -105,6 +105,9 @@
 .cash-acts { display: flex; gap: 4px; white-space: nowrap; }
 .cash-table td { vertical-align: top; }
 .cash-table .num { text-align: right; }
+.cash-table thead th { white-space: nowrap; }
+.cash-table .table-sort { padding: 4px 0; }
+.cash-table .table-sort i { font-size: 9px; }
 .link-btn {
   border: 0;
   background: none;

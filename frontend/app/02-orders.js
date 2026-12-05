@@ -3185,6 +3185,14 @@
   }
 
   function bindPayFact() {
+    $("analytics-table")?.addEventListener("click", (e) => {
+      const head = e.target.closest?.("[data-analytics-sort]");
+      if (!head) return;
+      const key = head.dataset.analyticsSort;
+      if (analyticsTableSort.key === key) analyticsTableSort.direction *= -1;
+      else analyticsTableSort = { key, direction: 1 };
+      renderAnalytics();
+    });
     document.addEventListener("change", (e) => {
       const input = e.target?.closest?.("[data-pay-fact]");
       if (!input || !state.doc) return;
@@ -4443,6 +4451,48 @@
     });
   }
 
+  let analyticsTableSort = { key: "", direction: 1 };
+  const analyticsTableCollator = new Intl.Collator("ru", { numeric: true, sensitivity: "base" });
+
+  function analyticsSortValue(row, key, dateField) {
+    const { order, line, totals } = row;
+    switch (key) {
+      case "number": return order.number || "";
+      case "customer": return order.customer || "";
+      case "name": return order.name || "";
+      case "type": return line.order_type || "";
+      case "product": return line.product || "";
+      case "quantity": return Number(qtyValue(line)) || 0;
+      case "total": return totals.expense ? -Number(totals.cost || 0) : Number(totals.after || 0);
+      case "paid": return totals.expense ? null : Number(totals.paid || 0);
+      case "debt": return totals.expense ? null : Number(totals.unpaid || 0);
+      case "date": return rowDateIso(line, dateField) || null;
+      case "status": return totals.expense ? kindLabel(totals.kind) : line.status || "";
+      default: return "";
+    }
+  }
+
+  function sortAnalyticsRows(rows, dateField) {
+    const { key, direction } = analyticsTableSort;
+    if (!key) return rows;
+    return [...rows].sort((a, b) => {
+      const av = analyticsSortValue(a, key, dateField);
+      const bv = analyticsSortValue(b, key, dateField);
+      if (av == null || av === "") return bv == null || bv === "" ? 0 : 1;
+      if (bv == null || bv === "") return -1;
+      const result = typeof av === "number" && typeof bv === "number"
+        ? av - bv
+        : analyticsTableCollator.compare(String(av), String(bv));
+      return result * direction;
+    });
+  }
+
+  function analyticsSortHead(key, label) {
+    const active = analyticsTableSort.key === key;
+    const arrow = active ? (analyticsTableSort.direction > 0 ? "▲" : "▼") : "↕";
+    return `<th aria-sort="${active ? (analyticsTableSort.direction > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="table-sort${active ? " active" : ""}" data-analytics-sort="${key}"><span>${label}</span><i aria-hidden="true">${arrow}</i></button></th>`;
+  }
+
   function renderAnalytics() {
     paintPayFact("analytics");
     const fieldEl = $("f-date-field");
@@ -4476,11 +4526,12 @@
       ],
     });
 
+    const tableRows = sortAnalyticsRows(rows, dateField);
     $("analytics-table").innerHTML = rows.length
       ? `<table class="data"><thead><tr>
-          <th>№</th><th>Заказчик</th><th>Название</th><th>Тип</th><th>Продукт</th><th>Кол-во</th>
-          <th>Итог</th><th>Оплачено</th><th>Долг</th><th>${dateField === "payment_date" ? "Дата оплаты" : "Дата"}</th><th>Статус</th>
-        </tr></thead><tbody>${rows
+          ${analyticsSortHead("number", "№")}${analyticsSortHead("customer", "Заказчик")}${analyticsSortHead("name", "Название")}${analyticsSortHead("type", "Тип")}${analyticsSortHead("product", "Продукт")}${analyticsSortHead("quantity", "Кол-во")}
+          ${analyticsSortHead("total", "Итог")}${analyticsSortHead("paid", "Оплачено")}${analyticsSortHead("debt", "Долг")}${analyticsSortHead("date", dateField === "payment_date" ? "Дата оплаты" : "Дата")}${analyticsSortHead("status", "Статус")}
+        </tr></thead><tbody>${tableRows
           .map(
             ({ order, line, totals }) => `<tr class="${totals.expense ? "is-expense" : ""}">
             <td>${esc(order.number)}</td><td>${esc(order.customer)}</td><td>${esc(order.name)}</td>

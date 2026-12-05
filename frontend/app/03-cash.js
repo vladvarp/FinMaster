@@ -15,7 +15,8 @@
   const dayLongFmt = new Intl.DateTimeFormat("ru-RU", { weekday: "short", day: "numeric", month: "short" });
 
   function cashState() {
-    if (!state.cash) state.cash = { filter: "all", day: "", bucket: "", customer: "" };
+    if (!state.cash) state.cash = { filter: "all", day: "", bucket: "", customer: "", tableSort: { key: "", direction: 1 } };
+    if (!state.cash.tableSort) state.cash.tableSort = { key: "", direction: 1 };
     return state.cash;
   }
 
@@ -779,8 +780,46 @@
     $("cash-chips").innerHTML = html;
   }
 
+  const cashTableCollator = new Intl.Collator("ru", { numeric: true, sensitivity: "base" });
+
+  function cashSortValue(item, key) {
+    switch (key) {
+      case "customer": return item.customer || "";
+      case "order": return item.order.number || "";
+      case "product": return item.line.product || "";
+      case "debt": return Number(item.amount || 0);
+      case "due": return item.due ? item.due.getTime() : null;
+      case "overdue": return item.overdue == null ? null : Number(item.overdue);
+      case "expected": return item.expected ? item.expected.getTime() : null;
+      case "status": return item.line.status || "";
+      default: return "";
+    }
+  }
+
+  function sortCashRows(rows) {
+    const { key, direction } = cashState().tableSort;
+    if (!key) return rows;
+    return [...rows].sort((a, b) => {
+      const av = cashSortValue(a, key);
+      const bv = cashSortValue(b, key);
+      if (av == null) return bv == null ? 0 : 1;
+      if (bv == null) return -1;
+      const result = typeof av === "number" && typeof bv === "number"
+        ? av - bv
+        : cashTableCollator.compare(String(av), String(bv));
+      return result * direction;
+    });
+  }
+
+  function cashSortHead(key, label, numeric = false) {
+    const sort = cashState().tableSort;
+    const active = sort.key === key;
+    const arrow = active ? (sort.direction > 0 ? "▲" : "▼") : "↕";
+    return `<th class="${numeric ? "num" : ""}" aria-sort="${active ? (sort.direction > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="table-sort${active ? " active" : ""}" data-cash-sort="${key}"><span>${label}</span><i aria-hidden="true">${arrow}</i></button></th>`;
+  }
+
   function renderCashTable(data) {
-    const rows = cashVisible(data);
+    const rows = sortCashRows(cashVisible(data));
     if (!rows.length) {
       $("cash-table").innerHTML = `<div class="empty">Под выбранный фильтр нет позиций.</div>`;
       return;
@@ -808,7 +847,7 @@
       })
       .join("");
     $("cash-table").innerHTML = `<table class="data cash-table"><thead><tr>
-        <th>Заказчик</th><th>Заказ</th><th>Позиция</th><th class="num">Долг</th><th>Срок оплаты</th><th>Просрочка</th><th>Прогноз оплаты</th><th>Статус</th><th></th>
+        ${cashSortHead("customer", "Заказчик")}${cashSortHead("order", "Заказ")}${cashSortHead("product", "Позиция")}${cashSortHead("debt", "Долг", true)}${cashSortHead("due", "Срок оплаты")}${cashSortHead("overdue", "Просрочка")}${cashSortHead("expected", "Прогноз оплаты")}${cashSortHead("status", "Статус")}<th></th>
       </tr></thead><tbody>${body}</tbody>
       <tfoot><tr>
         <td colspan="3">Итого ${rows.length} ${posWord(rows.length)}</td>
@@ -1035,6 +1074,15 @@
       const clear = e.target.closest("[data-cash-clear]");
       if (!clear) return;
       f[clear.dataset.cashClear] = "";
+      renderCashflow();
+    });
+    $("cash-table")?.addEventListener("click", (e) => {
+      const head = e.target.closest?.("[data-cash-sort]");
+      if (!head) return;
+      const sort = cashState().tableSort;
+      const key = head.dataset.cashSort;
+      if (sort.key === key) sort.direction *= -1;
+      else cashState().tableSort = { key, direction: 1 };
       renderCashflow();
     });
     $("cash-table")?.addEventListener("click", onCashTableClick);
