@@ -1329,7 +1329,6 @@
     if (state.view === "vault") renderVault();
     if (state.view === "catalogs") renderCatalogs();
     if (state.view === "customers") renderCustomers();
-    if (state.view === "map") renderMap();
     if (state.view !== "map") {
       syncCustomersFromOrders();
       const list = state.doc.customers || [];
@@ -1361,123 +1360,6 @@
       mapStartRequested = false;
       toast("Не удалось запустить 2ГИС.");
     });
-  }
-  let mapCaptureTimer = null, mapCaptureBusy = false, mapCaptureLast = "";
-  function mapCaptureStart() {
-    if (mapCaptureTimer) return;
-    const host = $("map-site-host");
-    if (!host) return;
-    let image = $("map-stream");
-    if (!image) {
-      image = document.createElement("img");
-      image.id = "map-stream";
-      image.alt = "Интерактивная карта 2ГИС";
-      image.tabIndex = 0;
-      image.draggable = false;
-      image.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block;touch-action:none;outline:none;cursor:grab";
-      host.style.position = "relative";
-      host.style.overflow = "hidden";
-      host.append(image);
-    }
-    const sendMapInput = (payload) => {
-      const api = window.pywebview?.api;
-      if (!api?.map_input) return;
-      Promise.resolve(api.map_input(payload)).catch(() => {});
-    };
-    const mapPoint = (event) => {
-      const rect = image.getBoundingClientRect();
-      return {
-        x: Math.max(0, Math.min(1, (event.clientX - rect.left) / Math.max(1, rect.width))),
-        y: Math.max(0, Math.min(1, (event.clientY - rect.top) / Math.max(1, rect.height)))
-      };
-    };
-    const mapButtons = (event) => {
-      let value = 0;
-      if (event.buttons & 1) value |= 1;
-      if (event.buttons & 2) value |= 2;
-      if (event.buttons & 4) value |= 16;
-      if (event.shiftKey) value |= 4;
-      if (event.ctrlKey) value |= 8;
-      if (event.altKey) value |= 32;
-      return value;
-    };
-    let mapMoveFrame = 0, mapLastMove = null, mapLastMoveSentAt = 0;
-    image.addEventListener("pointerdown", (event) => {
-      image.focus({ preventScroll: true });
-      image.setPointerCapture?.(event.pointerId);
-      image.style.cursor = "grabbing";
-      const p = mapPoint(event);
-      const kind = event.button === 2 ? "right_down" : event.button === 1 ? "middle_down" : "left_down";
-      sendMapInput({ kind, ...p, buttons: mapButtons(event) });
-      event.preventDefault();
-    });
-    image.addEventListener("pointerup", (event) => {
-      const p = mapPoint(event);
-      const kind = event.button === 2 ? "right_up" : event.button === 1 ? "middle_up" : "left_up";
-      sendMapInput({ kind, ...p, buttons: mapButtons(event) });
-      image.style.cursor = "grab";
-      event.preventDefault();
-    });
-    image.addEventListener("pointermove", (event) => {
-      mapLastMove = { kind: "move", ...mapPoint(event), buttons: mapButtons(event) };
-      if (!mapMoveFrame) mapMoveFrame = requestAnimationFrame(() => {
-        mapMoveFrame = 0;
-        const now = performance.now();
-        if (mapLastMove && now - mapLastMoveSentAt >= 33) {
-          mapLastMoveSentAt = now;
-          sendMapInput(mapLastMove);
-        }
-      });
-    });
-    image.addEventListener("wheel", (event) => {
-      const p = mapPoint(event);
-      sendMapInput({ kind: "wheel", ...p, buttons: mapButtons(event), delta: Math.round(-event.deltaY) });
-      event.preventDefault();
-    }, { passive: false });
-    image.addEventListener("contextmenu", (event) => event.preventDefault());
-    image.addEventListener("keydown", (event) => {
-      sendMapInput({ kind: "key_down", key: event.keyCode });
-      event.preventDefault();
-    });
-    image.addEventListener("keyup", (event) => {
-      sendMapInput({ kind: "key_up", key: event.keyCode });
-      event.preventDefault();
-    });
-    const capture = async () => {
-      mapCaptureTimer = null;
-      if (state.view !== "map") return;
-      if (document.hidden) {
-        mapCaptureTimer = setTimeout(capture, 250);
-        return;
-      }
-      const api = window.pywebview?.api;
-      if (!api?.map_capture) {
-        mapCaptureTimer = setTimeout(capture, 100);
-        return;
-      }
-      if (mapCaptureBusy) {
-        mapCaptureTimer = setTimeout(capture, 16);
-        return;
-      }
-      mapCaptureBusy = true;
-      try {
-        const frame = await api.map_capture();
-        if (frame && frame !== mapCaptureLast) {
-          mapCaptureLast = frame;
-          image.src = "data:image/jpeg;base64," + frame;
-          const loading = host.querySelector(".map-site-loading");
-          if (loading) loading.remove();
-        }
-      } catch {} finally {
-        mapCaptureBusy = false;
-        if (state.view === "map" && !mapCaptureTimer) mapCaptureTimer = setTimeout(capture, 16);
-      }
-    };
-    capture();
-  }
-  function mapCaptureStop() {
-    if (mapCaptureTimer) clearTimeout(mapCaptureTimer);
-    mapCaptureTimer = null;
   }
   const MAP_PANEL_PREF = "fm-map-panel-collapsed";
   const mapEscape = v => String(v == null ? "" : v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1598,6 +1480,24 @@
   function mapOrderIds(a){return Array.isArray(a.order_ids)&&a.order_ids.length?a.order_ids.map(String):a.order_id?[String(a.order_id)]:[];}
   function mapCustom(){if(!Array.isArray(state.doc.map_custom_addresses))state.doc.map_custom_addresses=[];return state.doc.map_custom_addresses;}
   function mapFolders(){if(!Array.isArray(state.doc.map_address_folders))state.doc.map_address_folders=[{id:"default",name:"Без папки"}];return state.doc.map_address_folders;}
+  window.__fmMapWindowGetState = function () {
+    if (!state.doc) return null;
+    return { orders: state.doc.orders || [], map_addresses: state.doc.map_addresses || [],
+      map_custom_addresses: state.doc.map_custom_addresses || [],
+      map_address_folders: state.doc.map_address_folders || [{id:"default",name:"Без папки"}],
+      map_routes: state.doc.map_routes || [] };
+  };
+  window.__fmMapWindowApply = function (raw) {
+    if (!state.doc) return false;
+    let data; try { data = typeof raw === "string" ? JSON.parse(raw) : raw; } catch { return false; }
+    if (!data || typeof data !== "object") return false;
+    state.doc.map_addresses = Array.isArray(data.map_addresses) ? data.map_addresses : [];
+    state.doc.map_custom_addresses = Array.isArray(data.map_custom_addresses) ? data.map_custom_addresses : [];
+    state.doc.map_address_folders = Array.isArray(data.map_address_folders) ? data.map_address_folders : [{id:"default",name:"Без папки"}];
+    state.doc.map_routes = Array.isArray(data.map_routes) ? data.map_routes : [];
+    markDirty(); historySchedule("Карта: изменения в отдельном окне"); remotePublish();
+    return true;
+  };
   function mapHidden(){if(!Array.isArray(state.doc.map_hidden_orders))state.doc.map_hidden_orders=[];return state.doc.map_hidden_orders;}
   function mapAddress(id){return mapAddresses().find(a=>mapOrderIds(a).includes(String(id)))||null;}
   function mapParseUrl(raw){
@@ -1957,48 +1857,6 @@
     });
   }
 
-  function updateMapBrowserBounds() {
-    const host = $("map-site-host");
-    if (!host || !window.pywebview || !window.pywebview.api || !window.pywebview.api.map_set_bounds) return;
-    const rect = host.getBoundingClientRect();
-    const panel = $("map-side-panel");
-    const panelRect = panel ? panel.getBoundingClientRect() : null;
-    // Размер HTML-блока задаёт размер фонового окна захвата.
-    // Само окно 2ГИС остаётся за пределами экрана и не перехватывает ввод.
-    const scale = window.devicePixelRatio || 1;
-    const active = state.view === "map" && rect.width > 0 && rect.height > 0;
-    window.pywebview.api.map_set_bounds(
-      0, 0,
-      Math.round(rect.width * scale), Math.round(rect.height * scale), active,
-      0, 0, 0, 0
-    ).catch(function(){});
-  }
-
-  let mapDialogBoundsObserver = false;
-  function bindMapDialogBoundsObserver() {
-    if (mapDialogBoundsObserver) return;
-    mapDialogBoundsObserver = true;
-    const observer = new MutationObserver(() => updateMapBrowserBounds());
-    observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class", "hidden"] });
-  }
-
-  let mapBoundsObserverReady = false;
-  function bindMapBrowserBounds() {
-    if (mapBoundsObserverReady) return;
-    mapBoundsObserverReady = true;
-    window.addEventListener("resize", updateMapBrowserBounds);
-    document.addEventListener("scroll", updateMapBrowserBounds, true);
-    document.addEventListener("visibilitychange", updateMapBrowserBounds);
-    window.addEventListener("pywebviewready", () => {
-      updateMapBrowserBounds();
-      if (state.view === "map") mapEnsureStarted();
-    });
-    const host = $("map-site-host");
-    if (host && window.ResizeObserver) new ResizeObserver(updateMapBrowserBounds).observe(host);
-    const panel = $("map-side-panel");
-    if (panel && window.ResizeObserver) new ResizeObserver(updateMapBrowserBounds).observe(panel);
-  }
-
   function setView(name) {
     const content = document.querySelector(".content");
     if (content && VIEW_SCROLL.has(state.view)) viewScroll[state.view] = content.scrollTop;
@@ -2032,10 +1890,6 @@
     if (name === "calculator") requestAnimationFrame(() => renderCalculator());
     if (name === "presentation") requestAnimationFrame(() => renderPresentation());
     if (name === "map") {
-      bindMapUi(); renderMap(); mapStartPolling(); mapCaptureStart(); mapEnsureStarted();
-    } else {
-      mapStopPolling();
-      mapCaptureStop();
     }
   }
 
