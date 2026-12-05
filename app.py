@@ -127,9 +127,103 @@ class DesktopBridge:
         except Exception:
             return False
 
+    def map_set_bounds(
+        self,
+        left: float,
+        top: float,
+        width: float,
+        height: float,
+        visible: bool = True,
+        panel_left: float = 0,
+        panel_top: float = 0,
+        panel_width: float = 0,
+        panel_height: float = 0,
+    ) -> bool:
+        """Размещает 2ГИС, оставляя в его HWND прозрачную область под HTML-панель."""
+        native = getattr(WINDOW, "native", None) if WINDOW is not None else None
+        browser = MAP_WEBVIEW
+        if native is None or browser is None:
+            return False
+
+        def apply_bounds() -> None:
+            import ctypes
+
+            try:
+                gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+                user32 = ctypes.WinDLL("user32", use_last_error=True)
+                gdi32.CreateRectRgn.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+                gdi32.CreateRectRgn.restype = ctypes.c_void_p
+                gdi32.CombineRgn.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
+                gdi32.CombineRgn.restype = ctypes.c_int
+                gdi32.DeleteObject.argtypes = [ctypes.c_void_p]
+                gdi32.DeleteObject.restype = ctypes.c_bool
+                user32.SetWindowRgn.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_bool]
+                user32.SetWindowRgn.restype = ctypes.c_int
+
+                if visible and width > 0 and height > 0:
+                    browser.SetBounds(
+                        max(0, int(left)), max(0, int(top)),
+                        max(1, int(width)), max(1, int(height)),
+                    )
+
+                    # Вырез в нативном окне 2ГИС открывает участок главного
+                    # WebView2 под панелью. Мышь в этом участке также проходит
+                    # к HTML-панели, а остальная поверхность карты остаётся
+                    # нативной и кликабельной.
+                    hwnd = ctypes.c_void_p(int(browser.Handle.ToInt64()))
+                    region = gdi32.CreateRectRgn(
+                        0, 0, max(1, int(width)), max(1, int(height))
+                    )
+                    if not region:
+                        raise OSError("CreateRectRgn failed")
+
+                    hole = None
+                    try:
+                        pl = max(0, int(panel_left))
+                        pt = max(0, int(panel_top))
+                        pr = min(int(width), pl + max(0, int(panel_width)))
+                        pb = min(int(height), pt + max(0, int(panel_height)))
+                        if pr > pl and pb > pt:
+                            hole = gdi32.CreateRectRgn(pl, pt, pr, pb)
+                            if not hole:
+                                raise OSError("CreateRectRgn for map panel failed")
+                            # RGN_DIFF = 4: вычесть область панели из карты.
+                            if not gdi32.CombineRgn(region, region, hole, 4):
+                                raise OSError("CombineRgn failed")
+                    finally:
+                        if hole:
+                            gdi32.DeleteObject(hole)
+
+                    if not user32.SetWindowRgn(hwnd, region, True):
+                        gdi32.DeleteObject(region)
+                        raise OSError("SetWindowRgn failed")
+
+                    browser.Visible = True
+                    browser.BringToFront()
+                else:
+                    browser.Visible = False
+                    main_browser = getattr(native, "webview", None)
+                    if main_browser is not None:
+                        main_browser.BringToFront()
+            except Exception as exc:
+                try:
+                    applog.write(f"Не удалось обновить область наложения 2ГИС: {exc}")
+                except Exception:
+                    pass
+
+        try:
+            if native.InvokeRequired:
+                from webview.platforms import edgechromium
+                native.BeginInvoke(edgechromium.Action(apply_bounds))
+            else:
+                apply_bounds()
+            return True
+        except Exception:
+            return False
 
 WINDOW = None
 GUIDE_WINDOW = None
+MAP_WEBVIEW = None
 WINDOW_FULLSCREEN = False
 FORCE_CLOSE = False
 DIRTY = False
@@ -3556,6 +3650,86 @@ def main(splash=None) -> None:
         js_api=DesktopBridge(),
     )
     WINDOW_FULLSCREEN = False
+
+    def setup_embedded_2gis() -> None:
+        """Создаёт отдельный полноценный WebView2 для сайта 2ГИС в области блока карты."""
+        global MAP_WEBVIEW
+        if sys.platform != "win32" or MAP_WEBVIEW is not None:
+            return
+
+        native = getattr(WINDOW, "native", None) if WINDOW is not None else None
+        if native is None:
+            return
+
+        def create_browser() -> None:
+            global MAP_WEBVIEW
+            if MAP_WEBVIEW is not None:
+                return
+            browser = None
+            try:
+                from webview.platforms import edgechromium
+
+                main_browser = native.webview
+                browser = edgechromium.WebView2()
+                browser.Name = "FinMaster2GISWebView"
+                browser.Visible = False
+                browser.Dock = edgechromium.DockStyle.None
+                native.Controls.Add(browser)
+                MAP_WEBVIEW = browser
+
+                def on_initialized(sender, args) -> None:
+                    if not args.IsSuccess:
+                        error = str(args.InitializationException or "неизвестная ошибка")
+                        applog.write("Не удалось инициализировать WebView2 для 2ГИС: " + error)
+                        try:
+                            native.Controls.Remove(sender)
+                            sender.Dispose()
+                        except Exception:
+                            pass
+                        MAP_WEBVIEW = None
+                        return
+                    try:
+                        sender.CoreWebView2.NavigationCompleted += (
+                            lambda s, e: applog.write(
+                                "2ГИС загружен" if e.IsSuccess
+                                else "Ошибка загрузки 2ГИС: " + str(e.WebErrorStatus)
+                            )
+                        )
+                        sender.CoreWebView2.Navigate("https://2gis.ru/")
+                    except Exception as exc:
+                        applog.write(f"Не удалось открыть 2ГИС: {exc}")
+
+                browser.CoreWebView2InitializationCompleted += on_initialized
+                # Используем ту же среду WebView2, что и основной интерфейс,
+                # но отдельный полноценный браузерный контрол.
+                environment = main_browser.CoreWebView2.Environment
+                browser.EnsureCoreWebView2Async(environment)
+            except Exception as exc:
+                MAP_WEBVIEW = None
+                try:
+                    if browser is not None:
+                        native.Controls.Remove(browser)
+                        browser.Dispose()
+                except Exception:
+                    pass
+                try:
+                    applog.write(f"Не удалось встроить 2ГИС: {exc}")
+                except Exception:
+                    pass
+
+        try:
+            from webview.platforms import edgechromium
+            if native.InvokeRequired:
+                native.BeginInvoke(edgechromium.Action(create_browser))
+            else:
+                create_browser()
+        except Exception as exc:
+            try:
+                applog.write(f"Не удалось запустить встроенный браузер 2ГИС: {exc}")
+            except Exception:
+                pass
+
+    WINDOW.events.loaded += setup_embedded_2gis
 
     def remember_maximized(value: bool) -> None:
         try:
