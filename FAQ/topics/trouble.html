@@ -1,5 +1,10 @@
 <h1>Частые неполадки</h1>
-<p class="lead">Коротко, что проверить, прежде чем переустанавливать программу. Подразделы: <a href="#trouble/telefon-ne-otkryvaet-lokalnuyu-ssylku">Телефон не открывает локальную ссылку</a>, <a href="#trouble/ssylka-byla-a-teper-ne-rabotaet">Ссылка была, а теперь не работает</a>, <a href="#trouble/ngrok-ne-vklyuchaetsya">ngrok не включается</a>, <a href="#trouble/bot-molchit">Бот молчит или пишет, что доступ выключен</a>, <a href="#trouble/okno-sohranenie-korzina">Окно, сохранение, корзина</a>.</p>
+<p class="lead">Коротко, что проверить, прежде чем переустанавливать программу. Подразделы: <a href="#trouble/karta-2gis">Карта 2ГИС</a>, <a href="#trouble/telefon-ne-otkryvaet-lokalnuyu-ssylku">Телефон не открывает локальную ссылку</a>, <a href="#trouble/ssylka-byla-a-teper-ne-rabotaet">Ссылка была, а теперь не работает</a>, <a href="#trouble/ngrok-ne-vklyuchaetsya">ngrok не включается</a>, <a href="#trouble/bot-molchit">Бот молчит или пишет, что доступ выключен</a>, <a href="#trouble/okno-sohranenie-korzina">Окно, сохранение, корзина</a>.</p>
+<section data-sub="karta-2gis">
+<h2>Карта 2ГИС</h2>
+<p>Если окно карты пустое, проверьте интернет и доступность <a href="https://2gis.ru/" target="_blank" rel="noopener">2ГИС</a> в обычном браузере. Если карта отображается, но в панели нет связи с отчётом, убедитесь, что открыт нужный отчёт, затем закройте и снова откройте окно карты. Для назначения адреса сначала выберите адресную точку на карте.</p>
+<p>Подробное руководство: <a href="#map">Карта 2ГИС</a>.</p>
+</section>
 <section data-sub="telefon-ne-otkryvaet-lokalnuyu-ssylku">
 <h2>Телефон не открывает локальную ссылку</h2>
 <p><a href="#phone">Телефон</a> и компьютер должны быть в одной Wi-Fi. Разрешите Python в брандмауэре Windows для частной сети. Если у компьютера несколько адресов, попробуйте другой чип под QR.</p>
@@ -26,4 +31,4 @@
   <li><strong>Нужна чёрная консоль.</strong> Обычный старт её не показывает. Чтобы видеть сообщения Python, задайте <code>FINMASTER_CONSOLE=1</code> и запустите <code>python launch.py</code>. Окно <a href="#console">консоли</a> внутри программы — другое: там сеть, лог и мосты, не вывод Python.</li>
 </ul>
 </section>
-<p class="seealso">См. также: <a href="#console">Консоль</a>, <a href="#phone">Подключение телефона</a>, <a href="#ngrok">Интернет через ngrok</a>, <a href="#telegram">Telegram-бот</a>.</p>
+<p class="seealso">См. также: <a href="#map">Карта 2ГИС</a>, <a href="#console">Консоль</a>, <a href="#phone">Подключение телефона</a>, <a href="#ngrok">Интернет через ngrok</a>, <a href="#telegram">Telegram-бот</a>.</p>

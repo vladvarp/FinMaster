@@ -32,6 +32,15 @@ window.FAQ_TOC = [
         { id: "vybor-daty", title: "Выбор даты" },
         { id: "korotkie-soobscheniya", title: "Короткие сообщения" },
       ] },
+      { id: "map", title: "Карта 2ГИС", keys: "2гис карта адрес координаты заказ заказчик метка папка маршрут откуда куда точка синхронизация", subs: [
+        { id: "otkryt-kartu", title: "Открыть карту" },
+        { id: "adresy-zakazov", title: "Адреса заказов" },
+        { id: "adresy-zakazchikov", title: "Адреса заказчиков" },
+        { id: "moi-adresa", title: "Мои адреса и папки" },
+        { id: "postroit-marshrut", title: "Построить маршрут" },
+        { id: "sohranennye-marshruty", title: "Сохранённые маршруты" },
+        { id: "sinhronizaciya", title: "Синхронизация и неполадки" },
+      ] },
       { id: "update", title: "Обновление", keys: "github коммит целостность янтарное красное свечение вся история скачать update.vbs", subs: [
         { id: "svechenie-knopki", title: "Свечение кнопки" },
         { id: "okno", title: "Окно" },
