@@ -1588,7 +1588,6 @@
       $("calc-present-btn")?.classList.remove("is-on");
     }
     state.view = name;
-    document.body.classList.toggle("map-view-active", name === "map");
     rememberReportView(state.path, name);
     document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
     document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${name}`));
