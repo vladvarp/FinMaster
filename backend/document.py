@@ -1647,6 +1647,11 @@ def empty_document(title: str = "Новый отчёт") -> dict[str, Any]:
         "products": list(DEFAULT_PRODUCTS),
         "customers": [],
         "orders": [],
+        "map_addresses": [],
+        "map_custom_addresses": [],
+        "map_address_folders": [{"id": "default", "name": "Без папки"}],
+        "map_routes": [],
+        "map_route_folders": [{"id": "default", "name": "Без папки"}],
         "ui": {
             "sidebar_collapsed": False,
             "column_widths": {},
@@ -1816,6 +1821,16 @@ def normalize_document(raw: Any) -> dict[str, Any]:
                     harvested.append({"name": name, "unit": unit, "price": price, "kind": "order", "tax_percent": 0.0})
         if harvested:
             base["products"] = harvested
+
+    for key, default in (
+        ("map_addresses", []),
+        ("map_custom_addresses", []),
+        ("map_address_folders", [{"id": "default", "name": "Без папки"}]),
+        ("map_routes", []),
+        ("map_route_folders", [{"id": "default", "name": "Без папки"}]),
+    ):
+        value = raw.get(key)
+        base[key] = [dict(item) for item in value if isinstance(item, dict)] if isinstance(value, list) else [dict(item) for item in default]
 
     ui = raw.get("ui")
     if isinstance(ui, dict):

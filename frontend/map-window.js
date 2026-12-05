@@ -47,7 +47,7 @@
     if(!Number.isFinite(lon)||Math.abs(lon)>180||!Number.isFinite(lat)||Math.abs(lat)>90)return null;
     return {type:"address",city,geo_id,lon,lat,url:u.href};
   };
-  async function get(url){const r=await fetch(url);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
+  async function get(url){const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);const value=await r.json();if(typeof value==="string"){try{return JSON.parse(value)}catch{}}return value}
   async function post(url,body){const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}),j=await r.json();if(!r.ok||j.ok===false)throw new Error(j.error||("HTTP "+r.status));return j}
   async function save(){
     await post("/api/map-window/state",{map_addresses:data.map_addresses,map_custom_addresses:data.map_custom_addresses,map_address_folders:data.map_address_folders,map_routes:data.map_routes,map_route_folders:data.map_route_folders});
@@ -110,7 +110,7 @@
     if(busy)return;
     try{
       const [next,current]=await Promise.all([get("/api/map-window/state"),get("/api/map-window/url")]);
-      if(next&&Array.isArray(next.orders)){
+      if(next&&typeof next==="object"&&Array.isArray(next.orders)){
         data={...data,...next};
         data.map_addresses=data.map_addresses||[];data.map_custom_addresses=data.map_custom_addresses||[];
         data.map_address_folders=data.map_address_folders||[{id:"default",name:"Без папки"}];data.map_routes=data.map_routes||[];

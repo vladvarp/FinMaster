@@ -121,8 +121,13 @@ def map_window_state():
     try:
         if WINDOW is None:
             return jsonify({"error": "Главное окно FinMaster не готово"}), 503
-        data = WINDOW.evaluate_js("window.__fmMapWindowGetState ? window.__fmMapWindowGetState() : null")
-        return jsonify(data or {})
+        raw = WINDOW.evaluate_js("JSON.stringify(window.__fmMapWindowGetState ? window.__fmMapWindowGetState() : null)")
+        if not raw:
+            return jsonify({"error": "Интерфейс отчёта ещё загружается"}), 503
+        data = json.loads(raw) if isinstance(raw, str) else raw
+        if not isinstance(data, dict) or not isinstance(data.get("orders"), list):
+            return jsonify({"error": "Данные отчёта ещё не готовы"}), 503
+        return jsonify(data)
     except Exception as exc:
         return jsonify({"error": str(exc)}), 500
 
