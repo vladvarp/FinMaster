@@ -3676,7 +3676,7 @@ def main(splash=None) -> None:
                     except Exception:
                         pass
                     try:
-                        native.Controls.Remove(sender)
+                        main_browser.Controls.Remove(sender)
                         sender.Dispose()
                     except Exception:
                         pass
