@@ -1375,18 +1375,15 @@
     return {type:"address",city,geo_id,lon,lat,center:v?v[1]+","+v[2]:"",zoom:v&&v[3]?Number(v[3]):17.64,url:u.href};
   }
   function mapCoord(a){return Number(a.lon)+","+Number(a.lat)}
-  function mapNavigate(url){if(url&&window.pywebview?.api?.map_navigate)window.pywebview.api.map_navigate(url).catch(()=>{})}
-  async function mapPoll(){
-    if(state.view!=="map"||!window.pywebview?.api?.map_get_url)return;
-    try{
-      const url=await window.pywebview.api.map_get_url();if(!url||url===mapCurrentUrl)return;
-      mapCurrentUrl=url;const p=mapParseUrl(url),label=$("map-current-link");
-      if(label){label.textContent=p?.type==="address"?"Точка выбрана · "+mapCoord(p):p?.type==="route"?"Маршрут открыт в 2ГИС":"Выберите точку на карте 2ГИС";label.classList.toggle("is-ready",p?.type==="address")}
-      mapUpdateButtons();
-    }catch{}
+  function mapNavigate(url){
+    if(!url)return;
+    const frame=$("map-site-frame");
+    if(frame){mapCurrentUrl=url;frame.src=url;mapUpdateButtons();}
   }
-  function mapStartPolling(){if(!mapPollTimer){mapPoll();mapPollTimer=setInterval(mapPoll,700)}}
-  function mapStopPolling(){if(mapPollTimer)clearInterval(mapPollTimer);mapPollTimer=null}
+  function mapPoll(){}
+  function mapStartPolling(){}
+  function mapStopPolling(){}
+
   function mapPanelState(){
     const panel=$("map-side-panel");if(!panel)return;
     let collapsed=false;try{collapsed=localStorage.getItem(MAP_PANEL_PREF)==="1"}catch{}
@@ -1828,53 +1825,9 @@
     });
   }
 
-  function updateMapBrowserBounds() {
-    const host = $("map-site-host");
-    if (!host || !window.pywebview || !window.pywebview.api || !window.pywebview.api.map_set_bounds) return;
-    const rect = host.getBoundingClientRect();
-    const panel = $("map-side-panel");
-    const panelRect = panel ? panel.getBoundingClientRect() : null;
-    // Нативный WebView2 находится внутри основного WebView2 и должен
-    // показываться только в пределах активной вкладки, без открытых диалогов.
-    const blockingDialog = !!document.querySelector(
-      ".modal.open, .modal-backdrop:not([hidden]), .map-dialog-backdrop, [role='dialog'][aria-modal='true']"
-    );
-    const visible = state.view === "map" && !blockingDialog && !document.hidden &&
-      rect.width > 0 && rect.height > 0;
-    const scale = window.devicePixelRatio || 1;
-    const cutout = panelRect && visible ? {
-      left: Math.max(0, panelRect.left - rect.left),
-      top: Math.max(0, panelRect.top - rect.top),
-      width: Math.min(rect.width, panelRect.width),
-      height: Math.min(rect.height, panelRect.height)
-    } : { left: 0, top: 0, width: 0, height: 0 };
-    window.pywebview.api.map_set_bounds(
-      Math.round(rect.left * scale), Math.round(rect.top * scale),
-      Math.round(rect.width * scale), Math.round(rect.height * scale), visible,
-      Math.round(cutout.left * scale), Math.round(cutout.top * scale),
-      Math.round(cutout.width * scale), Math.round(cutout.height * scale)
-    ).catch(function(){});
-  }
-
-  let mapDialogBoundsObserver = false;
-  function bindMapDialogBoundsObserver() {
-    if (mapDialogBoundsObserver) return;
-    mapDialogBoundsObserver = true;
-    const observer = new MutationObserver(() => updateMapBrowserBounds());
-    observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class", "hidden"] });
-  }
-
-  let mapBoundsObserverReady = false;
-  function bindMapBrowserBounds() {
-    if (mapBoundsObserverReady) return;
-    mapBoundsObserverReady = true;
-    window.addEventListener("resize", updateMapBrowserBounds);
-    document.addEventListener("scroll", updateMapBrowserBounds, true);
-    document.addEventListener("visibilitychange", updateMapBrowserBounds);
-    window.addEventListener("pywebviewready", updateMapBrowserBounds);
-    const host = $("map-site-host");
-    if (host && window.ResizeObserver) new ResizeObserver(updateMapBrowserBounds).observe(host);
-  }
+  function updateMapBrowserBounds() {}
+  function bindMapDialogBoundsObserver() {}
+  function bindMapBrowserBounds() {}
 
   function setView(name) {
     const content = document.querySelector(".content");
