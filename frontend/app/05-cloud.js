@@ -1443,7 +1443,6 @@
     let collapsed=false;try{collapsed=localStorage.getItem(MAP_PANEL_PREF)==="1"}catch{}
     panel.classList.toggle("is-collapsed",collapsed);
     const btn=$("map-side-toggle");if(btn){btn.textContent=collapsed?"‹":"›";btn.title=collapsed?"Развернуть панель":"Свернуть панель"}
-    requestAnimationFrame(updateMapBrowserBounds);
   }
   function mapAssign(id){
     const p=mapParseUrl(mapCurrentUrl);if(!p||p.type!=="address")return toast("Сначала выберите точку на карте 2ГИС");
