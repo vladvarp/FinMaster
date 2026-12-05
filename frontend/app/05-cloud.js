@@ -1345,6 +1345,85 @@
   const VIEW_SCROLL = new Set(["dashboard", "orders", "analytics", "cashflow", "forecast", "vault", "customers", "catalogs"]);
   const viewScroll = {};
 
+
+  let mapEditingPointId = "";
+  const mapRouteSelection = new Set();
+  function mapPoints() {
+    if (!state.doc) return [];
+    if (!Array.isArray(state.doc.map_points)) state.doc.map_points = [];
+    return state.doc.map_points;
+  }
+  function mapEscape(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) {
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function mapCoord(p) { return String(Number(p.lon)) + "," + String(Number(p.lat)); }
+  function mapResetForm() {
+    mapEditingPointId = "";
+    ["map-point-title","map-point-reference","map-point-lon","map-point-lat","map-point-note"].forEach(function(id){ if ($(id)) $(id).value = ""; });
+    if ($("map-form-title")) $("map-form-title").textContent = "Новая метка";
+    if ($("map-point-save")) $("map-point-save").textContent = "Сохранить метку";
+    if ($("map-point-cancel")) $("map-point-cancel").hidden = true;
+  }
+  function renderMap() {
+    if (!$("map-points-list")) return;
+    const points = mapPoints();
+    $("map-points-count").textContent = String(points.length);
+    $("map-points-list").innerHTML = points.length ? points.map(function(p) {
+      return '<article class="map-point-row"><label class="map-point-select" title="Включить в маршрут"><input type="checkbox" data-map-select="' + mapEscape(p.id) + '" ' + (mapRouteSelection.has(p.id) ? "checked" : "") + '></label><div class="map-point-main"><strong>' + mapEscape(p.title) + '</strong><span>' + mapEscape(p.reference || "") + '</span><small>' + mapEscape(p.lon) + ', ' + mapEscape(p.lat) + '</small>' + (p.note ? '<p>' + mapEscape(p.note) + '</p>' : '') + '</div><div class="map-point-actions"><button class="btn small" type="button" data-map-show="' + mapEscape(p.id) + '" title="Показать в 2ГИС">↗</button><button class="btn small" type="button" data-map-edit="' + mapEscape(p.id) + '" title="Изменить">✎</button><button class="btn small danger" type="button" data-map-delete="' + mapEscape(p.id) + '" title="Удалить">×</button></div></article>';
+    }).join("") : '<div class="empty">Пока нет меток. Добавьте первую точку по координатам.</div>';
+    const selected = points.filter(function(p){ return mapRouteSelection.has(p.id); });
+    $("map-route-count").textContent = String(selected.length);
+    $("map-build-route").disabled = selected.length < 2;
+    $("map-route-list").innerHTML = selected.map(function(p,i){ return '<span class="map-route-chip">' + (i+1) + '. ' + mapEscape(p.title) + '</span>'; }).join("") || '<span class="hint">Точки для маршрута не выбраны.</span>';
+  }
+  function saveMapPoint() {
+    if (!state.doc || state.preview) return;
+    const title = String($("map-point-title").value || "").trim();
+    const lon = Number($("map-point-lon").value), lat = Number($("map-point-lat").value);
+    if (!title) return toast("Укажите название метки");
+    if (!Number.isFinite(lon) || lon < -180 || lon > 180 || !Number.isFinite(lat) || lat < -90 || lat > 90) return toast("Проверьте координаты");
+    const points = mapPoints(), old = points.find(function(p){ return p.id === mapEditingPointId; });
+    const item = {id:old ? old.id : uid(), title:title, reference:String($("map-point-reference").value || "").trim(), lon:lon, lat:lat, note:String($("map-point-note").value || "").trim()};
+    if (old) Object.assign(old,item); else points.push(item);
+    mapResetForm(); markDirty(); historySchedule("Карта: метка"); renderMap();
+    toast(old ? "Метка обновлена" : "Метка добавлена");
+  }
+  function bindMapUi() {
+    const list = $("map-points-list");
+    if (!list || list.dataset.bound) return;
+    list.dataset.bound = "1";
+    $("map-add-point").addEventListener("click", function(){ mapResetForm(); $("map-point-title").focus(); });
+    $("map-point-save").addEventListener("click", saveMapPoint);
+    $("map-point-cancel").addEventListener("click", mapResetForm);
+    $("map-open-2gis").addEventListener("click", function(){ window.open("https://2gis.ru/","_blank","noopener"); });
+    $("map-build-route").addEventListener("click", function(){
+      const selected = mapPoints().filter(function(p){ return mapRouteSelection.has(p.id); });
+      if (selected.length < 2) return;
+      const coords = selected.map(mapCoord).join("|");
+      window.open("https://2gis.ru/directions/points/" + encodeURIComponent(coords),"_blank","noopener");
+    });
+    list.addEventListener("change", function(e){
+      const el = e.target.closest("[data-map-select]"); if (!el) return;
+      if (el.checked) mapRouteSelection.add(el.dataset.mapSelect); else mapRouteSelection.delete(el.dataset.mapSelect);
+      renderMap();
+    });
+    list.addEventListener("click", function(e){
+      const show=e.target.closest("[data-map-show]"), edit=e.target.closest("[data-map-edit]"), del=e.target.closest("[data-map-delete]");
+      if (show) { const p=mapPoints().find(function(x){return x.id===show.dataset.mapShow;}); if(p) window.open("https://2gis.ru/geo/"+encodeURIComponent(mapCoord(p)),"_blank","noopener"); }
+      if (edit) {
+        const p=mapPoints().find(function(x){return x.id===edit.dataset.mapEdit;}); if(!p) return;
+        mapEditingPointId=p.id; $("map-point-title").value=p.title||""; $("map-point-reference").value=p.reference||""; $("map-point-lon").value=p.lon; $("map-point-lat").value=p.lat; $("map-point-note").value=p.note||"";
+        $("map-form-title").textContent="Изменение метки"; $("map-point-save").textContent="Сохранить изменения"; $("map-point-cancel").hidden=false;
+      }
+      if (del) {
+        const id=del.dataset.mapDelete, points=mapPoints(), i=points.findIndex(function(p){return p.id===id;});
+        if(i>=0){points.splice(i,1);mapRouteSelection.delete(id);if(mapEditingPointId===id)mapResetForm();markDirty();historySchedule("Карта: удаление метки");renderMap();}
+      }
+    });
+  }
+
   function setView(name) {
     const content = document.querySelector(".content");
     if (content && VIEW_SCROLL.has(state.view)) viewScroll[state.view] = content.scrollTop;
@@ -1377,6 +1456,7 @@
     }
     if (name === "calculator") requestAnimationFrame(() => renderCalculator());
     if (name === "presentation") requestAnimationFrame(() => renderPresentation());
+    if (name === "map") { bindMapUi(); renderMap(); }
   }
 
   function createNew() {
