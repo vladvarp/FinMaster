@@ -1359,6 +1359,48 @@
     });
   }
   function mapCoord(p) { return String(Number(p.lon)) + "," + String(Number(p.lat)); }
+  function mapFrame(url) {
+    const frame = $("map-2gis-frame");
+    if (frame && url) frame.src = url;
+    const input = $("map-url-input");
+    if (input && url) input.value = url;
+  }
+  function mapPointUrl(p) {
+    if (p.url) return p.url;
+    const coord = mapCoord(p);
+    const center = p.center || coord;
+    const zoom = Number(p.zoom) || 17.64;
+    const city = String(p.city || "shakhty").replace(/[^a-z0-9-]/gi, "");
+    const geo = p.geo_id ? String(p.geo_id) + "/" : "";
+    return "https://2gis.ru/" + city + "/geo/" + geo + encodeURIComponent(coord) +
+      "?m=" + encodeURIComponent(center + "/" + zoom);
+  }
+  function mapParseUrl(raw) {
+    let url;
+    try { url = new URL(String(raw || "").trim()); } catch { return null; }
+    if (!/(^|\.)2gis\.ru$/i.test(url.hostname)) return null;
+    const parts = url.pathname.split("/").filter(Boolean);
+    const geoIndex = parts.indexOf("geo");
+    if (geoIndex < 0) return null;
+    const city = geoIndex > 0 ? parts[geoIndex - 1] : "shakhty";
+    let geoId = "";
+    let coordText = "";
+    const first = parts[geoIndex + 1] || "";
+    const second = parts[geoIndex + 2] || "";
+    const coordRx = /^(-?\d+(?:\.\d+)?)[,%2C]+(-?\d+(?:\.\d+)?)$/i;
+    if (/^\d+$/.test(first) && coordRx.test(second)) { geoId = first; coordText = second; }
+    else if (coordRx.test(first)) coordText = first;
+    else return null;
+    const match = coordText.match(/(-?\d+(?:\.\d+)?)[,%2C]+(-?\d+(?:\.\d+)?)/i);
+    if (!match) return null;
+    const lon = Number(match[1]), lat = Number(match[2]);
+    if (!Number.isFinite(lon) || Math.abs(lon) > 180 || !Number.isFinite(lat) || Math.abs(lat) > 90) return null;
+    let center = "", zoom = 17.64;
+    const m = url.searchParams.get("m") || "";
+    const view = m.match(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:\/(\d+(?:\.\d+)?))?/);
+    if (view) { center = view[1] + "," + view[2]; if (view[3]) zoom = Number(view[3]); }
+    return {city:city,geo_id:geoId,lon:lon,lat:lat,center:center,zoom:zoom,url:url.href};
+  }
   function mapResetForm() {
     mapEditingPointId = "";
     ["map-point-title","map-point-reference","map-point-lon","map-point-lat","map-point-note"].forEach(function(id){ if ($(id)) $(id).value = ""; });
@@ -1371,12 +1413,29 @@
     const points = mapPoints();
     $("map-points-count").textContent = String(points.length);
     $("map-points-list").innerHTML = points.length ? points.map(function(p) {
-      return '<article class="map-point-row"><label class="map-point-select" title="Включить в маршрут"><input type="checkbox" data-map-select="' + mapEscape(p.id) + '" ' + (mapRouteSelection.has(p.id) ? "checked" : "") + '></label><div class="map-point-main"><strong>' + mapEscape(p.title) + '</strong><span>' + mapEscape(p.reference || "") + '</span><small>' + mapEscape(p.lon) + ', ' + mapEscape(p.lat) + '</small>' + (p.note ? '<p>' + mapEscape(p.note) + '</p>' : '') + '</div><div class="map-point-actions"><button class="btn small" type="button" data-map-show="' + mapEscape(p.id) + '" title="Показать в 2ГИС">↗</button><button class="btn small" type="button" data-map-edit="' + mapEscape(p.id) + '" title="Изменить">✎</button><button class="btn small danger" type="button" data-map-delete="' + mapEscape(p.id) + '" title="Удалить">×</button></div></article>';
-    }).join("") : '<div class="empty">Пока нет меток. Добавьте первую точку по координатам.</div>';
+      return '<article class="map-point-row"><label class="map-point-select" title="Включить в маршрут"><input type="checkbox" data-map-select="' + mapEscape(p.id) + '" ' + (mapRouteSelection.has(p.id) ? "checked" : "") + '></label><div class="map-point-main"><strong>' + mapEscape(p.title) + '</strong><span>' + mapEscape(p.reference || "") + '</span><small>' + mapEscape(p.lon) + ', ' + mapEscape(p.lat) + '</small>' + (p.note ? '<p>' + mapEscape(p.note) + '</p>' : '') + '</div><div class="map-point-actions"><button class="btn small" type="button" data-map-show="' + mapEscape(p.id) + '" title="Показать на карте">⌖</button><button class="btn small" type="button" data-map-edit="' + mapEscape(p.id) + '" title="Изменить">✎</button><button class="btn small danger" type="button" data-map-delete="' + mapEscape(p.id) + '" title="Удалить">×</button></div></article>';
+    }).join("") : '<div class="empty">Пока нет меток. Добавьте первую точку или вставьте ссылку 2ГИС.</div>';
     const selected = points.filter(function(p){ return mapRouteSelection.has(p.id); });
     $("map-route-count").textContent = String(selected.length);
     $("map-build-route").disabled = selected.length < 2;
     $("map-route-list").innerHTML = selected.map(function(p,i){ return '<span class="map-route-chip">' + (i+1) + '. ' + mapEscape(p.title) + '</span>'; }).join("") || '<span class="hint">Точки для маршрута не выбраны.</span>';
+  }
+  function mapImportUrl() {
+    const parsed = mapParseUrl($("map-url-input")?.value);
+    if (!parsed) return toast("Ссылка 2ГИС не распознана: нужна ссылка на объект /geo/…");
+    const points = mapPoints();
+    const existing = points.find(function(p){ return p.geo_id && p.geo_id === parsed.geo_id; }) ||
+      points.find(function(p){ return Number(p.lon) === parsed.lon && Number(p.lat) === parsed.lat; });
+    const item = Object.assign({
+      id: existing ? existing.id : uid(),
+      title: existing ? existing.title : (parsed.geo_id ? "Объект 2ГИС " + parsed.geo_id : "Точка 2ГИС"),
+      reference: existing ? existing.reference : "",
+      note: existing ? existing.note : ""
+    }, parsed);
+    if (existing) Object.assign(existing,item); else points.push(item);
+    mapFrame(parsed.url);
+    markDirty(); historySchedule("Карта: синхронизация 2ГИС"); renderMap();
+    toast(existing ? "Метка синхронизирована с 2ГИС" : "Метка из 2ГИС добавлена");
   }
   function saveMapPoint() {
     if (!state.doc || state.preview) return;
@@ -1388,6 +1447,7 @@
     const item = {id:old ? old.id : uid(), title:title, reference:String($("map-point-reference").value || "").trim(), lon:lon, lat:lat, note:String($("map-point-note").value || "").trim()};
     if (old) Object.assign(old,item); else points.push(item);
     mapResetForm(); markDirty(); historySchedule("Карта: метка"); renderMap();
+    mapFrame(mapPointUrl(item));
     toast(old ? "Метка обновлена" : "Метка добавлена");
   }
   function bindMapUi() {
@@ -1397,12 +1457,14 @@
     $("map-add-point").addEventListener("click", function(){ mapResetForm(); $("map-point-title").focus(); });
     $("map-point-save").addEventListener("click", saveMapPoint);
     $("map-point-cancel").addEventListener("click", mapResetForm);
-    $("map-open-2gis").addEventListener("click", function(){ window.open("https://2gis.ru/","_blank","noopener"); });
+    $("map-import-url").addEventListener("click", mapImportUrl);
+    $("map-url-input").addEventListener("keydown", function(e){ if (e.key === "Enter") mapImportUrl(); });
     $("map-build-route").addEventListener("click", function(){
       const selected = mapPoints().filter(function(p){ return mapRouteSelection.has(p.id); });
       if (selected.length < 2) return;
-      const coords = selected.map(mapCoord).join("|");
-      window.open("https://2gis.ru/directions/points/" + encodeURIComponent(coords),"_blank","noopener");
+      const coords = selected.map(mapCoord);
+      const route = "https://2gis.ru/directions/points/" + encodeURIComponent(coords.join("|"));
+      mapFrame(route);
     });
     list.addEventListener("change", function(e){
       const el = e.target.closest("[data-map-select]"); if (!el) return;
@@ -1411,7 +1473,7 @@
     });
     list.addEventListener("click", function(e){
       const show=e.target.closest("[data-map-show]"), edit=e.target.closest("[data-map-edit]"), del=e.target.closest("[data-map-delete]");
-      if (show) { const p=mapPoints().find(function(x){return x.id===show.dataset.mapShow;}); if(p) window.open("https://2gis.ru/geo/"+encodeURIComponent(mapCoord(p)),"_blank","noopener"); }
+      if (show) { const p=mapPoints().find(function(x){return x.id===show.dataset.mapShow;}); if(p) mapFrame(mapPointUrl(p)); }
       if (edit) {
         const p=mapPoints().find(function(x){return x.id===edit.dataset.mapEdit;}); if(!p) return;
         mapEditingPointId=p.id; $("map-point-title").value=p.title||""; $("map-point-reference").value=p.reference||""; $("map-point-lon").value=p.lon; $("map-point-lat").value=p.lat; $("map-point-note").value=p.note||"";
