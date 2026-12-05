@@ -1382,7 +1382,7 @@
     const sendMapInput = (payload) => {
       const api = window.pywebview?.api;
       if (!api?.map_input) return;
-      api.map_input(payload).catch(() => {});
+      Promise.resolve(api.map_input(payload)).catch(() => {});
     };
     const mapPoint = (event) => {
       const rect = image.getBoundingClientRect();
@@ -1401,7 +1401,7 @@
       if (event.altKey) value |= 32;
       return value;
     };
-    let mapMoveFrame = 0, mapLastMove = null;
+    let mapMoveFrame = 0, mapLastMove = null, mapLastMoveSentAt = 0;
     image.addEventListener("pointerdown", (event) => {
       image.focus({ preventScroll: true });
       image.setPointerCapture?.(event.pointerId);
@@ -1422,7 +1422,11 @@
       mapLastMove = { kind: "move", ...mapPoint(event), buttons: mapButtons(event) };
       if (!mapMoveFrame) mapMoveFrame = requestAnimationFrame(() => {
         mapMoveFrame = 0;
-        if (mapLastMove) sendMapInput(mapLastMove);
+        const now = performance.now();
+        if (mapLastMove && now - mapLastMoveSentAt >= 33) {
+          mapLastMoveSentAt = now;
+          sendMapInput(mapLastMove);
+        }
       });
     });
     image.addEventListener("wheel", (event) => {
@@ -1440,25 +1444,39 @@
       event.preventDefault();
     });
     const capture = async () => {
-      if (mapCaptureBusy || state.view !== "map" || document.hidden) return;
+      mapCaptureTimer = null;
+      if (state.view !== "map") return;
+      if (document.hidden) {
+        mapCaptureTimer = setTimeout(capture, 250);
+        return;
+      }
       const api = window.pywebview?.api;
-      if (!api?.map_capture) return;
+      if (!api?.map_capture) {
+        mapCaptureTimer = setTimeout(capture, 100);
+        return;
+      }
+      if (mapCaptureBusy) {
+        mapCaptureTimer = setTimeout(capture, 16);
+        return;
+      }
       mapCaptureBusy = true;
       try {
         const frame = await api.map_capture();
         if (frame && frame !== mapCaptureLast) {
           mapCaptureLast = frame;
-          image.src = "data:image/png;base64," + frame;
+          image.src = "data:image/jpeg;base64," + frame;
           const loading = host.querySelector(".map-site-loading");
           if (loading) loading.remove();
         }
-      } catch {} finally { mapCaptureBusy = false; }
+      } catch {} finally {
+        mapCaptureBusy = false;
+        if (state.view === "map" && !mapCaptureTimer) mapCaptureTimer = setTimeout(capture, 16);
+      }
     };
     capture();
-    mapCaptureTimer = setInterval(capture, 250);
   }
   function mapCaptureStop() {
-    if (mapCaptureTimer) clearInterval(mapCaptureTimer);
+    if (mapCaptureTimer) clearTimeout(mapCaptureTimer);
     mapCaptureTimer = null;
   }
   const MAP_PANEL_PREF = "fm-map-panel-collapsed";
@@ -1945,25 +1963,14 @@
     const rect = host.getBoundingClientRect();
     const panel = $("map-side-panel");
     const panelRect = panel ? panel.getBoundingClientRect() : null;
-    // Нативный WebView2 находится внутри основного WebView2 и должен
-    // показываться только в пределах активной вкладки, без открытых диалогов.
-    const blockingDialog = !!document.querySelector(
-      ".modal.open, .modal-backdrop:not([hidden]), .map-dialog-backdrop, [role='dialog'][aria-modal='true']"
-    );
-    const visible = state.view === "map" && !blockingDialog && !document.hidden &&
-      rect.width > 0 && rect.height > 0;
+    // Размер HTML-блока задаёт размер фонового окна захвата.
+    // Само окно 2ГИС остаётся за пределами экрана и не перехватывает ввод.
     const scale = window.devicePixelRatio || 1;
-    const cutout = panelRect && visible ? {
-      left: Math.max(0, panelRect.left - rect.left),
-      top: Math.max(0, panelRect.top - rect.top),
-      width: Math.min(rect.width, panelRect.width),
-      height: Math.min(rect.height, panelRect.height)
-    } : { left: 0, top: 0, width: 0, height: 0 };
+    const active = state.view === "map" && rect.width > 0 && rect.height > 0;
     window.pywebview.api.map_set_bounds(
-      Math.round(rect.left * scale), Math.round(rect.top * scale),
-      Math.round(rect.width * scale), Math.round(rect.height * scale), visible,
-      Math.round(cutout.left * scale), Math.round(cutout.top * scale),
-      Math.round(cutout.width * scale), Math.round(cutout.height * scale)
+      0, 0,
+      Math.round(rect.width * scale), Math.round(rect.height * scale), active,
+      0, 0, 0, 0
     ).catch(function(){});
   }
 
