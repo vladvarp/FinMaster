@@ -64,6 +64,17 @@ FAQ_DIR = os.path.join(ROOT, "FAQ")
 
 app = Flask(__name__, static_folder=FRONTEND, static_url_path="")
 
+@app.get("/api/map-window/theme")
+def map_window_theme():
+    try:
+        if WINDOW is None:
+            return jsonify({"theme": "light"})
+        value = WINDOW.evaluate_js("localStorage.getItem('finmaster.theme') || 'light'")
+        return jsonify({"theme": "dark" if str(value).lower() == "dark" else "light"})
+    except Exception:
+        return jsonify({"theme": "light"})
+
+
 @app.get("/api/map-window/state")
 def map_window_state():
     try:
@@ -3628,7 +3639,7 @@ def main(splash=None) -> None:
             try:
                 from webview.platforms import edgechromium
                 from System.Windows.Forms import Form, SplitContainer, Orientation, DockStyle, FormStartPosition, FormBorderStyle
-                from System.Drawing import Size
+                from System.Drawing import Size, Icon
 
                 form = Form()
                 form.Text = "FinMaster — Карта 2ГИС"
@@ -3638,13 +3649,15 @@ def main(splash=None) -> None:
                 form.Size = Size(1500, 900)
                 form.MinimumSize = Size(1000, 650)
                 form.ShowInTaskbar = True
+                if os.path.isfile(ICON_PATH):
+                    form.Icon = Icon(ICON_PATH)
 
                 split = SplitContainer()
                 split.Dock = DockStyle.Fill
                 split.Orientation = Orientation.Vertical
                 split.Size = Size(1500, 900)
                 split.Panel1MinSize = 600
-                split.Panel2MinSize = 320
+                split.Panel2MinSize = 52
                 split.SplitterDistance = 1100
                 form.Controls.Add(split)
 
@@ -3678,9 +3691,26 @@ def main(splash=None) -> None:
                         _map_log("Ошибка инициализации панели карты: " + str(args.InitializationException), level="err")
                         return
                     try:
+                        sender.CoreWebView2.WebMessageReceived += lambda s, e: resize_map_panel(e)
                         sender.CoreWebView2.Navigate(f"http://127.0.0.1:{SERVER_PORT}/map-window.html")
                     except Exception as exc:
                         _map_log(f"Не удалось открыть панель карты: {type(exc).__name__}: {exc}", level="err")
+
+                def resize_map_panel(args):
+                    try:
+                        message = json.loads(str(args.WebMessageAsJson))
+                        collapsed = bool(message.get("collapsed"))
+                        def apply_width():
+                            width = 52 if collapsed else 380
+                            available = split.ClientSize.Width - split.SplitterWidth - width
+                            split.SplitterDistance = max(split.Panel1MinSize, min(available, split.ClientSize.Width - split.Panel2MinSize - split.SplitterWidth))
+                        if form.InvokeRequired:
+                            from webview.platforms import edgechromium
+                            form.BeginInvoke(edgechromium.Action(apply_width))
+                        else:
+                            apply_width()
+                    except Exception as exc:
+                        _map_log(f"Не удалось изменить ширину панели карты: {exc}", level="warn")
 
                 map_browser.CoreWebView2InitializationCompleted += map_initialized
                 panel_browser.CoreWebView2InitializationCompleted += panel_initialized

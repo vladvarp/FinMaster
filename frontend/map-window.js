@@ -2,6 +2,16 @@
   const $ = id => document.getElementById(id);
   let data={orders:[],map_addresses:[],map_custom_addresses:[],map_address_folders:[{id:"default",name:"Без папки"}],map_routes:[]};
   let selectedUrl="",builtRoute="",busy=false;
+  const dialog=({title="FinMaster",message="",value="",placeholder="",confirm="Понятно",cancel="Отмена",input=false,showCancel=true}={})=>new Promise(resolve=>{
+    const root=$("map-dialog-backdrop"),field=$("map-dialog-input"),ok=$("map-dialog-ok"),no=$("map-dialog-cancel");
+    $("map-dialog-title").textContent=title;$("map-dialog-message").textContent=message;
+    field.hidden=!input;field.value=value;field.placeholder=placeholder;ok.textContent=confirm;no.textContent=cancel;no.hidden=!showCancel;root.hidden=false;
+    const finish=result=>{root.hidden=true;ok.removeEventListener("click",yes);no.removeEventListener("click",abort);root.removeEventListener("click",outside);document.removeEventListener("keydown",key);resolve(result)};
+    const yes=()=>finish(input?field.value:true),abort=()=>finish(null),outside=e=>{if(e.target===root)abort()},key=e=>{if(e.key==="Escape")abort();if(e.key==="Enter"&&input)yes()};
+    ok.addEventListener("click",yes);no.addEventListener("click",abort);root.addEventListener("click",outside);document.addEventListener("keydown",key);
+    if(input){field.focus();field.select()}else ok.focus();
+  });
+  const notify=message=>dialog({message,showCancel:false});
   const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const title=o=>"№ "+String(o.number||"—")+(o.name?" · "+o.name:o.customer?" · "+o.customer:"");
   const address=id=>data.map_addresses.find(x=>String(x.order_id)===String(id))||null;
@@ -85,47 +95,47 @@
       $("map-window-status").textContent="Связь с текущим отчётом активна";
     }catch(e){$("map-window-status").textContent="Нет связи с отчётом: "+e.message}
   }
-  $("map-side-toggle").addEventListener("click",()=>{const p=$("map-side-panel"),v=p.classList.toggle("is-collapsed");$("map-side-content").hidden=v;$("map-side-toggle").textContent=v?"›":"‹"});
+  $("map-side-toggle").addEventListener("click",()=>{const p=$("map-side-panel"),v=p.classList.toggle("is-collapsed");$("map-side-toggle").textContent=v?"›":"‹";$("map-side-toggle").title=v?"Развернуть панель":"Свернуть панель";try{window.chrome?.webview?.postMessage({type:"map-panel-width",collapsed:v})}catch{}});
   $("map-order-search").addEventListener("input",render);
   $("map-route-from-search").addEventListener("input",render);
   $("map-route-to-search").addEventListener("input",render);
   $("map-assign-unaddressed").addEventListener("click",()=>{
     const first=$("map-orders-list").querySelector('.map-order-row:not(.has-address) [data-assign]');
-    if(!first){alert("Нет заказов без адреса.");return;}
+    if(!first){notify("Нет заказов без адреса.");return;}
     first.scrollIntoView({behavior:"smooth",block:"center"});first.focus();
-    if(parse(selectedUrl)?.type!=="address")alert("Сначала выберите точку на карте 2ГИС.");
+    if(parse(selectedUrl)?.type!=="address")notify("Сначала выберите точку на карте 2ГИС.");
   });
   $("map-orders-list").addEventListener("click",async e=>{
     const a=e.target.closest("[data-assign]"),s=e.target.closest("[data-show]"),r=e.target.closest("[data-remove]");
     if(s){const x=address(s.dataset.show);if(x)await navigate(x.url);return}
     if(a){
-      const p=parse(selectedUrl);if(p?.type!=="address")return alert("Сначала выберите точку на карте 2ГИС");
+      const p=parse(selectedUrl);if(p?.type!=="address")return notify("Сначала выберите точку на карте 2ГИС");
       const o=data.orders.find(x=>String(x.id)===String(a.dataset.assign));if(!o)return;
       const item={...p,order_id:String(o.id),order_number:String(o.number||""),title:title(o)};
       const i=data.map_addresses.findIndex(x=>String(x.order_id)===String(o.id));if(i>=0)data.map_addresses[i]=item;else data.map_addresses.push(item);
-      busy=true;try{await save();render()}catch(err){alert(err.message)}finally{busy=false}
+      busy=true;try{await save();render()}catch(err){notify(err.message)}finally{busy=false}
     }
-    if(r){data.map_addresses=data.map_addresses.filter(x=>String(x.order_id)!==String(r.dataset.remove));busy=true;try{await save();render()}catch(err){alert(err.message)}finally{busy=false}}
+    if(r){data.map_addresses=data.map_addresses.filter(x=>String(x.order_id)!==String(r.dataset.remove));busy=true;try{await save();render()}catch(err){notify(err.message)}finally{busy=false}}
   });
   $("map-save-custom").addEventListener("click",async()=>{
     const p=parse(selectedUrl);if(p?.type!=="address")return;
-    const name=prompt("Название адреса","Новый адрес");if(!name?.trim())return;
+    const name=await dialog({title:"Новый адрес",message:"Введите название сохранённой метки.",value:"Новый адрес",input:true,confirm:"Сохранить"});if(!name?.trim())return;
     data.map_custom_addresses.push({...p,id:crypto.randomUUID(),name:name.trim(),folder_id:$("map-custom-folder-filter").value==="all"?"default":$("map-custom-folder-filter").value});
-    busy=true;try{await save();render()}catch(e){alert(e.message)}finally{busy=false}
+    busy=true;try{await save();render()}catch(e){notify(e.message)}finally{busy=false}
   });
   $("map-folder-add").addEventListener("click",async()=>{
-    const name=prompt("Название папки");if(!name?.trim())return;
-    data.map_address_folders.push({id:crypto.randomUUID(),name:name.trim()});busy=true;try{await save();render()}catch(e){alert(e.message)}finally{busy=false}
+    const name=await dialog({title:"Новая папка",message:"Введите название папки.",input:true,confirm:"Создать"});if(!name?.trim())return;
+    data.map_address_folders.push({id:crypto.randomUUID(),name:name.trim()});busy=true;try{await save();render()}catch(e){notify(e.message)}finally{busy=false}
   });
   $("map-custom-folder-filter").addEventListener("change",render);
   $("map-custom-addresses").addEventListener("click",async e=>{
     const o=e.target.closest("[data-custom-open]"),d=e.target.closest("[data-custom-delete]");
     if(o){const x=data.map_custom_addresses.find(a=>a.id===o.dataset.customOpen);if(x)await navigate(x.url)}
-    if(d){data.map_custom_addresses=data.map_custom_addresses.filter(x=>x.id!==d.dataset.customDelete);busy=true;try{await save();render()}catch(err){alert(err.message)}finally{busy=false}}
+    if(d){data.map_custom_addresses=data.map_custom_addresses.filter(x=>x.id!==d.dataset.customDelete);busy=true;try{await save();render()}catch(err){notify(err.message)}finally{busy=false}}
   });
   $("map-custom-addresses").addEventListener("change",async e=>{
     const s=e.target.closest("[data-move]");if(!s)return;const x=data.map_custom_addresses.find(a=>a.id===s.dataset.move);
-    if(x){x.folder_id=s.value;busy=true;try{await save();render()}catch(err){alert(err.message)}finally{busy=false}}
+    if(x){x.folder_id=s.value;busy=true;try{await save();render()}catch(err){notify(err.message)}finally{busy=false}}
   });
   $("map-route-build").addEventListener("click",async()=>{
     const a=resolve($("map-route-from").value),b=resolve($("map-route-to").value);if(!a||!b)return;
@@ -136,12 +146,13 @@
     const url=parse(selectedUrl)?.type==="route"?selectedUrl:builtRoute;if(!url)return;
     const a=resolve($("map-route-from").value),b=resolve($("map-route-to").value);
     data.map_routes.push({id:crypto.randomUUID(),name:a&&b?(a.title||a.name||"Адрес")+" → "+(b.title||b.name||"Адрес"):"Маршрут "+(data.map_routes.length+1),description:"Сохранённый маршрут 2ГИС",url,from_order_id:a?.order_id||"",to_order_id:b?.order_id||""});
-    busy=true;try{await save();render()}catch(e){alert(e.message)}finally{busy=false}
+    busy=true;try{await save();render()}catch(e){notify(e.message)}finally{busy=false}
   });
   $("map-saved-routes").addEventListener("click",async e=>{
     const o=e.target.closest("[data-route-open]"),d=e.target.closest("[data-route-delete]");
     if(o){const x=data.map_routes.find(r=>r.id===o.dataset.routeOpen);if(x)await navigate(x.url)}
-    if(d){data.map_routes=data.map_routes.filter(x=>x.id!==d.dataset.routeDelete);busy=true;try{await save();render()}catch(err){alert(err.message)}finally{busy=false}}
+    if(d){data.map_routes=data.map_routes.filter(x=>x.id!==d.dataset.routeDelete);busy=true;try{await save();render()}catch(err){notify(err.message)}finally{busy=false}}
   });
   refresh();setInterval(refresh,1200);
+  setInterval(async()=>{try{const r=await get("/api/map-window/theme");const t=r.theme==="dark"?"dark":"light";if(document.documentElement.dataset.theme!==t)document.documentElement.dataset.theme=t}catch{}},1500);
 })();
