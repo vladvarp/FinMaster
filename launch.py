@@ -36,7 +36,11 @@ def start() -> int:
     hide_console()
     splash = Splash(os.path.join(ROOT, "frontend", "favicon.png"))
     try:
-        splash.step("Testing…" if _repo_folder(ROOT) else "Запуск FinMaster…", 6)
+        if _repo_folder(ROOT):
+            splash.set_mode("Testing")
+            splash.step("Testing…", 6)
+        else:
+            splash.step("Запуск FinMaster…", 6)
         ensure_packages(splash, os.path.join(ROOT, "requirements.txt"))
         splash.step("Загрузка программы…", 36)
         import app

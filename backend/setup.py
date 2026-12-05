@@ -816,6 +816,7 @@ def _run_splash(icon: str, first: str, work: Callable[..., None], *, mode: str =
     from backend.splash import Splash
 
     splash = Splash(icon, closable=True)
+    splash.set_mode(mode)
     splash.step(mode + "…", 8)
     box: queue.Queue[tuple[Any, ...]] = queue.Queue()
 

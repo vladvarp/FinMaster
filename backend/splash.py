@@ -426,11 +426,14 @@ class Splash:
 
         tx = cx + 72
         title_id = c.create_text(tx, cy - 18, text="FinMaster", fill=INK, font=("Segoe UI Semibold", 32, "bold"), anchor="w")
-        if self._build_year:
-            title_box = c.bbox(title_id)
-            year_x = (title_box[2] + 10) if title_box else tx + 185
-            c.create_text(year_x, cy - 14, text=self._build_year, fill=ACCENT, font=("Segoe UI Semibold", 42, "bold"), anchor="w")
-        c.create_text(tx, cy + 18, text="Учёт заказов · локально", fill=MUTED, font=("Segoe UI", 12), anchor="w")
+        title_box = c.bbox(title_id)
+        year_x = (title_box[2] + 10) if title_box else tx + 185
+        self._year_mode_id = c.create_text(
+            year_x, cy - 14, text=self._build_year, fill=ACCENT,
+            font=("Segoe UI Semibold", 42, "bold"), anchor="w"
+        )
+        self._subtitle_id = c.create_text(tx, cy + 18, text="Учёт заказов · локально", fill=MUTED, font=("Segoe UI", 12), anchor="w")
+        self._mode_label = ""
         self._accent_line = c.create_line(tx, cy + 36, tx + 48, cy + 36, fill=GOLD, width=2)
 
         # Status + progress
@@ -730,6 +733,21 @@ class Splash:
         except tk.TclError:
             pass
         self.pump()
+
+    def set_mode(self, mode: str) -> None:
+        """Показывает режим запуска на месте года; не затрагивает подпись бренда."""
+        allowed = {"Testing", "Update", "Recovery", "Downloading"}
+        self._mode_label = mode if mode in allowed else ""
+        if self._headless or self._closed:
+            return
+        try:
+            self._canvas.itemconfigure(
+                self._year_mode_id,
+                text=self._mode_label or self._build_year,
+                fill=ACCENT,
+            )
+        except tk.TclError:
+            pass
 
     def step(self, text: str, progress: float | None = None) -> None:
         if self._headless or self._closed:
