@@ -147,7 +147,7 @@ class DesktopBridge:
         return ngrok_process_running()
 
     def map_start(self) -> bool:
-        """Запускает тестовую карту по явному нажатию в интерфейсе."""
+        """Открывает отдельное окно карты 2ГИС."""
         starter = MAP_START
         if not callable(starter):
             return False
@@ -156,66 +156,9 @@ class DesktopBridge:
             return True
         except Exception as exc:
             try:
-                _map_log(f"Не удалось запустить тестовую карту: {type(exc).__name__}: {exc}", level="err")
+                _map_log(f"Не удалось открыть отдельное окно карты: {type(exc).__name__}: {exc}", level="err")
             except Exception:
                 pass
-            return False
-
-    def map_get_url(self) -> str:
-        browser = MAP_WEBVIEW
-        form = MAP_FORM
-        if browser is None or form is None:
-            return ""
-        result = {"url": ""}
-        completed = threading.Event()
-
-        def read_url() -> None:
-            try:
-                result["url"] = str(browser.Source.ToString())
-            except Exception:
-                pass
-            finally:
-                completed.set()
-
-        try:
-            if form.InvokeRequired:
-                from webview.platforms import edgechromium
-                form.BeginInvoke(edgechromium.Action(read_url))
-                completed.wait(2)
-            else:
-                read_url()
-            return result["url"]
-        except Exception:
-            return ""
-
-    def map_navigate(self, url: str) -> bool:
-        browser = MAP_WEBVIEW
-        form = MAP_FORM
-        value = str(url or "").strip()
-        if browser is None or form is None or not value.startswith("https://2gis.ru/"):
-            return False
-        completed = threading.Event()
-        result = {"ok": False}
-
-        def navigate() -> None:
-            try:
-                from webview.platforms import edgechromium
-                browser.Source = edgechromium.Uri(value)
-                result["ok"] = True
-            except Exception:
-                pass
-            finally:
-                completed.set()
-
-        try:
-            if form.InvokeRequired:
-                from webview.platforms import edgechromium
-                form.BeginInvoke(edgechromium.Action(navigate))
-                completed.wait(2)
-            else:
-                navigate()
-            return result["ok"]
-        except Exception:
             return False
 
 
