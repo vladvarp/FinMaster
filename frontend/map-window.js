@@ -60,8 +60,12 @@
     const custom=data.map_custom_addresses.filter(x=>ff.value==="all"||x.folder_id===ff.value);
     $("map-custom-addresses").innerHTML=custom.length?custom.map(x=>'<article class="map-custom-row"><button class="map-custom-open" data-custom-open="'+esc(x.id)+'"><strong>'+esc(x.name)+'</strong><small>'+esc(coord(x))+'</small></button><select data-move="'+esc(x.id)+'">'+folders.map(f=>'<option value="'+esc(f.id)+'" '+(f.id===x.folder_id?'selected':'')+'>'+esc(f.name)+'</option>').join("")+'</select><button class="btn icon danger" data-custom-delete="'+esc(x.id)+'">×</button></article>').join(""):'<div class="empty">В этой папке пока нет адресов</div>';
     const opts=[...data.orders.filter(o=>address(o.id)).map(o=>({id:String(o.id),label:title(o)})),...data.map_custom_addresses.map(x=>({id:"custom:"+x.id,label:"★ "+x.name}))];
-    const make=()=>'<option value="">Выберите адрес</option>'+opts.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.label)+'</option>').join("");
-    for(const id of ["map-route-from","map-route-to"]){const el=$(id),v=el.value;el.innerHTML=make();if(opts.some(x=>x.id===v))el.value=v}
+    for(const [id,searchId] of [["map-route-from","map-route-from-search"],["map-route-to","map-route-to-search"]]){
+      const el=$(id),v=el.value,q=$(searchId).value.trim().toLocaleLowerCase("ru");
+      const filtered=opts.filter(x=>!q||x.label.toLocaleLowerCase("ru").includes(q));
+      el.innerHTML='<option value="">Выберите адрес</option>'+filtered.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.label)+'</option>').join("");
+      if(filtered.some(x=>x.id===v))el.value=v;
+    }
     $("map-routes-count").textContent=data.map_routes.length;
     $("map-saved-routes").innerHTML=data.map_routes.length?data.map_routes.map((r,i)=>'<article class="map-saved-route"><button class="map-saved-route-open" data-route-open="'+esc(r.id)+'"><strong>'+esc(r.name||("Маршрут "+(i+1)))+'</strong><small>'+esc(r.description||"Сохранённая ссылка 2ГИС")+'</small></button><button class="btn icon danger" data-route-delete="'+esc(r.id)+'">×</button></article>').join(""):'<div class="empty">Пока нет сохранённых маршрутов</div>';
     updateSelected();
@@ -83,6 +87,14 @@
   }
   $("map-side-toggle").addEventListener("click",()=>{const p=$("map-side-panel"),v=p.classList.toggle("is-collapsed");$("map-side-content").hidden=v;$("map-side-toggle").textContent=v?"›":"‹"});
   $("map-order-search").addEventListener("input",render);
+  $("map-route-from-search").addEventListener("input",render);
+  $("map-route-to-search").addEventListener("input",render);
+  $("map-assign-unaddressed").addEventListener("click",()=>{
+    const first=$("map-orders-list").querySelector('[data-assign]');
+    if(!first){alert("Нет заказов без адреса.");return;}
+    first.scrollIntoView({behavior:"smooth",block:"center"});first.focus();
+    if(parse(selectedUrl)?.type!=="address")alert("Сначала выберите точку на карте 2ГИС.");
+  });
   $("map-orders-list").addEventListener("click",async e=>{
     const a=e.target.closest("[data-assign]"),s=e.target.closest("[data-show]"),r=e.target.closest("[data-remove]");
     if(s){const x=address(s.dataset.show);if(x)await navigate(x.url);return}
