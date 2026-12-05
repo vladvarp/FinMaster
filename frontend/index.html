@@ -129,7 +129,6 @@
           <button data-view="cloud" data-no-tip="1"><span class="nav-ico">✣</span><span class="nav-label">Облако</span></button>
           <button data-view="vault" data-no-tip="1"><span class="nav-ico">◈</span><span class="nav-label">Хранилище</span></button>
           <button data-view="customers" data-no-tip="1"><span class="nav-ico">◉</span><span class="nav-label">Заказчики</span></button>
-          <button data-view="map" data-no-tip="1"><span class="nav-ico">⌖</span><span class="nav-label">Карта</span></button>
           <button data-view="catalogs" data-no-tip="1"><span class="nav-ico">⚙</span><span class="nav-label">Справочники</span></button>
         
         </nav>
@@ -202,6 +201,9 @@
             <span class="phone-ico" aria-hidden="true"></span>
             <span class="phone-live" id="phone-live" hidden></span>
             <span class="phone-ask" hidden></span>
+          </button>
+          <button class="btn icon map-window-open" type="button" id="btn-map-window" title="Открыть карту 2ГИС" aria-label="Открыть карту 2ГИС" onclick="window.pywebview?.api?.map_start?.()">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" aria-hidden="true"><path d="M20 10.2c0 5.1-8 11.1-8 11.1S4 15.3 4 10.2a8 8 0 1 1 16 0Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.6" stroke="currentColor" stroke-width="1.8"/></svg>
           </button>
           <button class="btn icon js-theme-toggle" type="button" title="Тема" aria-label="Тема"></button>
           <button class="btn icon" type="button" id="btn-help" title="Горячие клавиши (F1)" aria-label="Горячие клавиши">
@@ -922,19 +924,6 @@
           </div>
         </div>
 
-        <div class="view" id="view-map">
-          <div class="map-site-shell map-map-frame">
-            <div id="map-site-host" aria-label="Карта 2ГИС"><div class="map-site-loading">Загрузка 2ГИС…</div></div>
-            <aside class="map-side-panel" id="map-side-panel">
-<div class="map-side-head"><div class="map-side-heading"><strong>Карта и адреса</strong><span id="map-order-count">0 заказов</span></div><button class="btn icon map-side-toggle" id="map-side-toggle" type="button">›</button></div>
-<div class="map-side-content" id="map-side-content">
-<section class="map-side-section"><div class="map-side-section-head"><strong>Заказы с адресами</strong><button class="btn small primary" id="map-assign-unaddressed">＋ Назначить адрес</button></div><input class="map-search" id="map-order-search" type="search" placeholder="Поиск по номеру или названию…"><div class="map-current-link" id="map-current-link">Выберите метку на карте 2ГИС</div><div class="map-orders-list" id="map-orders-list"></div></section>
-<section class="map-side-section"><div class="map-side-section-head"><strong>Мои адреса</strong><button class="btn small primary" id="map-save-custom" disabled>＋ Сохранить метку</button></div><div class="map-folder-tools"><select id="map-custom-folder-filter"></select><button class="btn small" id="map-folder-add">＋ Папка</button></div><div class="map-custom-addresses" id="map-custom-addresses"></div></section>
-<section class="map-side-section map-route-builder"><strong>Построить маршрут</strong><label class="field"><span>Откуда</span><input class="map-route-search" id="map-route-from-search" type="search" placeholder="Найти адрес…"><select id="map-route-from"><option value="">Выберите адрес</option></select></label><label class="field"><span>Куда</span><input class="map-route-search" id="map-route-to-search" type="search" placeholder="Найти адрес…"><select id="map-route-to"><option value="">Выберите адрес</option></select></label><div class="map-route-actions"><button class="btn icon" id="map-route-reverse" title="Поменять местами">⇄</button><button class="btn primary" id="map-route-build" disabled>Построить</button></div><button class="btn map-route-save" id="map-route-save" disabled>Сохранить текущий путь</button></section>
-<section class="map-side-section"><div class="map-side-section-head"><strong>Сохранённые маршруты</strong><span class="hint" id="map-routes-count">0</span></div><div class="map-saved-routes" id="map-saved-routes"><div class="empty">Пока нет сохранённых маршрутов</div></div></section>
-</div></aside>
-          </div>
-        </div>
       </section>
     </main>
   </div>
