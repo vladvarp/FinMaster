@@ -157,6 +157,58 @@ class DesktopBridge:
         except Exception as exc:
             _map_log(f"Ошибка передачи кадра 2ГИС: {type(exc).__name__}: {exc}", level="err")
             return ""
+    def map_input(self, event: dict[str, Any]) -> bool:
+        """Передаёт действия мыши и клавиатуры из области трансляции в WebView2."""
+        browser = MAP_WEBVIEW
+        form = MAP_FORM
+        if browser is None or form is None or not isinstance(event, dict):
+            return False
+
+        def send_input() -> None:
+            try:
+                from System.Drawing import Point
+                from Microsoft.Web.WebView2.Core import (
+                    CoreWebView2MouseEventKind,
+                    CoreWebView2MouseEventVirtualKeys,
+                    CoreWebView2KeyEventKind,
+                )
+                controller = browser.CoreWebView2Controller
+                kind = str(event.get("kind") or "")
+                if kind in ("move", "left_down", "left_up", "right_down", "right_up", "middle_down", "middle_up", "wheel"):
+                    mouse_kinds = {
+                        "move": CoreWebView2MouseEventKind.Move,
+                        "left_down": CoreWebView2MouseEventKind.LeftButtonDown,
+                        "left_up": CoreWebView2MouseEventKind.LeftButtonUp,
+                        "right_down": CoreWebView2MouseEventKind.RightButtonDown,
+                        "right_up": CoreWebView2MouseEventKind.RightButtonUp,
+                        "middle_down": CoreWebView2MouseEventKind.MiddleButtonDown,
+                        "middle_up": CoreWebView2MouseEventKind.MiddleButtonUp,
+                        "wheel": CoreWebView2MouseEventKind.Wheel,
+                    }
+                    width = max(1, int(browser.ClientSize.Width))
+                    height = max(1, int(browser.ClientSize.Height))
+                    x = max(0, min(width - 1, int(float(event.get("x", 0)) * width)))
+                    y = max(0, min(height - 1, int(float(event.get("y", 0)) * height)))
+                    virtual_keys = CoreWebView2MouseEventVirtualKeys(int(event.get("buttons", 0)))
+                    mouse_data = int(event.get("delta", 0)) & 0xFFFFFFFF
+                    controller.SendMouseInput(mouse_kinds[kind], virtual_keys, mouse_data, Point(x, y))
+                elif kind in ("key_down", "key_up"):
+                    key_kind = CoreWebView2KeyEventKind.KeyDown if kind == "key_down" else CoreWebView2KeyEventKind.KeyUp
+                    controller.SendKeyEvent(key_kind, int(event.get("key", 0)), 0)
+            except Exception as exc:
+                _map_log(f"Не удалось передать управление 2ГИС: {type(exc).__name__}: {exc}", level="err")
+
+        try:
+            from webview.platforms import edgechromium
+            if form.InvokeRequired:
+                form.BeginInvoke(edgechromium.Action(send_input))
+            else:
+                send_input()
+            return True
+        except Exception as exc:
+            _map_log(f"Ошибка передачи управления 2ГИС: {type(exc).__name__}: {exc}", level="err")
+            return False
+
     def map_navigate(self, url: str) -> bool:
         browser = MAP_WEBVIEW
         form = MAP_FORM
