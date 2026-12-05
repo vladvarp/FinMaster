@@ -2330,6 +2330,7 @@
     if (!(await keepDictionary())) return;
     if (state.dirty) {
       state._update = true;
+      apiPost("/api/map-window/hide", {}).catch(() => {});
       $("close-modal").classList.add("open");
       return;
     }
@@ -2342,6 +2343,7 @@
     if (!state.dirty) {
       if (state._home) {
         state._home = false;
+        apiPost("/api/map-window/show", {}).catch(() => {});
         showStart();
         return;
       }
@@ -2361,6 +2363,7 @@
       }
       return;
     }
+    apiPost("/api/map-window/hide", {}).catch(() => {});
     $("close-modal").classList.add("open");
   }
 
@@ -4521,6 +4524,7 @@
     });
 
     $("close-cancel").addEventListener("click", () => {
+      apiPost("/api/map-window/show", {}).catch(() => {});
       state.closeAfterSave = false;
       state._home = false;
       state._update = false;
@@ -4537,6 +4541,7 @@
       }
       if (state._home) {
         state._home = false;
+        apiPost("/api/map-window/show", {}).catch(() => {});
         showStart();
         return;
       }
@@ -4552,7 +4557,7 @@
     });
     $("close-save").addEventListener("click", async () => {
       const ok = await save();
-      if (!ok) return;
+      if (!ok) { apiPost("/api/map-window/show", {}).catch(() => {}); return; }
       $("close-modal").classList.remove("open");
       if (state._update) {
         state._update = false;
@@ -4566,6 +4571,7 @@
       }
       if (state.newAfterSave) {
         state.newAfterSave = false;
+        apiPost("/api/map-window/show", {}).catch(() => {});
         await createNew();
         return;
       }

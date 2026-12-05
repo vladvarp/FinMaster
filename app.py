@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import base64
+import ctypes
+from ctypes import wintypes
 import json
 import os
 import re
@@ -63,6 +65,41 @@ FRONTEND = os.path.join(ROOT, "frontend")
 FAQ_DIR = os.path.join(ROOT, "FAQ")
 
 app = Flask(__name__, static_folder=FRONTEND, static_url_path="")
+
+def _set_map_window_visible(visible: bool) -> None:
+    form = MAP_FORM
+    if form is None:
+        return
+    def apply():
+        try:
+            if visible:
+                form.Show()
+                form.Activate()
+            else:
+                form.Hide()
+        except Exception:
+            pass
+    try:
+        if form.InvokeRequired:
+            from webview.platforms import edgechromium
+            form.BeginInvoke(edgechromium.Action(apply))
+        else:
+            apply()
+    except Exception:
+        pass
+
+
+@app.post("/api/map-window/hide")
+def map_window_hide():
+    _set_map_window_visible(False)
+    return jsonify({"ok": True})
+
+
+@app.post("/api/map-window/show")
+def map_window_show():
+    _set_map_window_visible(True)
+    return jsonify({"ok": True})
+
 
 @app.get("/api/map-window/theme")
 def map_window_theme():
@@ -3651,6 +3688,19 @@ def main(splash=None) -> None:
                 form.ShowInTaskbar = True
                 if os.path.isfile(ICON_PATH):
                     form.Icon = Icon(ICON_PATH)
+                try:
+                    hwnd = wintypes.HWND(int(form.Handle.ToInt64()))
+                    dwm = ctypes.WinDLL("dwmapi")
+                    dark = ctypes.c_int(1)
+                    for attribute in (20, 19):
+                        result = dwm.DwmSetWindowAttribute(
+                            hwnd, wintypes.DWORD(attribute),
+                            ctypes.byref(dark), ctypes.sizeof(dark)
+                        )
+                        if result == 0:
+                            break
+                except Exception as theme_exc:
+                    _map_log(f"Не удалось включить тёмную системную рамку окна карты: {theme_exc}", level="warn")
 
                 split = SplitContainer()
                 split.Dock = DockStyle.Fill
