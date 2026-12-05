@@ -109,10 +109,7 @@ class DesktopBridge:
         def navigate() -> None:
             try:
                 from webview.platforms import edgechromium
-                core = browser.CoreWebView2
-                if core is None:
-                    return
-                core.Navigate(value)
+                browser.Source = edgechromium.Uri(value)
                 result["ok"] = True
             except Exception:
                 pass
@@ -3593,49 +3590,24 @@ def main(splash=None) -> None:
     WINDOW_FULLSCREEN = False
 
     def setup_embedded_2gis() -> None:
-        """Создаёт отдельный WebView2 и начинает навигацию после его инициализации."""
+        """Создаёт отдельный WebView2-контрол для обычного сайта 2ГИС."""
         global MAP_WEBVIEW
         if sys.platform != "win32" or MAP_WEBVIEW is not None:
             return
         try:
             native = WINDOW.native
             main_browser = native.webview
+            # Используем тот же WebView2-контрол и .NET-типы, которые уже
+            # загружены самим pywebview. Отдельный пакет System не требуется.
             from webview.platforms import edgechromium
-
-            browser = edgechromium.WebView2()
-            browser.CreationProperties = main_browser.CreationProperties
-            browser.Name = "FinMaster2GISWebView"
-            browser.Visible = False
-
-            def on_initialized(sender, args) -> None:
-                global MAP_WEBVIEW
-                if not args.IsSuccess:
-                    try:
-                        applog.write(
-                            "Не удалось инициализировать WebView2 для 2ГИС: "
-                            + str(args.InitializationException)
-                        )
-                    except Exception:
-                        pass
-                    try:
-                        native.Controls.Remove(sender)
-                        sender.Dispose()
-                    except Exception:
-                        pass
-                    MAP_WEBVIEW = None
-                    return
-                try:
-                    sender.CoreWebView2.Navigate("https://2gis.ru/")
-                except Exception as exc:
-                    try:
-                        applog.write(f"Не удалось открыть 2ГИС: {exc}")
-                    except Exception:
-                        pass
-
-            browser.CoreWebView2InitializationCompleted += on_initialized
-            native.Controls.Add(browser)
-            MAP_WEBVIEW = browser
-            browser.EnsureCoreWebView2Async(None)
+            MAP_WEBVIEW = edgechromium.WebView2()
+            MAP_WEBVIEW.CreationProperties = main_browser.CreationProperties
+            MAP_WEBVIEW.Name = "FinMaster2GISWebView"
+            MAP_WEBVIEW.Visible = False
+            native.Controls.Add(MAP_WEBVIEW)
+            MAP_WEBVIEW.Source = edgechromium.Uri("https://2gis.ru/")
+            MAP_WEBVIEW.BringToFront()
+            main_browser.BringToFront()
         except Exception as exc:
             MAP_WEBVIEW = None
             try:

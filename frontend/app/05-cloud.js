@@ -1559,9 +1559,10 @@
     if (!host || !window.pywebview || !window.pywebview.api || !window.pywebview.api.map_set_bounds) return;
     const rect = host.getBoundingClientRect();
     const visible = state.view === "map" && rect.width > 0 && rect.height > 0;
+    const scale = window.devicePixelRatio || 1;
     window.pywebview.api.map_set_bounds(
-      Math.round(rect.left), Math.round(rect.top),
-      Math.round(rect.width), Math.round(rect.height), visible
+      Math.round(rect.left * scale), Math.round(rect.top * scale),
+      Math.round(rect.width * scale), Math.round(rect.height * scale), visible
     ).catch(function(){});
   }
 
