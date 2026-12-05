@@ -154,29 +154,78 @@ class DesktopBridge:
         panel_width: float = 0,
         panel_height: float = 0,
     ) -> bool:
-        """На этапе проверки держит отдельное окно 2ГИС видимым вне FinMaster."""
+        """Размещает WebView2 поверх HTML-фрейма карты и скрывает его вне вкладки."""
+        global MAP_BOUNDS
+        MAP_BOUNDS = (
+            float(left), float(top), float(width), float(height), bool(visible),
+            float(panel_left), float(panel_top), float(panel_width), float(panel_height),
+        )
         form = MAP_FORM
         if form is None:
-            return False
+            return True
 
-        def show_map() -> None:
+        def apply_bounds() -> None:
+            global MAP_REGION
             try:
-                if not form.Visible:
-                    form.Show()
+                if form.IsDisposed:
+                    return
+                from System.Drawing import Rectangle, Region
+                from System.Drawing.Drawing2D import GraphicsPath
+
+                native = getattr(WINDOW, "native", None) if WINDOW is not None else None
+                dpi = float(getattr(native, "DeviceDpi", 96) or 96)
+                scale = max(1.0, dpi / 96.0)
+                x = int(round(float(left) / scale))
+                y = int(round(float(top) / scale))
+                w = max(1, int(round(float(width) / scale)))
+                h = max(1, int(round(float(height) / scale)))
+                cut_x = int(round(float(panel_left) / scale))
+                cut_y = int(round(float(panel_top) / scale))
+                cut_w = int(round(float(panel_width) / scale))
+                cut_h = int(round(float(panel_height) / scale))
+
+                radius = min(18, w // 2, h // 2)
+                path = GraphicsPath()
+                if radius > 0:
+                    d = radius * 2
+                    path.AddArc(0, 0, d, d, 180, 90)
+                    path.AddArc(w - d, 0, d, d, 270, 90)
+                    path.AddArc(w - d, h - d, d, d, 0, 90)
+                    path.AddArc(0, h - d, d, d, 90, 90)
+                    path.CloseFigure()
+                    region = Region(path)
+                else:
+                    region = Region(Rectangle(0, 0, w, h))
+                path.Dispose()
+
+                if cut_w > 0 and cut_h > 0:
+                    region.Exclude(Rectangle(cut_x, cut_y, cut_w, cut_h))
+
+                form.Bounds = Rectangle(x, y, w, h)
+                previous = MAP_REGION
+                MAP_REGION = region
+                form.Region = region
+                if previous is not None:
+                    try:
+                        previous.Dispose()
+                    except Exception:
+                        pass
+
+                form.Visible = bool(visible and width > 0 and height > 0)
+                if form.Visible:
+                    form.BringToFront()
             except Exception as exc:
-                try:
-                    _map_log(f"Не удалось показать отдельное окно 2ГИС: {exc}", level="err")
-                except Exception:
-                    pass
+                _map_log(f"Не удалось встроить 2ГИС в область карты: {type(exc).__name__}: {exc}", level="err")
 
         try:
             if form.InvokeRequired:
                 from webview.platforms import edgechromium
-                form.BeginInvoke(edgechromium.Action(show_map))
+                form.BeginInvoke(edgechromium.Action(apply_bounds))
             else:
-                show_map()
+                apply_bounds()
             return True
-        except Exception:
+        except Exception as exc:
+            _map_log(f"Не удалось изменить положение карты: {type(exc).__name__}: {exc}", level="err")
             return False
 
 
@@ -184,6 +233,8 @@ WINDOW = None
 GUIDE_WINDOW = None
 MAP_WEBVIEW = None
 MAP_FORM = None
+MAP_REGION = None
+MAP_BOUNDS = None
 MAP_START = None
 
 def _map_log(message: str, level: str = "info") -> None:
@@ -3621,7 +3672,7 @@ def main(splash=None) -> None:
     WINDOW_FULLSCREEN = False
 
     def setup_embedded_2gis() -> None:
-        """Запускает полноценный сайт 2ГИС в отдельном видимом окне."""
+        """Создаёт WebView2 как дочерний слой внутри основного окна FinMaster."""
         global MAP_WEBVIEW, MAP_FORM
         if sys.platform != "win32" or MAP_FORM is not None:
             return
@@ -3639,7 +3690,6 @@ def main(splash=None) -> None:
                         MAP_FORM = None
                         MAP_WEBVIEW = None
                     else:
-                        MAP_FORM.Activate()
                         return
                 except Exception:
                     MAP_FORM = None
@@ -3663,25 +3713,25 @@ def main(splash=None) -> None:
                     label.Font = Font("Segoe UI", 11)
                     form.Controls.Add(label)
                     label.BringToFront()
-                    form.Text = "2ГИС — ошибка запуска (окно оставлено для диагностики)"
-                    if not form.Visible:
-                        form.Show()
-                    form.Activate()
+                    form.Text = "2ГИС — ошибка запуска"
+                    if form.Visible:
+                        form.BringToFront()
                 except Exception as display_exc:
                     _map_log(f"Не удалось показать ошибку в окне 2ГИС: {display_exc}", level="err")
                 _map_log("Ошибка запуска 2ГИС: " + str(message), level="err")
 
             try:
                 from webview.platforms import edgechromium
-                from System.Windows.Forms import Form, DockStyle, FormStartPosition
-                from System.Drawing import Size
+                from System.Windows.Forms import Form, DockStyle, FormStartPosition, FormBorderStyle
+                from System.Drawing import Size, Rectangle
 
                 form = Form()
-                form.Text = "2ГИС — проверка интеграции FinMaster"
-                form.StartPosition = FormStartPosition.CenterScreen
+                form.Text = "2ГИС"
+                form.TopLevel = False
+                form.FormBorderStyle = FormBorderStyle.None
+                form.StartPosition = FormStartPosition.Manual
                 form.Size = Size(1280, 820)
-                form.MinimumSize = Size(800, 600)
-                form.ShowInTaskbar = True
+                form.ShowInTaskbar = False
 
                 browser = edgechromium.WebView2()
                 browser.Name = "FinMaster2GISWebView"
@@ -3720,12 +3770,23 @@ def main(splash=None) -> None:
                     if MAP_FORM is sender:
                         MAP_WEBVIEW = None
                         MAP_FORM = None
+                        if MAP_REGION is not None:
+                            try:
+                                MAP_REGION.Dispose()
+                            except Exception:
+                                pass
+                            MAP_REGION = None
 
                 form.FormClosed += on_form_closed
+                native.Controls.Add(form)
+                form.Bounds = Rectangle(0, 0, 1, 1)
                 form.Show()
+                form.Hide()
                 try:
                     initialization = browser.EnsureCoreWebView2Async(None)
-                    _map_log("Отдельное окно 2ГИС открыто; ожидается завершение инициализации WebView2.")
+                    _map_log("Дочерний WebView2 создан; ожидается завершение инициализации 2ГИС.")
+                    if MAP_BOUNDS is not None:
+                        DesktopBridge().map_set_bounds(*MAP_BOUNDS)
                 except Exception as exc:
                     show_error(f"{type(exc).__name__}: {exc}")
             except Exception as exc:
@@ -3737,7 +3798,7 @@ def main(splash=None) -> None:
                 else:
                     MAP_FORM = None
                     MAP_WEBVIEW = None
-                    _map_log("Не удалось создать окно 2ГИС: " + message, level="err")
+                    _map_log("Не удалось создать встроенный слой 2ГИС: " + message, level="err")
 
         try:
             from webview.platforms import edgechromium

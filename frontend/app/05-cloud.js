@@ -1347,7 +1347,21 @@
   const viewScroll = {};
 
 
-  let mapCurrentUrl = "", mapPollTimer = null, mapBuiltRoute = "";
+  let mapCurrentUrl = "", mapPollTimer = null, mapBuiltRoute = "", mapStartRequested = false;
+  function mapEnsureStarted() {
+    const api = window.pywebview?.api;
+    if (mapStartRequested || !api?.map_start) return;
+    mapStartRequested = true;
+    api.map_start().then(started => {
+      if (!started) {
+        mapStartRequested = false;
+        toast("Не удалось запустить 2ГИС. Подробности — в журнале приложения.");
+      }
+    }).catch(() => {
+      mapStartRequested = false;
+      toast("Не удалось запустить 2ГИС.");
+    });
+  }
   const MAP_PANEL_PREF = "fm-map-panel-collapsed";
   const mapEscape = v => String(v == null ? "" : v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   function mapAddresses(){ if(!state.doc)return []; if(!Array.isArray(state.doc.map_addresses))state.doc.map_addresses=[]; return state.doc.map_addresses; }
@@ -1753,25 +1767,6 @@
   }
 
   function bindMapUi() {
-    const testLaunch = $("map-test-launch");
-    if (testLaunch && !testLaunch.dataset.bound) {
-      testLaunch.dataset.bound = "1";
-      testLaunch.addEventListener("click", async () => {
-        testLaunch.disabled = true;
-        const status = $("map-test-status");
-        if (status) status.textContent = "Запуск…";
-        try {
-          const started = await window.pywebview?.api?.map_start?.();
-          if (status) status.textContent = started ? "Команда запуска отправлена" : "Не удалось передать команду запуска";
-          if (!started) toast("Не удалось запустить тестовую карту. Проверьте журнал приложения.");
-        } catch (error) {
-          if (status) status.textContent = "Ошибка вызова карты";
-          toast("Ошибка запуска тестовой карты");
-        } finally {
-          testLaunch.disabled = false;
-        }
-      });
-    }
     const panel = $("map-side-panel");
     if (!panel || panel.dataset.bound) return;
     panel.dataset.bound = "1";
@@ -1893,6 +1888,8 @@
     window.addEventListener("pywebviewready", updateMapBrowserBounds);
     const host = $("map-site-host");
     if (host && window.ResizeObserver) new ResizeObserver(updateMapBrowserBounds).observe(host);
+    const panel = $("map-side-panel");
+    if (panel && window.ResizeObserver) new ResizeObserver(updateMapBrowserBounds).observe(panel);
   }
 
   function setView(name) {
@@ -1929,6 +1926,7 @@
     if (name === "presentation") requestAnimationFrame(() => renderPresentation());
     if (name === "map") {
       bindMapBrowserBounds(); bindMapDialogBoundsObserver(); bindMapUi(); renderMap(); mapStartPolling();
+      mapEnsureStarted();
       requestAnimationFrame(updateMapBrowserBounds);
     } else { mapStopPolling(); updateMapBrowserBounds(); }
   }
