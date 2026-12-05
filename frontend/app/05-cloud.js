@@ -1523,7 +1523,7 @@
     }
     if (name === "calculator") requestAnimationFrame(() => renderCalculator());
     if (name === "presentation") requestAnimationFrame(() => renderPresentation());
-    if (name === "map") { bindMapUi(); renderMap(); }
+    if (name === "map") { bindMapUi(); renderMap(); if (state.doc?.map_view_url) mapFrame(state.doc.map_view_url, false); }
   }
 
   function createNew() {
