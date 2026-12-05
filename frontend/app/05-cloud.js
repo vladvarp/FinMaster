@@ -1987,6 +1987,7 @@
       const broken = !data.ok;
       state.updateIntegrity = broken;
       paintUpdateButton();
+      paintUpdateAction();
       paintIntegrity(data.ok, broken ? "Целостность программы нарушена" : "Целостность не нарушена");
       if (broken) toast("Целостность программы нарушена");
       else $("confirm-diff")?.classList.remove("open");
@@ -2240,18 +2241,23 @@
     }
   }
 
+  function paintUpdateAction() {
+    const recovery = !!state.updateIntegrity;
+    const ready = !!state.updateReady;
+    const title = $("update-title");
+    if (title) title.textContent = recovery ? "Восстановление" : ready ? (state.updateDamaged ? "Версия старая" : "Есть обновление") : "Обновление";
+    const go = $("update-go");
+    if (go) go.textContent = recovery ? "Восстановить" : ready ? "Обновить" : "Скачать";
+    const cancel = $("update-cancel");
+    if (cancel) cancel.textContent = ready || recovery ? "Не сейчас" : "Закрыть";
+  }
+
   async function openUpdateModal() {
     updateLogMode = "ahead";
     updateLogData = null;
     diffCache = null;
-    const ready = !!state.updateReady;
     const versionsMatch = updateVersionsMatch();
-    const title = $("update-title");
-    if (title) title.textContent = ready ? (state.updateDamaged ? "Версия старая" : "Есть обновление") : "Обновление";
-    const go = $("update-go");
-    if (go) go.textContent = ready ? "Обновить" : "Скачать";
-    const cancel = $("update-cancel");
-    if (cancel) cancel.textContent = ready ? "Не сейчас" : "Закрыть";
+    paintUpdateAction();
     const integrity = $("update-integrity");
     if (integrity) integrity.hidden = !versionsMatch;
     const check = $("update-check");

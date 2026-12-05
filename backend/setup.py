@@ -1429,7 +1429,10 @@ def _incremental_update(dest: str) -> bool:
 
 
 def _refresh_snapshot(dest: str, wait_pid: int, copy_exe: bool = True, full: bool = True) -> None:
-    """full — весь снимок. Иначе только файлы, которых нет или которые отличаются."""
+    """При нарушенной целостности всегда восстанавливает полный снимок."""
+
+    recovery = _broken_flag(dest)
+    full = bool(full or recovery)
 
     def work(report: Callable[[str, float | None], None], stop: Callable[[], bool]) -> None:
         if wait_pid:
@@ -1456,7 +1459,8 @@ def _refresh_snapshot(dest: str, wait_pid: int, copy_exe: bool = True, full: boo
         _save_commit(dest, sha)
         report("Готово", 100)
 
-    _run_splash(_icon(dest) or _icon(_here()), "Обновляю FinMaster…", work, mode="Download" if full else "Update")
+    mode = "Recovery" if recovery else "Download" if full else "Update"
+    _run_splash(_icon(dest) or _icon(_here()), "Обновляю FinMaster…", work, mode=mode)
 
 
 def update_folder(dest: str = "") -> None:
