@@ -183,8 +183,21 @@
     const trigger=e.target.closest("[data-folder-trigger]");
     if(trigger){
       const root=trigger.closest(".map-folder-picker"),menu=root.querySelector(".map-folder-menu"),opening=menu.hidden;
-      document.querySelectorAll(".map-folder-menu").forEach(m=>m.hidden=true);
-      menu.hidden=!opening;trigger.setAttribute("aria-expanded",String(opening));e.stopPropagation();return;
+      document.querySelectorAll(".map-folder-menu").forEach(m=>{m.hidden=true;m.style.position="";m.style.left="";m.style.top="";m.style.right="";m.style.maxHeight=""});
+      menu.hidden=!opening;trigger.setAttribute("aria-expanded",String(opening));
+      if(opening&&(root.dataset.folderKind==="address-move"||root.dataset.folderKind==="route-move")){
+        menu.style.position="fixed";menu.style.left="auto";menu.style.right="auto";
+        const rect=trigger.getBoundingClientRect(),width=Math.min(250,window.innerWidth-24),gap=6;
+        menu.style.width=width+"px";menu.style.maxHeight="min(230px, calc(100dvh - 24px))";
+        const below=Math.max(0,window.innerHeight-rect.bottom-gap-12),above=Math.max(0,rect.top-gap-12);
+        const openUp=above>below;
+        const available=Math.max(80,openUp?above:below);
+        menu.style.maxHeight=Math.min(230,available)+"px";
+        const measured=menu.getBoundingClientRect(),left=Math.max(12,Math.min(window.innerWidth-measured.width-12,rect.right-measured.width));
+        menu.style.left=left+"px";menu.style.top=(openUp?Math.max(12,rect.top-gap-Math.min(measured.height,available)):Math.min(window.innerHeight-12,rect.bottom+gap))+"px";
+        if(openUp)menu.style.transform="translateY(-100%)";else menu.style.transform="";
+      }
+      e.stopPropagation();return;
     }
     const choice=e.target.closest("[data-folder-choice]");
     if(choice){
@@ -197,7 +210,7 @@
       busy=true;try{await save();render()}catch(err){notify(err.message)}finally{busy=false}
       e.stopPropagation();return;
     }
-    if(!e.target.closest(".map-folder-picker"))document.querySelectorAll(".map-folder-menu").forEach(m=>m.hidden=true);
+    if(!e.target.closest(".map-folder-picker"))document.querySelectorAll(".map-folder-menu").forEach(m=>{m.hidden=true;m.style.position="";m.style.left="";m.style.top="";m.style.right="";m.style.maxHeight="";m.style.transform=""});
   });
   ["from","to"].forEach(which=>{
     const root=$("map-route-"+which+"-picker"),trigger=root.querySelector(".map-combo-trigger"),menu=root.querySelector(".map-combo-menu"),search=root.querySelector(".map-combo-search"),hidden=$("map-route-"+which);
@@ -207,9 +220,9 @@
   });
   document.addEventListener("click",e=>{if(!e.target.closest(".map-combo"))document.querySelectorAll(".map-combo-menu").forEach(x=>x.hidden=true)});
   function renderAssignList(){
-    const q=$("map-assign-search").value.trim().toLocaleLowerCase("ru"),rows=data.orders.filter(o=>!q||title(o).toLocaleLowerCase("ru").includes(q));
+    const q=$("map-assign-search").value.trim().toLocaleLowerCase("ru"),rows=data.orders.filter(o=>!address(o.id)&&(!q||title(o).toLocaleLowerCase("ru").includes(q)));
     const selected=new Set([...$("map-assign-list").querySelectorAll('input[type="checkbox"]:checked')].map(x=>String(x.value)));
-    $("map-assign-list").innerHTML=rows.length?rows.map(o=>'<label class="map-assign-row"><input type="checkbox" value="'+esc(o.id)+'" '+(selected.has(String(o.id))?'checked':'')+'><span><strong>'+esc(title(o))+'</strong><small>'+(address(o.id)?"Уже привязан к адресу":"Без адреса")+'</small></span></label>').join(""):'<div class="empty">Заказы не найдены</div>';
+    $("map-assign-list").innerHTML=rows.length?rows.map(o=>'<label class="map-assign-row"><input type="checkbox" value="'+esc(o.id)+'" '+(selected.has(String(o.id))?'checked':'')+'><span><strong>'+esc(title(o))+'</strong></span></label>').join(""):'<div class="empty">Нет заказов без адреса</div>';
   }
   function closeAssignModal(){$("map-assign-backdrop").hidden=true}
   function openAssignModal(marker){
