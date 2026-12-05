@@ -112,6 +112,51 @@ class DesktopBridge:
         except Exception:
             return ""
 
+    def map_capture(self) -> str:
+        """Возвращает PNG-снимок содержимого WebView2 для внутреннего блока карты."""
+        browser = MAP_WEBVIEW
+        form = MAP_FORM
+        if browser is None or form is None:
+            return ""
+        result = {"data": ""}
+        completed = threading.Event()
+
+        def begin_capture() -> None:
+            try:
+                from System.IO import MemoryStream
+                from Microsoft.Web.WebView2.Core import CoreWebView2CapturePreviewImageFormat
+                stream = MemoryStream()
+                task = browser.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream)
+                def collect_capture() -> None:
+                    try:
+                        task.Wait(6000)
+                        if task.IsCompleted and not task.IsFaulted and not task.IsCanceled:
+                            result["data"] = base64.b64encode(bytearray(stream.ToArray())).decode("ascii")
+                    except Exception as exc:
+                        _map_log(f"Не удалось получить кадр 2ГИС: {type(exc).__name__}: {exc}", level="err")
+                    finally:
+                        try:
+                            stream.Dispose()
+                        except Exception:
+                            pass
+                        completed.set()
+                threading.Thread(target=collect_capture, daemon=True).start()
+            except Exception as exc:
+                _map_log(f"Не удалось начать захват 2ГИС: {type(exc).__name__}: {exc}", level="err")
+                completed.set()
+
+        try:
+            from webview.platforms import edgechromium
+            if form.InvokeRequired:
+                form.BeginInvoke(edgechromium.Action(begin_capture))
+            else:
+                begin_capture()
+            if not completed.wait(7):
+                return ""
+            return result["data"]
+        except Exception as exc:
+            _map_log(f"Ошибка передачи кадра 2ГИС: {type(exc).__name__}: {exc}", level="err")
+            return ""
     def map_navigate(self, url: str) -> bool:
         browser = MAP_WEBVIEW
         form = MAP_FORM
@@ -3727,10 +3772,10 @@ def main(splash=None) -> None:
 
                 form = Form()
                 form.Text = "2ГИС"
-                form.TopLevel = False
+                form.TopLevel = True
                 form.FormBorderStyle = getattr(FormBorderStyle, "None")
                 form.StartPosition = FormStartPosition.Manual
-                form.Size = Size(1280, 820)
+                form.Bounds = Rectangle(-32000, -32000, 1280, 820)
                 form.ShowInTaskbar = False
 
                 browser = edgechromium.WebView2()
@@ -3778,15 +3823,11 @@ def main(splash=None) -> None:
                             MAP_REGION = None
 
                 form.FormClosed += on_form_closed
-                native.Controls.Add(form)
-                form.Bounds = Rectangle(0, 0, 1, 1)
+                # Окно 2ГИС остаётся вне экрана; кадры передаются через CapturePreviewAsync.
                 form.Show()
-                form.Hide()
                 try:
                     initialization = browser.EnsureCoreWebView2Async(None)
                     _map_log("Дочерний WebView2 создан; ожидается завершение инициализации 2ГИС.")
-                    if MAP_BOUNDS is not None:
-                        DesktopBridge().map_set_bounds(*MAP_BOUNDS)
                 except Exception as exc:
                     show_error(f"{type(exc).__name__}: {exc}")
             except Exception as exc:
