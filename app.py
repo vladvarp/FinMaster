@@ -126,7 +126,7 @@ class DesktopBridge:
                 from System.IO import MemoryStream
                 from Microsoft.Web.WebView2.Core import CoreWebView2CapturePreviewImageFormat
                 stream = MemoryStream()
-                task = browser.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream)
+                task = browser.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg, stream)
                 def collect_capture() -> None:
                     try:
                         task.Wait(6000)
@@ -251,68 +251,28 @@ class DesktopBridge:
         panel_width: float = 0,
         panel_height: float = 0,
     ) -> bool:
-        """Размещает WebView2 поверх HTML-фрейма карты и скрывает его вне вкладки."""
+        """Подгоняет размер фонового окна 2ГИС под HTML-блок, не выводя его на экран."""
         global MAP_BOUNDS
-        MAP_BOUNDS = (
-            float(left), float(top), float(width), float(height), bool(visible),
-            float(panel_left), float(panel_top), float(panel_width), float(panel_height),
-        )
+        MAP_BOUNDS = (float(width), float(height))
         form = MAP_FORM
-        if form is None:
+        if form is None or width <= 0 or height <= 0:
             return True
 
         def apply_bounds() -> None:
-            global MAP_REGION
             try:
                 if form.IsDisposed:
                     return
-                from System.Drawing import Rectangle, Region
-                from System.Drawing.Drawing2D import GraphicsPath
+                from System.Drawing import Rectangle
 
-                native = getattr(WINDOW, "native", None) if WINDOW is not None else None
-                dpi = float(getattr(native, "DeviceDpi", 96) or 96)
-                scale = max(1.0, dpi / 96.0)
-                x = int(round(float(left) / scale))
-                y = int(round(float(top) / scale))
-                w = max(1, int(round(float(width) / scale)))
-                h = max(1, int(round(float(height) / scale)))
-                cut_x = int(round(float(panel_left) / scale))
-                cut_y = int(round(float(panel_top) / scale))
-                cut_w = int(round(float(panel_width) / scale))
-                cut_h = int(round(float(panel_height) / scale))
-
-                radius = min(18, w // 2, h // 2)
-                path = GraphicsPath()
-                if radius > 0:
-                    d = radius * 2
-                    path.AddArc(0, 0, d, d, 180, 90)
-                    path.AddArc(w - d, 0, d, d, 270, 90)
-                    path.AddArc(w - d, h - d, d, d, 0, 90)
-                    path.AddArc(0, h - d, d, d, 90, 90)
-                    path.CloseFigure()
-                    region = Region(path)
-                else:
-                    region = Region(Rectangle(0, 0, w, h))
-                path.Dispose()
-
-                if cut_w > 0 and cut_h > 0:
-                    region.Exclude(Rectangle(cut_x, cut_y, cut_w, cut_h))
-
-                form.Bounds = Rectangle(x, y, w, h)
-                previous = MAP_REGION
-                MAP_REGION = region
-                form.Region = region
-                if previous is not None:
-                    try:
-                        previous.Dispose()
-                    except Exception:
-                        pass
-
-                form.Visible = bool(visible and width > 0 and height > 0)
-                if form.Visible:
-                    form.BringToFront()
+                w = max(1, int(round(float(width))))
+                h = max(1, int(round(float(height))))
+                # Окно остаётся отдельным и вне рабочего стола: оно не перекрывает
+                # HTML-карту и не забирает на себя события мыши.
+                form.Bounds = Rectangle(-32000, -32000, w, h)
+                if not form.Visible:
+                    form.Show()
             except Exception as exc:
-                _map_log(f"Не удалось встроить 2ГИС в область карты: {type(exc).__name__}: {exc}", level="err")
+                _map_log(f"Не удалось изменить размер фонового окна 2ГИС: {type(exc).__name__}: {exc}", level="err")
 
         try:
             if form.InvokeRequired:
@@ -322,7 +282,7 @@ class DesktopBridge:
                 apply_bounds()
             return True
         except Exception as exc:
-            _map_log(f"Не удалось изменить положение карты: {type(exc).__name__}: {exc}", level="err")
+            _map_log(f"Не удалось изменить размер фонового окна 2ГИС: {type(exc).__name__}: {exc}", level="err")
             return False
 
 
