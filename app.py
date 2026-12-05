@@ -3684,7 +3684,6 @@ def main(splash=None) -> None:
                 try:
                     sender.CoreWebView2.Navigate("https://2gis.ru/")
                     sender.BringToFront()
-                    main_browser.BringToFront()
                 except Exception as exc:
                     try:
                         applog.write(f"Не удалось открыть 2ГИС: {exc}")
@@ -3692,7 +3691,10 @@ def main(splash=None) -> None:
                         pass
 
             browser.CoreWebView2InitializationCompleted += on_initialized
-            native.Controls.Add(browser)
+            # Делаем карту дочерним элементом основного WebView2, а не
+            # отдельным дочерним окном формы. Так её область физически
+            # ограничена содержимым вкладки и не может выходить за его границы.
+            main_browser.Controls.Add(browser)
             MAP_WEBVIEW = browser
             browser.EnsureCoreWebView2Async(None)
         except Exception as exc:
