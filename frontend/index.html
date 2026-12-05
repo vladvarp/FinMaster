@@ -924,9 +924,13 @@
 
         <div class="view" id="view-map">
           <div class="map-toolbar">
-            <div><h2>Карта объектов</h2><p class="hint">Метки и маршруты сохраняются в текущем файле отчёта.</p></div>
-            <div class="map-toolbar-actions"><button class="btn" type="button" id="map-open-2gis">Открыть 2ГИС</button><button class="btn primary" type="button" id="map-add-point">+ Добавить метку</button></div>
+            <div><h2>Карта объектов</h2><p class="hint">Карта 2ГИС встроена в FinMaster. Ссылки 2ГИС синхронизируют метку, координаты и положение карты.</p></div>
+            <div class="map-toolbar-actions"><button class="btn primary" type="button" id="map-add-point">+ Добавить метку</button></div>
           </div>
+          <section class="card map-embed-card">
+            <div class="map-link-sync"><input id="map-url-input" type="url" placeholder="Вставьте ссылку на объект или точку из 2ГИС"><button class="btn" id="map-import-url" type="button">Синхронизировать ссылку</button></div>
+            <iframe id="map-2gis-frame" title="Карта 2ГИС" src="https://2gis.ru/shakhty/" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allow="geolocation"></iframe>
+          </section>
           <div class="map-layout">
             <section class="card map-editor-card">
               <div class="map-editor-head"><h3 id="map-form-title">Новая метка</h3><span class="hint">Долгота и широта</span></div>
