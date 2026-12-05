@@ -140,7 +140,12 @@ class DesktopBridge:
                     browser.SetBounds(max(0, int(left)), max(0, int(top)),
                                       max(1, int(width)), max(1, int(height)))
                     browser.Visible = True
-                    browser.BringToFront()
+                    # Карта остаётся под основным WebView2: прозрачная область вкладки
+                    # «Карта» показывает её, а HTML-панель рисуется поверх.
+                    browser.SendToBack()
+                    main_browser = getattr(native, "webview", None)
+                    if main_browser is not None:
+                        main_browser.BringToFront()
                 else:
                     browser.Visible = False
                     main_browser = getattr(native, "webview", None)
@@ -3604,6 +3609,21 @@ def main(splash=None) -> None:
             browser.Name = "FinMaster2GISWebView"
             browser.Visible = False
 
+            # Нативная карта располагается позади основного WebView2.
+            # Прозрачный фон основного WebView2 позволяет видеть карту только
+            # в прозрачной области вкладки «Карта», сохраняя обычный UI приложения.
+            try:
+                color_type = type(main_browser.BackColor)
+                transparent = color_type.FromArgb(0, 0, 0, 0)
+                main_browser.DefaultBackgroundColor = transparent
+                if main_browser.CoreWebView2 is not None:
+                    main_browser.CoreWebView2.DefaultBackgroundColor = transparent
+            except Exception as exc:
+                try:
+                    applog.write(f"Не удалось включить прозрачный фон WebView2: {exc}")
+                except Exception:
+                    pass
+
             def on_initialized(sender, args) -> None:
                 if not args.IsSuccess:
                     try:
@@ -3621,7 +3641,7 @@ def main(splash=None) -> None:
                     return
                 try:
                     sender.CoreWebView2.Navigate("https://2gis.ru/")
-                    sender.BringToFront()
+                    sender.SendToBack()
                     main_browser.BringToFront()
                 except Exception as exc:
                     try:
