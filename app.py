@@ -149,6 +149,17 @@ class DesktopBridge:
             import ctypes
 
             try:
+                gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+                user32 = ctypes.WinDLL("user32", use_last_error=True)
+                gdi32.CreateRectRgn.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+                gdi32.CreateRectRgn.restype = ctypes.c_void_p
+                gdi32.CombineRgn.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
+                gdi32.CombineRgn.restype = ctypes.c_int
+                gdi32.DeleteObject.argtypes = [ctypes.c_void_p]
+                gdi32.DeleteObject.restype = ctypes.c_bool
+                user32.SetWindowRgn.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_bool]
+                user32.SetWindowRgn.restype = ctypes.c_int
+
                 if visible and width > 0 and height > 0:
                     browser.SetBounds(
                         max(0, int(left)), max(0, int(top)),
@@ -160,7 +171,7 @@ class DesktopBridge:
                     # к HTML-панели, а остальная поверхность карты остаётся
                     # нативной и кликабельной.
                     hwnd = ctypes.c_void_p(int(browser.Handle.ToInt64()))
-                    region = ctypes.windll.gdi32.CreateRectRgn(
+                    region = gdi32.CreateRectRgn(
                         0, 0, max(1, int(width)), max(1, int(height))
                     )
                     if not region:
@@ -173,18 +184,18 @@ class DesktopBridge:
                         pr = min(int(width), pl + max(0, int(panel_width)))
                         pb = min(int(height), pt + max(0, int(panel_height)))
                         if pr > pl and pb > pt:
-                            hole = ctypes.windll.gdi32.CreateRectRgn(pl, pt, pr, pb)
+                            hole = gdi32.CreateRectRgn(pl, pt, pr, pb)
                             if not hole:
                                 raise OSError("CreateRectRgn for map panel failed")
                             # RGN_DIFF = 4: вычесть область панели из карты.
-                            if not ctypes.windll.gdi32.CombineRgn(region, region, hole, 4):
+                            if not gdi32.CombineRgn(region, region, hole, 4):
                                 raise OSError("CombineRgn failed")
                     finally:
                         if hole:
-                            ctypes.windll.gdi32.DeleteObject(hole)
+                            gdi32.DeleteObject(hole)
 
-                    if not ctypes.windll.user32.SetWindowRgn(hwnd, region, True):
-                        ctypes.windll.gdi32.DeleteObject(region)
+                    if not user32.SetWindowRgn(hwnd, region, True):
+                        gdi32.DeleteObject(region)
                         raise OSError("SetWindowRgn failed")
 
                     browser.Visible = True
