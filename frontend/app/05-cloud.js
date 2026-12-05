@@ -4566,6 +4566,7 @@
       }
       if (state._home) {
         state._home = false;
+        apiPost("/api/map-window/show", {}).catch(() => {});
         showStart();
         return;
       }
