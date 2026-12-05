@@ -2889,8 +2889,15 @@
         <button type="button" class="btn small" id="dash-day-close">Закрыть</button>
       </div>
       <div class="dash-day-sums" id="dash-day-sums"></div>
+      <label class="insight-table-filter dash-day-filter" id="dash-day-filter"><span aria-hidden="true">⌕</span><input type="search" id="dash-day-search" placeholder="Поиск по таблице…" autocomplete="off"></label>
       <div class="table-wrap dash-day-table" id="dash-day-table"></div>
     </div>`;
+    el.querySelector("#dash-day-search").addEventListener("input", (event) => {
+      const query = event.target.value.trim().toLocaleLowerCase("ru");
+      el.querySelectorAll("#dash-day-table tbody tr").forEach((row) => {
+        row.hidden = query && !row.textContent.toLocaleLowerCase("ru").includes(query);
+      });
+    });
     el.addEventListener("click", (e) => {
       if (e.target === el || e.target.closest("#dash-day-close")) el.classList.remove("open");
     });
@@ -2939,18 +2946,7 @@
     $("dash-day-table").innerHTML = `<table class="data"><thead><tr><th>№</th><th>Название</th><th>Заказчик</th><th>Позиция</th><th class="num">Итог</th><th class="num">Долг</th><th>Статус</th></tr></thead><tbody>${body}</tbody></table>`;
     const dashTableWrap = $("dash-day-table");
     enhanceInsightTables(dashTableWrap);
-    if (!dashTableWrap.querySelector("[data-insight-filter]")) {
-      const filter = document.createElement("label");
-      filter.className = "insight-table-filter";
-      filter.innerHTML = `<span aria-hidden="true">⌕</span><input type="search" data-insight-filter placeholder="Поиск по таблице…" autocomplete="off">`;
-      dashTableWrap.before(filter);
-      filter.querySelector("input").addEventListener("input", (event) => {
-        const query = event.target.value.trim().toLocaleLowerCase("ru");
-        dashTableWrap.querySelectorAll("tbody tr").forEach((row) => {
-          row.hidden = query && !row.textContent.toLocaleLowerCase("ru").includes(query);
-        });
-      });
-    }
+    $("dash-day-search").value = "";
     modal.classList.add("open");
   }
 
