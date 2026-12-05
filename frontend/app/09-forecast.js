@@ -4,6 +4,7 @@
   const forecastUi = { metric: "revenue", horizon: 12, series: "ensemble", mode: "monthly", hideZeroDays: false };
   const forecastZoom = { from: 0, to: -1 };
   const forecastZoomData = { labels: [], datasets: [], daily: false };
+  let forecastChartSnap = null;
 
 
   function forecastAvg(values) {
@@ -137,6 +138,7 @@
     };
     return {
       labels: historyDays.concat(futureDays).map(forecastDayLabel),
+      days: historyDays.concat(futureDays),
       fact,
       lineOf,
       fallback: profile.fallback,
@@ -357,6 +359,7 @@
     const lineOf = (tail) => Array(Math.max(0, visibleValues.length - 1)).fill(null).concat([lead], tail);
     return {
       labels: visibleDays.concat(futureDays).map(forecastDayLabel),
+      days: visibleDays.concat(futureDays),
       fact: visibleValues.concat(futureDays.map(() => null)),
       lineOf,
       models,
@@ -844,6 +847,7 @@
     let lineOf;
     let dailyProfile = null;
     let dailyResult = null;
+    let dailyChart = null;
     if (dailyMode) {
       dailyResult = forecastDailySeries(history, future, metric, meta.allowNegative);
       labels = dailyResult.labels;
@@ -851,7 +855,7 @@
       lineOf = dailyResult.lineOf;
     } else if (datesMode) {
       dailyProfile = forecastDayProfile(history, metric);
-      const dailyChart = forecastDailyChartData(history, future, dailyProfile, metric);
+      dailyChart = forecastDailyChartData(history, future, dailyProfile, metric);
       labels = dailyChart.labels;
       fact = dailyChart.fact;
       lineOf = dailyChart.lineOf;
@@ -929,6 +933,12 @@
       ...dataset,
       values: visibleIndexes.map((index) => dataset.values[index]),
     }));
+    forecastChartSnap = {
+      labels, chartLabels, visibleIndexes, chartDatasets, history, future, metric, meta,
+      byPayment, dailyMode, datesMode, selected, result, dailyResult, dailyProfile,
+      shownHistory: dailyMode || datesMode ? null : history.months.slice(-36),
+      dayKeys: dailyMode ? dailyResult.days : datesMode ? dailyChart.days : null,
+    };
     paintForecastZoom(chartLabels, chartDatasets, dailyMode || datesMode);
     $("forecast-legend").innerHTML = choices
       .map((item) => `<button type="button" class="chart-leg ${item.id === selected.id ? "on" : ""}" data-forecast-series="${esc(item.id)}" title="Показать на графике"><i style="background:${item.color}"></i>${esc(item.name)}</button>`)
@@ -975,6 +985,132 @@
     $("forecast-chart-sub").textContent = showBand
       ? `${basis}${meta.label.toLowerCase()} · прогноз и коридор неопределённости`
       : `${basis}${meta.label.toLowerCase()} · ${selected.name}`;
+  }
+
+  function enhanceInsightTables(root) {
+    root.querySelectorAll(".insight-table table, table.data").forEach((table) => {
+      if (table.dataset.modalSortReady) return;
+      table.dataset.modalSortReady = "1";
+      table.querySelectorAll("thead th").forEach((th, index) => {
+        const label = th.textContent.trim();
+        if (!label) return;
+        th.dataset.sortColumn = String(index);
+        th.setAttribute("aria-sort", "none");
+        th.innerHTML = `<button type="button" class="insight-sort-button" data-insight-sort="${index}"><span>${label}</span><i aria-hidden="true">↕</i></button>`;
+      });
+      table.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-insight-sort]");
+        if (!button) return;
+        const column = Number(button.dataset.insightSort);
+        const direction = table.dataset.sortColumn === String(column) && table.dataset.sortDirection === "asc" ? "desc" : "asc";
+        table.dataset.sortColumn = String(column);
+        table.dataset.sortDirection = direction;
+        const rows = [...table.tBodies].flatMap((body) => [...body.rows]);
+        const cellValue = (row) => row.cells[column]?.textContent.trim() || "";
+        const numeric = table.tHead.rows[0]?.cells[column]?.classList.contains("num");
+        const parseNumber = (value) => {
+          const cleaned = value.replace(/[^0-9,.-]/g, "").replace(/\s/g, "").replace(",", ".");
+          const number = Number(cleaned);
+          return Number.isFinite(number) ? number : null;
+        };
+        rows.sort((a, b) => {
+          const av = cellValue(a), bv = cellValue(b);
+          const an = parseNumber(av), bn = parseNumber(bv);
+          let result;
+          if (numeric || (an !== null && bn !== null)) result = (an ?? Number.NEGATIVE_INFINITY) - (bn ?? Number.NEGATIVE_INFINITY);
+          else result = av.localeCompare(bv, "ru", { numeric: true, sensitivity: "base" });
+          return direction === "asc" ? result : -result;
+        });
+        rows.forEach((row) => row.parentElement.appendChild(row));
+        table.querySelectorAll("thead th").forEach((th) => {
+          const active = th.dataset.sortColumn === String(column);
+          th.setAttribute("aria-sort", active ? (direction === "asc" ? "ascending" : "descending") : "none");
+          const icon = th.querySelector(".insight-sort-button i");
+          if (icon) icon.textContent = active ? (direction === "asc" ? "↑" : "↓") : "↕";
+        });
+      });
+    });
+  }
+
+  function setInsightModalBody(html) {
+    const body = $("insight-modal-body");
+    body.innerHTML = html;
+    enhanceInsightTables(body);
+    const table = body.querySelector(".insight-table");
+    if (table) {
+      const filter = document.createElement("label");
+      filter.className = "insight-table-filter";
+      filter.innerHTML = `<span aria-hidden="true">⌕</span><input type="search" data-insight-filter placeholder="Поиск по таблице…" autocomplete="off"></label>`;
+      table.before(filter);
+    }
+  }
+
+  function openForecastChartPoint(chartIndex, seriesIndex) {
+    const snap = forecastChartSnap;
+    if (!snap || chartIndex < 0 || chartIndex >= snap.chartLabels.length) return;
+    const rawIndex = snap.visibleIndexes[chartIndex];
+    const label = snap.labels[rawIndex];
+    const dataset = snap.chartDatasets[seriesIndex];
+    const value = Number(dataset?.values?.[chartIndex]);
+    const isActual = seriesIndex === 0;
+    const isLow = seriesIndex === 2;
+    const isHigh = seriesIndex === 3;
+    const metricLabel = snap.meta.label;
+    const isDaily = snap.dailyMode || snap.datesMode;
+    let actualRows = [];
+    let periodLabel = label;
+    if (isActual) {
+      const key = isDaily ? snap.dayKeys?.[rawIndex] : snap.shownHistory?.[rawIndex];
+      if (key) {
+        (state.doc?.orders || []).forEach((order) => {
+          (order.lines || []).forEach((line) => {
+            if (isFrozenLine(line)) return;
+            const day = forecastLineDay(line, order);
+            if (!day) return;
+            const matches = isDaily ? day === key : day.slice(0, 7) === key;
+            if (matches) actualRows.push({ order, line, totals: lineTotals(line, order) });
+          });
+        });
+      }
+    }
+    const actualSum = actualRows.reduce((sum, row) => {
+      const totals = row.totals;
+      return sum + (snap.metric === "paid" ? totals.paid : snap.metric === "cost" ? (totals.expense ? totals.cost : 0) : snap.metric === "net" ? (totals.expense ? -totals.cost : totals.after) : (totals.expense ? 0 : totals.after));
+    }, 0);
+    const bandLow = snap.chartDatasets[2]?.values?.[chartIndex];
+    const bandHigh = snap.chartDatasets[3]?.values?.[chartIndex];
+    let heading = isActual ? "Фактические данные" : isLow ? "Нижняя граница коридора" : isHigh ? "Верхняя граница коридора" : "Прогноз модели";
+    const seriesName = dataset?.label || heading;
+    let lead = isActual
+      ? `${actualRows.length} позиций · ${money(actualSum)}`
+      : `${seriesName}: ${money(Number.isFinite(value) ? value : 0)}`;
+    if (!isActual && bandLow != null && bandHigh != null && !isLow && !isHigh) {
+      lead += ` · коридор ${money(bandLow)} — ${money(bandHigh)}`;
+    }
+    let body;
+    if (isActual) {
+      body = actualRows.length
+        ? `<div class="table-wrap insight-table"><table><thead><tr><th>Заказ</th><th>Позиция</th><th>Дата</th><th class="num">Выручка</th><th class="num">Оплачено</th><th class="num">Расход</th></tr></thead><tbody>${actualRows.map((row) => `<tr><td>${esc(row.order.number || row.order.name || "—")}</td><td>${esc(row.line.product || row.line.name || "—")}</td><td>${esc(forecastLineDay(row.line, row.order) || "—")}</td><td class="num">${esc(money(row.totals.expense ? 0 : row.totals.after))}</td><td class="num">${esc(money(row.totals.paid))}</td><td class="num">${esc(money(row.totals.expense ? row.totals.cost : 0))}</td></tr>`).join("")}</tbody></table></div>`
+        : `<p class="insight-empty">За этот период фактических строк нет.</p>`;
+    } else {
+      const algorithm = snap.selected?.name || "выбранная модель";
+      const detailRows = [
+        ["Показатель", metricLabel],
+        ["Алгоритм", algorithm],
+        ["Значение точки", money(Number.isFinite(value) ? value : 0)],
+        ...(bandLow != null && bandHigh != null ? [["Нижняя граница", money(bandLow)], ["Верхняя граница", money(bandHigh)]] : []),
+        ["Режим графика", snap.dailyMode ? "Ежедневные модели" : snap.datesMode ? "Распределение по фактическим числам месяца" : "Помесячный прогноз"],
+        ["Основа", snap.byPayment ? "По дате оплаты" : "По дате заказа"],
+      ];
+      body = `<div class="insight-stats">${detailRows.map(([name, val]) => `<div class="insight-stat"><span>${esc(name)}</span><b>${esc(val)}</b></div>`).join("")}</div>`;
+    }
+    const modal = insightModal();
+    modal.querySelector(".modal-card").style.setProperty("--tint", isActual ? "#0f766e" : "#2563eb");
+    $("insight-modal-title").textContent = `${heading} · ${periodLabel}`;
+    $("insight-modal-scope").textContent = `${metricLabel} · ${snap.dailyMode ? "ежедневная детализация" : snap.datesMode ? "дневное распределение прогноза" : "помесячный график"}`;
+    $("insight-modal-lead").textContent = lead;
+    setInsightModalBody(body);
+    modal.classList.add("open");
   }
 
   function forecastZoomRange(length) {
@@ -1035,6 +1171,7 @@
     FinCharts.line(canvas, {
       labels: labels.slice(range.from, range.to + 1),
       datasets: datasets.map((dataset) => ({ ...dataset, values: dataset.values.slice(range.from, range.to + 1) })),
+      onPick: (index, label, seriesIndex) => openForecastChartPoint(range.from + index, seriesIndex),
     });
     renderForecastZoomBar(labels, range, daily);
   }

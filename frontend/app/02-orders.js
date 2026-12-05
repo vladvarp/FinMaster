@@ -1316,7 +1316,7 @@
       if (to && (!dt || dt > to)) return false;
       return true;
     });
-    return summarize(rows);
+    return { ...summarize(rows), rows, from, to, dateField };
   }
 
   function summarize(rows) {
@@ -1917,6 +1917,14 @@
       <p class="insight-lead" id="insight-modal-lead"></p>
       <div class="insight-modal-body" id="insight-modal-body"></div>
     </div>`;
+    const body = el.querySelector("#insight-modal-body");
+    body.addEventListener("input", (e) => {
+      if (!e.target.matches("[data-insight-filter]")) return;
+      const query = e.target.value.trim().toLocaleLowerCase("ru");
+      body.querySelectorAll(".insight-table tbody tr").forEach((row) => {
+        row.hidden = query && !row.textContent.toLocaleLowerCase("ru").includes(query);
+      });
+    });
     el.addEventListener("click", (e) => {
       if (e.target === el || e.target.closest("#insight-modal-close")) el.classList.remove("open");
     });
@@ -1927,6 +1935,64 @@
     return el;
   }
 
+  function enhanceInsightTables(root) {
+    root.querySelectorAll(".insight-table table, table.data").forEach((table) => {
+      if (table.dataset.modalSortReady) return;
+      table.dataset.modalSortReady = "1";
+      table.querySelectorAll("thead th").forEach((th, index) => {
+        const label = th.textContent.trim();
+        if (!label) return;
+        th.dataset.sortColumn = String(index);
+        th.setAttribute("aria-sort", "none");
+        th.innerHTML = `<button type="button" class="insight-sort-button" data-insight-sort="${index}"><span>${label}</span><i aria-hidden="true">↕</i></button>`;
+      });
+      table.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-insight-sort]");
+        if (!button) return;
+        const column = Number(button.dataset.insightSort);
+        const direction = table.dataset.sortColumn === String(column) && table.dataset.sortDirection === "asc" ? "desc" : "asc";
+        table.dataset.sortColumn = String(column);
+        table.dataset.sortDirection = direction;
+        const rows = [...table.tBodies].flatMap((body) => [...body.rows]);
+        const cellValue = (row) => row.cells[column]?.textContent.trim() || "";
+        const numeric = table.tHead.rows[0]?.cells[column]?.classList.contains("num");
+        const parseNumber = (value) => {
+          const cleaned = value.replace(/[^0-9,.-]/g, "").replace(/\s/g, "").replace(",", ".");
+          const number = Number(cleaned);
+          return Number.isFinite(number) ? number : null;
+        };
+        rows.sort((a, b) => {
+          const av = cellValue(a), bv = cellValue(b);
+          const an = parseNumber(av), bn = parseNumber(bv);
+          let result;
+          if (numeric || (an !== null && bn !== null)) result = (an ?? Number.NEGATIVE_INFINITY) - (bn ?? Number.NEGATIVE_INFINITY);
+          else result = av.localeCompare(bv, "ru", { numeric: true, sensitivity: "base" });
+          return direction === "asc" ? result : -result;
+        });
+        rows.forEach((row) => row.parentElement.appendChild(row));
+        table.querySelectorAll("thead th").forEach((th) => {
+          const active = th.dataset.sortColumn === String(column);
+          th.setAttribute("aria-sort", active ? (direction === "asc" ? "ascending" : "descending") : "none");
+          const icon = th.querySelector(".insight-sort-button i");
+          if (icon) icon.textContent = active ? (direction === "asc" ? "↑" : "↓") : "↕";
+        });
+      });
+    });
+  }
+
+  function setInsightModalBody(html) {
+    const body = $("insight-modal-body");
+    body.innerHTML = html;
+    enhanceInsightTables(body);
+    const table = body.querySelector(".insight-table");
+    if (table) {
+      const filter = document.createElement("label");
+      filter.className = "insight-table-filter";
+      filter.innerHTML = `<span aria-hidden="true">⌕</span><input type="search" data-insight-filter placeholder="Поиск по таблице…" autocomplete="off"></label>`;
+      table.before(filter);
+    }
+  }
+
   function openInsight(id) {
     const view = insightSnap && insightView(id);
     if (!view) return;
@@ -1935,7 +2001,7 @@
     $("insight-modal-title").textContent = view.title;
     $("insight-modal-scope").textContent = dashScopeNote();
     $("insight-modal-lead").textContent = view.lead;
-    $("insight-modal-body").innerHTML = view.html;
+    setInsightModalBody(view.html);
     modal.classList.add("open");
   }
 
@@ -2064,6 +2130,7 @@
     if (lastN) labels = labels.slice(-lastN);
     const on = lineSeriesOn(chart);
     const datasets = LINE_METRICS.filter((m) => on[m.id]).map((m) => ({
+      id: m.id,
       label: m.label,
       color: m.color,
       fill: !!m.fill,
@@ -2077,11 +2144,14 @@
     return { labels, datasets };
   }
 
+  let analyticsChartSnap = null;
+
   function paintTrendLine(canvas, rows, group, dateField, lastN) {
     const chart = lineChartId(canvas);
     renderLineLegend(chart);
     if (!canvas) return;
     const { labels, datasets } = trendDatasets(rows, group, dateField, lastN, chart);
+    if (chart === "analytics") analyticsChartSnap = { rows: rows.slice(), group, dateField, datasets };
     lineZoomData[chart] = { canvas, labels, datasets };
     bindLineZoom(canvas, chart);
     paintLineZoomed(chart);
@@ -2561,6 +2631,37 @@
     });
   }
 
+  function openAnalyticsChartPoint(label, seriesIndex) {
+    if (!analyticsChartSnap) return;
+    const { rows, group, dateField } = analyticsChartSnap;
+    const selected = rows.filter(({ line }) => {
+      const iso = rowDateIso(line, dateField);
+      return !(dateField === "payment_date" && !iso) && groupKey(iso, group) === label;
+    });
+    const metricId = analyticsChartSnap.datasets?.[seriesIndex]?.id;
+    const metric = LINE_METRICS.find((item) => item.id === metricId) || LINE_METRICS[0];
+    const totals = selected.reduce((sum, row) => {
+      if (row.totals.expense) sum.cost += row.totals.cost;
+      else {
+        sum.after += row.totals.after;
+        sum.paid += row.totals.paid;
+        sum.unpaid += row.totals.unpaid;
+      }
+      return sum;
+    }, { after: 0, paid: 0, unpaid: 0, cost: 0 });
+    const value = metric.id === "net" ? totals.after - totals.cost : metric.id === "cost" ? totals.cost : totals[metric.id] || 0;
+    const body = selected.length
+      ? `<div class="table-wrap insight-table"><table><thead><tr><th>Заказ</th><th>Позиция</th><th>Дата</th><th class="num">Сумма</th><th class="num">Оплачено</th><th class="num">Долг</th></tr></thead><tbody>${selected.map((row) => `<tr><td>${esc(insightOrderLabel(row.order))}</td><td>${esc(row.line.product || row.line.name || "—")}</td><td>${esc(rowDateIso(row.line, dateField) || "—")}</td><td class="num">${esc(money(row.totals.expense ? -row.totals.cost : row.totals.after))}</td><td class="num">${esc(money(row.totals.paid))}</td><td class="num">${esc(money(row.totals.unpaid))}</td></tr>`).join("")}</tbody></table></div>`
+      : `<p class="insight-empty">За этот интервал нет строк.</p>`;
+    const modal = insightModal();
+    modal.querySelector(".modal-card").style.setProperty("--tint", metric.color || "#0f766e");
+    $("insight-modal-title").textContent = `${metric.label} · ${label}`;
+    $("insight-modal-scope").textContent = `${group === "day" ? "День" : group === "week" ? "Неделя" : group === "month" ? "Месяц" : "Интервал"} · ${dateField === "payment_date" ? "по дате оплаты" : "по дате заказа"}`;
+    $("insight-modal-lead").textContent = `${selected.length} позиций · ${money(value)}`;
+    setInsightModalBody(body);
+    modal.classList.add("open");
+  }
+
   function paintLineZoomed(chart, { instant = false } = {}) {
     const data = lineZoomData[chart];
     if (!data?.canvas) return;
@@ -2570,7 +2671,11 @@
       labels: data.labels.slice(range.from, range.to + 1),
       datasets: data.datasets.map((ds) => ({ ...ds, values: ds.values.slice(range.from, range.to + 1) })),
       instant,
-      onPick: chart === "dash" ? (_index, label) => scheduleDashDay(data.canvas, label) : null,
+      onPick: chart === "dash"
+        ? (_index, label) => scheduleDashDay(data.canvas, label)
+        : chart === "analytics"
+          ? (_index, label, seriesIndex) => openAnalyticsChartPoint(label, seriesIndex)
+          : null,
     });
     renderLineZoomBar(chart, range, n);
     if (chart === "dash" && zoomRangeUi.open && !zoomRangeApplying) closeZoomRange();
@@ -2784,8 +2889,15 @@
         <button type="button" class="btn small" id="dash-day-close">Закрыть</button>
       </div>
       <div class="dash-day-sums" id="dash-day-sums"></div>
+      <label class="insight-table-filter dash-day-filter" id="dash-day-filter"><span aria-hidden="true">⌕</span><input type="search" id="dash-day-search" placeholder="Поиск по таблице…" autocomplete="off"></label>
       <div class="table-wrap dash-day-table" id="dash-day-table"></div>
     </div>`;
+    el.querySelector("#dash-day-search").addEventListener("input", (event) => {
+      const query = event.target.value.trim().toLocaleLowerCase("ru");
+      el.querySelectorAll("#dash-day-table tbody tr").forEach((row) => {
+        row.hidden = query && !row.textContent.toLocaleLowerCase("ru").includes(query);
+      });
+    });
     el.addEventListener("click", (e) => {
       if (e.target === el || e.target.closest("#dash-day-close")) el.classList.remove("open");
     });
@@ -2832,6 +2944,9 @@
           .join("")
       : `<tr><td colspan="7">В этот день нет позиций</td></tr>`;
     $("dash-day-table").innerHTML = `<table class="data"><thead><tr><th>№</th><th>Название</th><th>Заказчик</th><th>Позиция</th><th class="num">Итог</th><th class="num">Долг</th><th>Статус</th></tr></thead><tbody>${body}</tbody></table>`;
+    const dashTableWrap = $("dash-day-table");
+    enhanceInsightTables(dashTableWrap);
+    $("dash-day-search").value = "";
     modal.classList.add("open");
   }
 
@@ -3185,6 +3300,14 @@
   }
 
   function bindPayFact() {
+    $("analytics-table")?.addEventListener("click", (e) => {
+      const head = e.target.closest?.("[data-analytics-sort]");
+      if (!head) return;
+      const key = head.dataset.analyticsSort;
+      if (analyticsTableSort.key === key) analyticsTableSort.direction *= -1;
+      else analyticsTableSort = { key, direction: 1 };
+      renderAnalytics();
+    });
     document.addEventListener("change", (e) => {
       const input = e.target?.closest?.("[data-pay-fact]");
       if (!input || !state.doc) return;
@@ -4390,6 +4513,133 @@
     $("customer-list").innerHTML = unique((state.doc.orders || []).map((o) => o.customer)).map((c) => `<option value="${esc(c)}">`).join("");
   }
 
+  let comparePeriodSnap = { A: null, B: null };
+  let compareClicksBound = false;
+
+  function openCompareMetric(_period, metric) {
+    const a = comparePeriodSnap.A;
+    const b = comparePeriodSnap.B;
+    if (!a || !b) return;
+    const labels = { after: "Выручка", paid: "Оплачено", unpaid: "Долг", count: "Позиции", cost: "Расход", net: "Чистыми" };
+    const isExpense = (row) => !!row.totals.expense;
+    const valueOf = (row) => {
+      if (metric === "cost") return isExpense(row) ? Number(row.totals.cost || 0) : 0;
+      if (metric === "paid") return isExpense(row) ? 0 : Number(row.totals.paid || 0);
+      if (metric === "unpaid") return isExpense(row) ? 0 : Number(row.totals.unpaid || 0);
+      if (metric === "net") return isExpense(row) ? -Number(row.totals.cost || 0) : Number(row.totals.after || 0);
+      if (metric === "count") return isExpense(row) ? 0 : 1;
+      return isExpense(row) ? 0 : Number(row.totals.after || 0);
+    };
+    const eligible = (row) => metric === "cost" ? isExpense(row)
+      : metric === "count" ? !isExpense(row)
+      : metric === "net" ? true
+      : metric === "after" ? !isExpense(row) && row.totals.after > 0.005
+      : metric === "paid" ? !isExpense(row) && row.totals.paid > 0.005
+      : !isExpense(row) && row.totals.unpaid > 0.005;
+    const keyOf = (row, index) => {
+      const line = row.line || {};
+      const order = row.order || {};
+      return line.id != null
+        ? `${order.id || order.number || order.name || "order"}::${line.id}`
+        : `${order.id || order.number || order.name || "order"}::${line.product || line.name || "position"}::${index}`;
+    };
+    const makeMap = (snap) => {
+      const map = new Map();
+      (snap.rows || []).forEach((row, index) => {
+        if (eligible(row)) map.set(keyOf(row, index), row);
+      });
+      return map;
+    };
+    const mapA = makeMap(a), mapB = makeMap(b);
+    const keys = [...new Set([...mapA.keys(), ...mapB.keys()])];
+    const rows = keys.map((key) => ({ a: mapA.get(key) || null, b: mapB.get(key) || null, key }));
+    const totalA = rows.reduce((sum, row) => sum + (row.a ? valueOf(row.a) : 0), 0);
+    const totalB = rows.reduce((sum, row) => sum + (row.b ? valueOf(row.b) : 0), 0);
+    const fmt = (row) => row ? (metric === "count" ? "1" : money(valueOf(row))) : "—";
+    const dateOf = (row, snap) => row ? (rowDateIso(row.line, snap.dateField || "order_date") || "—") : "—";
+    const orderOf = (row) => row ? insightOrderLabel(row.order) : "—";
+    const positionOf = (row) => row ? (row.line.product || row.line.name || "—") : "—";
+    const rangeOf = (snap) => [snap.from, snap.to].filter(Boolean).join(" — ") || "весь период";
+    const body = rows.length
+      ? `<div class="table-wrap insight-table insight-compare-table"><table><thead><tr>
+          <th>Заказ</th><th>Позиция</th><th>Дата A</th><th class="num">Период A</th><th>Дата B</th><th class="num">Период B</th><th class="num">Разница</th>
+        </tr></thead><tbody>${rows.map(({a: ra,b: rb}) => {
+          const ref = ra || rb;
+          const av = ra ? valueOf(ra) : null, bv = rb ? valueOf(rb) : null;
+          const delta = (bv ?? 0) - (av ?? 0);
+          return `<tr><td>${esc(orderOf(ref))}</td><td>${esc(positionOf(ref))}</td><td>${esc(dateOf(ra,a))}</td><td class="num">${esc(fmt(ra))}</td><td>${esc(dateOf(rb,b))}</td><td class="num">${esc(fmt(rb))}</td><td class="num ${delta > 0.005 ? "positive" : delta < -0.005 ? "negative" : ""}">${esc(ra || rb ? money(delta) : "—")}</td></tr>`;
+        }).join("")}</tbody></table></div>`
+      : `<p class="insight-empty">Нет строк для выбранного показателя в обоих периодах.</p>`;
+    const modal = insightModal();
+    modal.querySelector(".modal-card").style.setProperty("--tint", "#0f766e");
+    $("insight-modal-title").textContent = `${labels[metric] || "Показатель"} · сравнение периодов`;
+    $("insight-modal-scope").textContent = `A: ${rangeOf(a)}  ·  B: ${rangeOf(b)}`;
+    $("insight-modal-lead").textContent = metric === "count"
+      ? `Период A: ${mapA.size} позиций  ·  Период B: ${mapB.size} позиций  ·  Разница: ${mapB.size - mapA.size} позиций`
+      : `Период A: ${money(totalA)}  ·  Период B: ${money(totalB)}  ·  Разница: ${money(totalB - totalA)}`;
+    setInsightModalBody(body);
+    modal.classList.add("open");
+  }
+
+  function bindCompareClicks() {
+    if (compareClicksBound) return;
+    compareClicksBound = true;
+    document.addEventListener("click", (e) => {
+      const card = e.target.closest?.("[data-period-metric][data-period]");
+      if (!card) return;
+      openCompareMetric(null, card.dataset.periodMetric);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const card = e.target.closest?.("[data-period-metric][data-period]");
+      if (!card) return;
+      e.preventDefault();
+      openCompareMetric(card.dataset.period, card.dataset.periodMetric);
+    });
+  }
+
+  let analyticsTableSort = { key: "", direction: 1 };
+  const analyticsTableCollator = new Intl.Collator("ru", { numeric: true, sensitivity: "base" });
+
+  function analyticsSortValue(row, key, dateField) {
+    const { order, line, totals } = row;
+    switch (key) {
+      case "number": return order.number || "";
+      case "customer": return order.customer || "";
+      case "name": return order.name || "";
+      case "type": return line.order_type || "";
+      case "product": return line.product || "";
+      case "quantity": return Number(qtyValue(line)) || 0;
+      case "total": return totals.expense ? -Number(totals.cost || 0) : Number(totals.after || 0);
+      case "paid": return totals.expense ? null : Number(totals.paid || 0);
+      case "debt": return totals.expense ? null : Number(totals.unpaid || 0);
+      case "date": return rowDateIso(line, dateField) || null;
+      case "status": return totals.expense ? kindLabel(totals.kind) : line.status || "";
+      default: return "";
+    }
+  }
+
+  function sortAnalyticsRows(rows, dateField) {
+    const { key, direction } = analyticsTableSort;
+    if (!key) return rows;
+    return [...rows].sort((a, b) => {
+      const av = analyticsSortValue(a, key, dateField);
+      const bv = analyticsSortValue(b, key, dateField);
+      if (av == null || av === "") return bv == null || bv === "" ? 0 : 1;
+      if (bv == null || bv === "") return -1;
+      const result = typeof av === "number" && typeof bv === "number"
+        ? av - bv
+        : analyticsTableCollator.compare(String(av), String(bv));
+      return result * direction;
+    });
+  }
+
+  function analyticsSortHead(key, label) {
+    const active = analyticsTableSort.key === key;
+    const arrow = active ? (analyticsTableSort.direction > 0 ? "▲" : "▼") : "↕";
+    return `<th aria-sort="${active ? (analyticsTableSort.direction > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="table-sort${active ? " active" : ""}" data-analytics-sort="${key}"><span>${label}</span><i aria-hidden="true">${arrow}</i></button></th>`;
+  }
+
   function renderAnalytics() {
     paintPayFact("analytics");
     const fieldEl = $("f-date-field");
@@ -4403,8 +4653,10 @@
 
     const a = periodStats($("c-a-from").value, $("c-a-to").value, dateField);
     const b = periodStats($("c-b-from").value, $("c-b-to").value, dateField);
-    $("cmp-a").innerHTML = cmpHtml(a);
-    $("cmp-b").innerHTML = cmpHtml(b);
+    comparePeriodSnap = { A: a, B: b };
+    $("cmp-a").innerHTML = cmpHtml(a, "A");
+    $("cmp-b").innerHTML = cmpHtml(b, "B");
+    bindCompareClicks();
     const withCost = a.cost > 0.005 || b.cost > 0.005;
     FinCharts.bar($("chart-an-bar"), {
       tinyLabels: true,
@@ -4419,13 +4671,19 @@
         { values: withCost ? [a.after, a.paid, a.unpaid, a.cost, a.net, a.count] : [a.after, a.paid, a.unpaid, a.count], color: "#0f766e" },
         { values: withCost ? [b.after, b.paid, b.unpaid, b.cost, b.net, b.count] : [b.after, b.paid, b.unpaid, b.count], color: "#c9a227" },
       ],
+      onPick: (index, label, seriesIndex) => {
+        const metricByLabel = { "Выручка": "after", "Оплачено": "paid", "Долг": "unpaid", "Расход": "cost", "Чистыми": "net", "Позиции": "count" };
+        const metric = metricByLabel[label];
+        if (metric) openCompareMetric(seriesIndex === 1 ? "B" : "A", metric);
+      },
     });
 
+    const tableRows = sortAnalyticsRows(rows, dateField);
     $("analytics-table").innerHTML = rows.length
       ? `<table class="data"><thead><tr>
-          <th>№</th><th>Заказчик</th><th>Название</th><th>Тип</th><th>Продукт</th><th>Кол-во</th>
-          <th>Итог</th><th>Оплачено</th><th>Долг</th><th>${dateField === "payment_date" ? "Дата оплаты" : "Дата"}</th><th>Статус</th>
-        </tr></thead><tbody>${rows
+          ${analyticsSortHead("number", "№")}${analyticsSortHead("customer", "Заказчик")}${analyticsSortHead("name", "Название")}${analyticsSortHead("type", "Тип")}${analyticsSortHead("product", "Продукт")}${analyticsSortHead("quantity", "Кол-во")}
+          ${analyticsSortHead("total", "Итог")}${analyticsSortHead("paid", "Оплачено")}${analyticsSortHead("debt", "Долг")}${analyticsSortHead("date", dateField === "payment_date" ? "Дата оплаты" : "Дата")}${analyticsSortHead("status", "Статус")}
+        </tr></thead><tbody>${tableRows
           .map(
             ({ order, line, totals }) => `<tr class="${totals.expense ? "is-expense" : ""}">
             <td>${esc(order.number)}</td><td>${esc(order.customer)}</td><td>${esc(order.name)}</td>
@@ -4467,16 +4725,16 @@
       : `<div class="empty">Ничего не найдено — ослабьте фильтры.</div>`;
   }
 
-  function cmpHtml(s) {
-    return `<div class="kpis" style="grid-template-columns:1fr 1fr;margin:0">
-      <div class="kpi"><div class="label">Выручка</div><div class="value" style="font-size:18px">${money(s.after)}</div></div>
-      <div class="kpi"><div class="label">Оплачено</div><div class="value" style="font-size:18px">${money(s.paid)}</div></div>
-      <div class="kpi warn"><div class="label">Долг</div><div class="value" style="font-size:18px">${money(s.unpaid)}</div></div>
-      <div class="kpi"><div class="label">Позиции / заказы</div><div class="value" style="font-size:18px">${s.count} / ${s.orderCount}</div></div>
+  function cmpHtml(s, period) {
+    return `<div class="kpis" style="grid-template-columns:1fr 1fr;margin:12px 0 0">
+      <div class="kpi" data-period-metric="after" data-period="${period}" role="button" tabindex="0"><div class="label">Выручка</div><div class="value" style="font-size:18px">${money(s.after)}</div></div>
+      <div class="kpi" data-period-metric="paid" data-period="${period}" role="button" tabindex="0"><div class="label">Оплачено</div><div class="value" style="font-size:18px">${money(s.paid)}</div></div>
+      <div class="kpi warn" data-period-metric="unpaid" data-period="${period}" role="button" tabindex="0"><div class="label">Долг</div><div class="value" style="font-size:18px">${money(s.unpaid)}</div></div>
+      <div class="kpi" data-period-metric="count" data-period="${period}" role="button" tabindex="0"><div class="label">Позиции / заказы</div><div class="value" style="font-size:18px">${s.count} / ${s.orderCount}</div></div>
       ${
         s.cost
-          ? `<div class="kpi cost"><div class="label">Расход</div><div class="value" style="font-size:18px">−${money(s.cost)}</div></div>
-      <div class="kpi ${s.net >= 0 ? "ok" : "warn"}"><div class="label">Чистыми</div><div class="value" style="font-size:18px">${money(s.net)}</div></div>`
+          ? `<div class="kpi cost" data-period-metric="cost" data-period="${period}" role="button" tabindex="0"><div class="label">Расход</div><div class="value" style="font-size:18px">−${money(s.cost)}</div></div>
+      <div class="kpi ${s.net >= 0 ? "ok" : "warn"}" data-period-metric="net" data-period="${period}" role="button" tabindex="0"><div class="label">Чистыми</div><div class="value" style="font-size:18px">${money(s.net)}</div></div>`
           : ""
       }
     </div>`;

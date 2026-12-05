@@ -676,6 +676,8 @@
   function cancelAssistantIdle() {
     clearTimeout(palette.idle);
     palette.idle = 0;
+    clearTimeout(palette.dockTimer);
+    palette.dockTimer = 0;
     $("palette")?.classList.remove("is-idle");
   }
 
@@ -766,7 +768,19 @@
       palette.morphTo = "";
       box.removeEventListener("transitionend", finish);
       box.classList.remove("is-morph-in", "is-morph-out");
-      if (want) box.classList.add("is-min");
+      if (want) {
+        box.classList.add("is-min");
+        palette.dockTimer = setTimeout(() => {
+          palette.dockTimer = 0;
+          if (palette.morphToken !== token || !box.classList.contains("is-min")) return;
+          requestAnimationFrame(() => {
+            if (palette.morphToken !== token || !box.classList.contains("is-min")) return;
+            box.classList.remove("is-min");
+            box.classList.add("is-dock");
+            placeAssistant(assistantDockPoint());
+          });
+        }, 15000);
+      }
       syncAssistantMinButton();
       if (!want) {
         persistAssistantFrame(windowPoint());
@@ -777,14 +791,25 @@
     setTimeout(finish, 700);
   }
 
+  function assistantDockPoint() {
+    return {
+      x: 0,
+      y: Math.max(8, window.innerHeight - 22 - 44),
+      w: 22,
+      h: 44,
+      radius: 0,
+    };
+  }
+
   function showAssistantOrb() {
     if (!state.doc || $("app-shell").hidden) return;
     const box = $("palette");
-    if (!box || (box.classList.contains("open") && box.classList.contains("is-min"))) return;
+    if (!box || box.classList.contains("is-dock") || (box.classList.contains("open") && box.classList.contains("is-min"))) return;
     cancelAssistantIdle();
     box.classList.add("is-drag");
-    placeAssistant(orbPoint());
-    box.classList.add("open", "is-min");
+    placeAssistant(assistantDockPoint());
+    box.classList.add("open", "is-dock");
+    box.classList.remove("is-min");
     requestAnimationFrame(() => box.classList.remove("is-drag"));
     syncAssistantMinButton();
   }
@@ -792,6 +817,18 @@
   function ensureAssistant() {
     if (!state.doc || $("app-shell").hidden) return;
     if (!$("palette")?.classList.contains("open")) showAssistantOrb();
+  }
+
+  function openAssistantFromDock() {
+    const box = $("palette");
+    if (!box?.classList.contains("is-dock")) return;
+    cancelAssistantIdle();
+    box.classList.remove("is-dock");
+    box.classList.add("is-min");
+    placeAssistant(orbPoint());
+    window.setTimeout(() => {
+      if (box.classList.contains("is-min") && !box.classList.contains("is-dock")) setAssistantMin(false);
+    }, 560);
   }
 
   function bindAssistantWindow() {
@@ -805,6 +842,11 @@
       setAssistantMin(true);
     });
     box.addEventListener("click", (e) => {
+      if (box.classList.contains("is-dock")) {
+        e.preventDefault();
+        openAssistantFromDock();
+        return;
+      }
       if (!box.classList.contains("is-min") || e.target.closest("button")) return;
       setAssistantMin(false);
     });
@@ -938,6 +980,10 @@
   function summonAssistant() {
     if (!state.doc || $("app-shell").hidden) return;
     const box = $("palette");
+    if (box.classList.contains("is-dock")) {
+      openAssistantFromDock();
+      return;
+    }
     if (!box.classList.contains("open")) showAssistantOrb();
     setAssistantMin(!box.classList.contains("is-min"));
   }
@@ -950,7 +996,7 @@
     cancelAssistantIdle();
     const box = $("palette");
     if (!box) return;
-    box.classList.remove("open", "is-min", "is-idle", "is-drag");
+    box.classList.remove("open", "is-min", "is-dock", "is-idle", "is-drag");
   }
 
   function paletteIsOpen() {

@@ -214,12 +214,41 @@ const FinCharts = (() => {
       hideTip(inst);
     });
     canvas.addEventListener("click", (e) => {
-      if (inst.type !== "line" || typeof inst.opts?.onPick !== "function") return;
+      if (!["line", "bar"].includes(inst.type) || typeof inst.opts?.onPick !== "function") return;
       const rect = canvas.getBoundingClientRect();
       inst.pointer = { x: e.clientX - rect.left, y: e.clientY - rect.top };
       hitTest(inst);
       if (inst.hover == null) return;
-      inst.opts.onPick(inst.hover, inst.opts.labels?.[inst.hover]);
+      let seriesIndex = 0;
+      let value = null;
+      if (inst.type === "line") {
+        const points = inst.geom?.pts || [];
+        let nearest = Infinity;
+        points.forEach((row, index) => {
+          const point = row[inst.hover];
+          if (!point || point.v == null) return;
+          const distance = Math.abs(point.y - inst.pointer.y);
+          if (distance < nearest) {
+            nearest = distance;
+            seriesIndex = index;
+            value = point.v;
+          }
+        });
+      } else {
+        const bars = (inst.geom?.bars || []).filter((bar) => bar.i === inst.hover);
+        let nearest = Infinity;
+        bars.forEach((bar) => {
+          const dx = inst.pointer.x - (bar.x + bar.w / 2);
+          const dy = inst.pointer.y - (bar.y + bar.h / 2);
+          const distance = Math.hypot(dx, dy);
+          if (distance < nearest) {
+            nearest = distance;
+            seriesIndex = bar.di;
+            value = inst.target[bar.di]?.[inst.hover] ?? 0;
+          }
+        });
+      }
+      inst.opts.onPick(inst.hover, inst.opts.labels?.[inst.hover], seriesIndex, value);
     });
     if (window.ResizeObserver) {
       const ro = new ResizeObserver(() => {
@@ -482,9 +511,9 @@ const FinCharts = (() => {
 
   /* ============ bar ============ */
 
-  function bar(canvas, { labels = [], datasets = [], scale = "shared", formats = [], legend = [], tinyLabels = false } = {}) {
+  function bar(canvas, { labels = [], datasets = [], scale = "shared", formats = [], legend = [], tinyLabels = false, onPick = null } = {}) {
     const inst = getInst(canvas, "bar");
-    update(inst, datasets.map((d) => (d.values || []).map((v) => Number(v) || 0)), { labels, datasets, scale, formats, legend, tinyLabels });
+    update(inst, datasets.map((d) => (d.values || []).map((v) => Number(v) || 0)), { labels, datasets, scale, formats, legend, tinyLabels, onPick });
   }
 
   function drawBar(inst) {

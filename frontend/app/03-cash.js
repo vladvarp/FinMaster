@@ -15,7 +15,8 @@
   const dayLongFmt = new Intl.DateTimeFormat("ru-RU", { weekday: "short", day: "numeric", month: "short" });
 
   function cashState() {
-    if (!state.cash) state.cash = { filter: "all", day: "", bucket: "", customer: "" };
+    if (!state.cash) state.cash = { filter: "all", day: "", bucket: "", customer: "", tableSort: { key: "", direction: 1 } };
+    if (!state.cash.tableSort) state.cash.tableSort = { key: "", direction: 1 };
     return state.cash;
   }
 
@@ -280,6 +281,104 @@
     `;
   }
 
+  function enhanceInsightTables(root) {
+    root.querySelectorAll(".insight-table table, table.data").forEach((table) => {
+      if (table.dataset.modalSortReady) return;
+      table.dataset.modalSortReady = "1";
+      table.querySelectorAll("thead th").forEach((th, index) => {
+        const label = th.textContent.trim();
+        if (!label) return;
+        th.dataset.sortColumn = String(index);
+        th.setAttribute("aria-sort", "none");
+        th.innerHTML = `<button type="button" class="insight-sort-button" data-insight-sort="${index}"><span>${label}</span><i aria-hidden="true">↕</i></button>`;
+      });
+      table.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-insight-sort]");
+        if (!button) return;
+        const column = Number(button.dataset.insightSort);
+        const direction = table.dataset.sortColumn === String(column) && table.dataset.sortDirection === "asc" ? "desc" : "asc";
+        table.dataset.sortColumn = String(column);
+        table.dataset.sortDirection = direction;
+        const rows = [...table.tBodies].flatMap((body) => [...body.rows]);
+        const cellValue = (row) => row.cells[column]?.textContent.trim() || "";
+        const numeric = table.tHead.rows[0]?.cells[column]?.classList.contains("num");
+        const parseNumber = (value) => {
+          const cleaned = value.replace(/[^0-9,.-]/g, "").replace(/\s/g, "").replace(",", ".");
+          const number = Number(cleaned);
+          return Number.isFinite(number) ? number : null;
+        };
+        rows.sort((a, b) => {
+          const av = cellValue(a), bv = cellValue(b);
+          const an = parseNumber(av), bn = parseNumber(bv);
+          let result;
+          if (numeric || (an !== null && bn !== null)) result = (an ?? Number.NEGATIVE_INFINITY) - (bn ?? Number.NEGATIVE_INFINITY);
+          else result = av.localeCompare(bv, "ru", { numeric: true, sensitivity: "base" });
+          return direction === "asc" ? result : -result;
+        });
+        rows.forEach((row) => row.parentElement.appendChild(row));
+        table.querySelectorAll("thead th").forEach((th) => {
+          const active = th.dataset.sortColumn === String(column);
+          th.setAttribute("aria-sort", active ? (direction === "asc" ? "ascending" : "descending") : "none");
+          const icon = th.querySelector(".insight-sort-button i");
+          if (icon) icon.textContent = active ? (direction === "asc" ? "↑" : "↓") : "↕";
+        });
+      });
+    });
+  }
+
+  function setInsightModalBody(html) {
+    const body = $("insight-modal-body");
+    body.innerHTML = html;
+    enhanceInsightTables(body);
+    const table = body.querySelector(".insight-table");
+    if (table) {
+      const filter = document.createElement("label");
+      filter.className = "insight-table-filter";
+      filter.innerHTML = `<span aria-hidden="true">⌕</span><input type="search" data-insight-filter placeholder="Поиск по таблице…" autocomplete="off"></label>`;
+      table.before(filter);
+    }
+  }
+
+  let cashChartSnap = null;
+
+  function openCashChartPoint(index, seriesIndex) {
+    const snap = cashChartSnap;
+    if (!snap || !snap.marks[index]) return;
+    const mark = snap.marks[index];
+    let items;
+    let title;
+    let seriesLabel;
+    let cutoff;
+    if (snap.mode === "forecast") {
+      cutoff = addDays(snap.data.today, mark);
+      const expected = seriesIndex === 1;
+      seriesLabel = expected ? "С учётом платёжной дисциплины" : "Если платят в срок";
+      items = snap.data.items.filter((item) => {
+        const date = expected ? item.expected : item.due;
+        return date && dayDiff(snap.data.today, date) <= mark;
+      });
+      title = `${seriesLabel} · ${mark === 0 ? "сегодня" : dayLongFmt.format(cutoff)}`;
+    } else {
+      cutoff = addDays(snap.data.today, -mark);
+      items = snap.data.items.filter((item) => item.due >= snap.start && item.due <= cutoff);
+      seriesLabel = "Фактически поступило";
+      title = `${seriesLabel} · ${mark === 0 ? "сегодня" : dayLongFmt.format(cutoff)}`;
+    }
+    const total = cashSum(items);
+    const body = items.length
+      ? `<div class="table-wrap insight-table"><table><thead><tr><th>Заказчик</th><th>Заказ</th><th>Позиция</th><th>Срок</th><th>Ожидаемая дата</th><th class="num">Сумма</th></tr></thead><tbody>${items.slice().sort((a,b)=>a.due-b.due).map((item) => `<tr><td>${esc(item.customer)}</td><td>${esc(item.order.number || item.order.name || "—")}</td><td>${esc(item.line.product || "без продукта")}</td><td>${esc(cashDateText(item.due))}</td><td>${esc(cashDateText(item.expected))}</td><td class="num">${esc(money(item.amount))}</td></tr>`).join("")}</tbody></table></div>`
+      : `<p class="insight-empty">Для этой точки нет позиций в выбранной группе.</p>`;
+    const modal = insightModal();
+    modal.querySelector(".modal-card").style.setProperty("--tint", seriesIndex === 1 ? "#c9a227" : "#0f766e");
+    $("insight-modal-title").textContent = title;
+    $("insight-modal-scope").textContent = snap.mode === "forecast"
+      ? "Накопительный прогноз дебиторки · сумма неоплаченных позиций к выбранной дате"
+      : `Фактические оплаты · последние ${snap.horizon} дней`;
+    $("insight-modal-lead").textContent = `${items.length} позиций · ${money(total)}`;
+    setInsightModalBody(body);
+    modal.classList.add("open");
+  }
+
   function renderCashForecast(data) {
     const horizon = cashHorizon();
     const step = horizon <= 30 ? 1 : 7;
@@ -289,12 +388,14 @@
     const labels = marks.map((i) => (i === 0 ? "сегодня" : dayShortFmt.format(addDays(data.today, i))));
     const plan = marks.map((i) => cashSum(data.items.filter((it) => it.due && dayDiff(data.today, it.due) <= i)));
     const real = marks.map((i) => cashSum(data.items.filter((it) => it.expected && dayDiff(data.today, it.expected) <= i)));
+    cashChartSnap = { mode: "forecast", data, marks, labels, plan, real, horizon };
     FinCharts.line($("chart-cash-line"), {
       labels,
       datasets: [
         { values: plan, color: "#0f766e", label: "Если платят в срок", fill: true },
         { values: real, color: "#c9a227", label: "С учётом дисциплины", dashed: true },
       ],
+      onPick: (index, label, seriesIndex) => openCashChartPoint(index, seriesIndex),
     });
   }
 
@@ -497,9 +598,11 @@
     const start = addDays(data.today, -horizon);
     const labels = marks.map((ago) => (ago === 0 ? "сегодня" : dayShortFmt.format(addDays(data.today, -ago))));
     const values = marks.map((ago) => cashSum(data.items.filter((it) => it.due >= start && it.due <= addDays(data.today, -ago))));
+    cashChartSnap = { mode: "fact", data, marks, labels, values, horizon, start };
     FinCharts.line($("chart-cash-line"), {
       labels,
       datasets: [{ values, color: "#0f766e", label: "Поступило", fill: true }],
+      onPick: (index) => openCashChartPoint(index, 0),
     });
   }
 
@@ -779,8 +882,46 @@
     $("cash-chips").innerHTML = html;
   }
 
+  const cashTableCollator = new Intl.Collator("ru", { numeric: true, sensitivity: "base" });
+
+  function cashSortValue(item, key) {
+    switch (key) {
+      case "customer": return item.customer || "";
+      case "order": return item.order.number || "";
+      case "product": return item.line.product || "";
+      case "debt": return Number(item.amount || 0);
+      case "due": return item.due ? item.due.getTime() : null;
+      case "overdue": return item.overdue == null ? null : Number(item.overdue);
+      case "expected": return item.expected ? item.expected.getTime() : null;
+      case "status": return item.line.status || "";
+      default: return "";
+    }
+  }
+
+  function sortCashRows(rows) {
+    const { key, direction } = cashState().tableSort;
+    if (!key) return rows;
+    return [...rows].sort((a, b) => {
+      const av = cashSortValue(a, key);
+      const bv = cashSortValue(b, key);
+      if (av == null) return bv == null ? 0 : 1;
+      if (bv == null) return -1;
+      const result = typeof av === "number" && typeof bv === "number"
+        ? av - bv
+        : cashTableCollator.compare(String(av), String(bv));
+      return result * direction;
+    });
+  }
+
+  function cashSortHead(key, label, numeric = false) {
+    const sort = cashState().tableSort;
+    const active = sort.key === key;
+    const arrow = active ? (sort.direction > 0 ? "▲" : "▼") : "↕";
+    return `<th class="${numeric ? "num" : ""}" aria-sort="${active ? (sort.direction > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="table-sort${active ? " active" : ""}" data-cash-sort="${key}"><span>${label}</span><i aria-hidden="true">${arrow}</i></button></th>`;
+  }
+
   function renderCashTable(data) {
-    const rows = cashVisible(data);
+    const rows = sortCashRows(cashVisible(data));
     if (!rows.length) {
       $("cash-table").innerHTML = `<div class="empty">Под выбранный фильтр нет позиций.</div>`;
       return;
@@ -808,7 +949,7 @@
       })
       .join("");
     $("cash-table").innerHTML = `<table class="data cash-table"><thead><tr>
-        <th>Заказчик</th><th>Заказ</th><th>Позиция</th><th class="num">Долг</th><th>Срок оплаты</th><th>Просрочка</th><th>Прогноз оплаты</th><th>Статус</th><th></th>
+        ${cashSortHead("customer", "Заказчик")}${cashSortHead("order", "Заказ")}${cashSortHead("product", "Позиция")}${cashSortHead("debt", "Долг", true)}${cashSortHead("due", "Срок оплаты")}${cashSortHead("overdue", "Просрочка")}${cashSortHead("expected", "Прогноз оплаты")}${cashSortHead("status", "Статус")}<th></th>
       </tr></thead><tbody>${body}</tbody>
       <tfoot><tr>
         <td colspan="3">Итого ${rows.length} ${posWord(rows.length)}</td>
@@ -1035,6 +1176,15 @@
       const clear = e.target.closest("[data-cash-clear]");
       if (!clear) return;
       f[clear.dataset.cashClear] = "";
+      renderCashflow();
+    });
+    $("cash-table")?.addEventListener("click", (e) => {
+      const head = e.target.closest?.("[data-cash-sort]");
+      if (!head) return;
+      const sort = cashState().tableSort;
+      const key = head.dataset.cashSort;
+      if (sort.key === key) sort.direction *= -1;
+      else cashState().tableSort = { key, direction: 1 };
       renderCashflow();
     });
     $("cash-table")?.addEventListener("click", onCashTableClick);
