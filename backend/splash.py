@@ -736,7 +736,7 @@ class Splash:
 
     def set_mode(self, mode: str) -> None:
         """Показывает режим запуска на месте года; не затрагивает подпись бренда."""
-        allowed = {"Testing", "Update", "Recovery", "Downloading"}
+        allowed = {"Testing", "Update", "Recovery", "Download"}
         self._mode_label = mode if mode in allowed else ""
         if self._headless or self._closed:
             return

@@ -993,7 +993,7 @@ def _perform_install(dest: str, desktop: bool, start_menu: bool) -> str:
         _write_stamp(dest, when, broken=False, sha=holder.get("sha") or "", commit_count=_remote_commit_count(20))
         report("Готово", 100)
 
-    _run_splash(_icon(_here()) or _icon(dest), "Скачиваю FinMaster…", work, mode="Downloading")
+    _run_splash(_icon(_here()) or _icon(dest), "Скачиваю FinMaster…", work, mode="Download")
     return holder["shortcut"]
 
 
@@ -1456,7 +1456,7 @@ def _refresh_snapshot(dest: str, wait_pid: int, copy_exe: bool = True, full: boo
         _save_commit(dest, sha)
         report("Готово", 100)
 
-    _run_splash(_icon(dest) or _icon(_here()), "Обновляю FinMaster…", work, mode="Downloading" if full else "Update")
+    _run_splash(_icon(dest) or _icon(_here()), "Обновляю FinMaster…", work, mode="Download" if full else "Update")
 
 
 def update_folder(dest: str = "") -> None:
