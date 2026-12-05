@@ -1359,11 +1359,16 @@
     });
   }
   function mapCoord(p) { return String(Number(p.lon)) + "," + String(Number(p.lat)); }
-  function mapFrame(url) {
+  function mapFrame(url, persist = true) {
     const frame = $("map-2gis-frame");
-    if (frame && url) frame.src = url;
+    if (frame && url && frame.src !== url) frame.src = url;
     const input = $("map-url-input");
     if (input && url) input.value = url;
+    if (persist && state.doc && url && state.doc.map_view_url !== url) {
+      state.doc.map_view_url = url;
+      markDirty();
+      historySchedule("Карта: положение 2ГИС");
+    }
   }
   function mapPointUrl(p) {
     if (p.url) return p.url;
