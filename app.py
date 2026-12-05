@@ -3597,13 +3597,14 @@ def main(splash=None) -> None:
     WINDOW_FULLSCREEN = False
 
     def setup_embedded_2gis() -> None:
-        """Открывает полноценный сайт 2ГИС в отдельном видимом окне для проверки."""
+        """Запускает полноценный сайт 2ГИС в отдельном видимом окне."""
         global MAP_WEBVIEW, MAP_FORM
         if sys.platform != "win32" or MAP_WEBVIEW is not None:
             return
 
         native = getattr(WINDOW, "native", None) if WINDOW is not None else None
         if native is None:
+            applog.write("Не удалось запустить 2ГИС: нативное окно FinMaster ещё не создано.")
             return
 
         def create_browser() -> None:
@@ -3618,7 +3619,6 @@ def main(splash=None) -> None:
                 from System.Windows.Forms import Form, DockStyle, FormStartPosition
                 from System.Drawing import Size
 
-                main_browser = native.webview
                 form = Form()
                 form.Text = "2ГИС — проверка интеграции FinMaster"
                 form.StartPosition = FormStartPosition.CenterScreen
@@ -3659,8 +3659,7 @@ def main(splash=None) -> None:
                     except Exception as exc:
                         applog.write(f"Не удалось открыть 2ГИС: {exc}")
 
-                # Обработчик обязательно подключается до EnsureCoreWebView2Async:
-                # без него событие инициализации терялось, и пустой WebView2 оставался без Navigate().
+                # Подписка ставится до запуска асинхронной инициализации.
                 browser.CoreWebView2InitializationCompleted += on_initialized
 
                 def on_form_closed(sender, args) -> None:
@@ -3673,12 +3672,13 @@ def main(splash=None) -> None:
                     MAP_FORM = None
 
                 form.FormClosed += on_form_closed
-                # Окно показывается отдельно от FinMaster: сначала проверяем,
-                # что сайт 2ГИС полноценно загружается и отдаёт URL выбранных точек.
+
+                # Сначала создаём HWND формы, затем инициализируем WebView2.
+                # Не используем Environment главного окна: он мог быть ещё недоступен,
+                # из-за чего отдельная карта вообще не запускалась.
                 form.Show()
-                environment = main_browser.CoreWebView2.Environment
-                browser.EnsureCoreWebView2Async(environment)
-                applog.write("Открыто отдельное окно 2ГИС для проверки интеграции.")
+                browser.EnsureCoreWebView2Async()
+                applog.write("Отдельное окно 2ГИС создано; выполняется инициализация WebView2.")
             except Exception as exc:
                 MAP_WEBVIEW = None
                 MAP_FORM = None
@@ -3691,7 +3691,7 @@ def main(splash=None) -> None:
                 except Exception:
                     pass
                 try:
-                    applog.write(f"Не удалось открыть отдельное окно 2ГИС: {exc}")
+                    applog.write(f"Не удалось открыть отдельное окно 2ГИС: {type(exc).__name__}: {exc}")
                 except Exception:
                     pass
 
@@ -3703,7 +3703,7 @@ def main(splash=None) -> None:
                 create_browser()
         except Exception as exc:
             try:
-                applog.write(f"Не удалось запустить отдельное окно 2ГИС: {exc}")
+                applog.write(f"Не удалось запустить отдельное окно 2ГИС: {type(exc).__name__}: {exc}")
             except Exception:
                 pass
 
