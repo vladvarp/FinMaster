@@ -1917,6 +1917,14 @@
       <p class="insight-lead" id="insight-modal-lead"></p>
       <div class="insight-modal-body" id="insight-modal-body"></div>
     </div>`;
+    const body = el.querySelector("#insight-modal-body");
+    body.addEventListener("input", (e) => {
+      if (!e.target.matches("[data-insight-filter]")) return;
+      const query = e.target.value.trim().toLocaleLowerCase("ru");
+      body.querySelectorAll(".insight-table tbody tr").forEach((row) => {
+        row.hidden = query && !row.textContent.toLocaleLowerCase("ru").includes(query);
+      });
+    });
     el.addEventListener("click", (e) => {
       if (e.target === el || e.target.closest("#insight-modal-close")) el.classList.remove("open");
     });
@@ -1925,6 +1933,18 @@
     });
     document.body.appendChild(el);
     return el;
+  }
+
+  function setInsightModalBody(html) {
+    const body = $("insight-modal-body");
+    body.innerHTML = html;
+    const table = body.querySelector(".insight-table");
+    if (table) {
+      const filter = document.createElement("label");
+      filter.className = "insight-table-filter";
+      filter.innerHTML = `<span aria-hidden="true">⌕</span><input type="search" data-insight-filter placeholder="Поиск по таблице…" autocomplete="off"></label>`;
+      table.before(filter);
+    }
   }
 
   function openInsight(id) {
@@ -2592,7 +2612,7 @@
     $("insight-modal-title").textContent = `${metric.label} · ${label}`;
     $("insight-modal-scope").textContent = `${group === "day" ? "День" : group === "week" ? "Неделя" : group === "month" ? "Месяц" : "Интервал"} · ${dateField === "payment_date" ? "по дате оплаты" : "по дате заказа"}`;
     $("insight-modal-lead").textContent = `${selected.length} позиций · ${money(value)}`;
-    $("insight-modal-body").innerHTML = body;
+    setInsightModalBody(body);
     modal.classList.add("open");
   }
 
@@ -4440,36 +4460,68 @@
   let comparePeriodSnap = { A: null, B: null };
   let compareClicksBound = false;
 
-  function openCompareMetric(period, metric) {
-    const snap = comparePeriodSnap[period];
-    if (!snap) return;
-    const labels = { after: "Выручка", paid: "Оплачено", unpaid: "Долг", count: "Позиции / заказы", cost: "Расход", net: "Чистыми" };
+  function openCompareMetric(_period, metric) {
+    const a = comparePeriodSnap.A;
+    const b = comparePeriodSnap.B;
+    if (!a || !b) return;
+    const labels = { after: "Выручка", paid: "Оплачено", unpaid: "Долг", count: "Позиции", cost: "Расход", net: "Чистыми" };
     const isExpense = (row) => !!row.totals.expense;
-    let rows = snap.rows || [];
-    if (metric === "cost") rows = rows.filter(isExpense);
-    else if (metric === "count") rows = rows.filter((row) => !isExpense(row));
-    else if (metric === "net") rows = rows.filter((row) => isExpense(row) || !isExpense(row));
-    else if (metric === "after") rows = rows.filter((row) => !isExpense(row) && row.totals.after > 0.005);
-    else if (metric === "paid") rows = rows.filter((row) => !isExpense(row) && row.totals.paid > 0.005);
-    else if (metric === "unpaid") rows = rows.filter((row) => !isExpense(row) && row.totals.unpaid > 0.005);
-    const valueOf = (row) => metric === "cost" ? row.totals.cost : metric === "paid" ? row.totals.paid : metric === "unpaid" ? row.totals.unpaid : metric === "net" ? (isExpense(row) ? -row.totals.cost : row.totals.after) : row.totals.after;
-    rows = [...rows].sort((a, b) => Math.abs(valueOf(b)) - Math.abs(valueOf(a)));
-    const total = rows.reduce((sum, row) => sum + valueOf(row), 0);
-    const dateField = snap.dateField || "order_date";
-    const range = [snap.from, snap.to].filter(Boolean).join(" — ") || "весь период";
+    const valueOf = (row) => {
+      if (metric === "cost") return isExpense(row) ? Number(row.totals.cost || 0) : 0;
+      if (metric === "paid") return isExpense(row) ? 0 : Number(row.totals.paid || 0);
+      if (metric === "unpaid") return isExpense(row) ? 0 : Number(row.totals.unpaid || 0);
+      if (metric === "net") return isExpense(row) ? -Number(row.totals.cost || 0) : Number(row.totals.after || 0);
+      if (metric === "count") return isExpense(row) ? 0 : 1;
+      return isExpense(row) ? 0 : Number(row.totals.after || 0);
+    };
+    const eligible = (row) => metric === "cost" ? isExpense(row)
+      : metric === "count" ? !isExpense(row)
+      : metric === "net" ? true
+      : metric === "after" ? !isExpense(row) && row.totals.after > 0.005
+      : metric === "paid" ? !isExpense(row) && row.totals.paid > 0.005
+      : !isExpense(row) && row.totals.unpaid > 0.005;
+    const keyOf = (row, index) => {
+      const line = row.line || {};
+      const order = row.order || {};
+      return line.id != null
+        ? `${order.id || order.number || order.name || "order"}::${line.id}`
+        : `${order.id || order.number || order.name || "order"}::${line.product || line.name || "position"}::${index}`;
+    };
+    const makeMap = (snap) => {
+      const map = new Map();
+      (snap.rows || []).forEach((row, index) => {
+        if (eligible(row)) map.set(keyOf(row, index), row);
+      });
+      return map;
+    };
+    const mapA = makeMap(a), mapB = makeMap(b);
+    const keys = [...new Set([...mapA.keys(), ...mapB.keys()])];
+    const rows = keys.map((key) => ({ a: mapA.get(key) || null, b: mapB.get(key) || null, key }));
+    const totalA = rows.reduce((sum, row) => sum + (row.a ? valueOf(row.a) : 0), 0);
+    const totalB = rows.reduce((sum, row) => sum + (row.b ? valueOf(row.b) : 0), 0);
+    const fmt = (row) => row ? (metric === "count" ? "1" : money(valueOf(row))) : "—";
+    const dateOf = (row, snap) => row ? (rowDateIso(row.line, snap.dateField || "order_date") || "—") : "—";
+    const orderOf = (row) => row ? insightOrderLabel(row.order) : "—";
+    const positionOf = (row) => row ? (row.line.product || row.line.name || "—") : "—";
+    const rangeOf = (snap) => [snap.from, snap.to].filter(Boolean).join(" — ") || "весь период";
     const body = rows.length
-      ? `<div class="table-wrap insight-table"><table><thead><tr><th>Заказ</th><th>Позиция</th><th>Дата</th><th class="num">Сумма</th><th class="num">Оплачено</th><th class="num">Долг</th></tr></thead><tbody>${rows.map((row) => {
-          const line = row.line;
-          const dt = rowDateIso(line, dateField) || "—";
-          return `<tr><td>${esc(insightOrderLabel(row.order))}</td><td>${esc(line.product || line.name || "—")}</td><td>${esc(dt)}</td><td class="num">${esc(money(isExpense(row) ? row.totals.cost : row.totals.after))}</td><td class="num">${esc(money(row.totals.paid))}</td><td class="num">${esc(money(row.totals.unpaid))}</td></tr>`;
+      ? `<div class="table-wrap insight-table insight-compare-table"><table><thead><tr>
+          <th>Заказ</th><th>Позиция</th><th>Дата A</th><th class="num">Период A</th><th>Дата B</th><th class="num">Период B</th><th class="num">Разница</th>
+        </tr></thead><tbody>${rows.map(({a: ra,b: rb}) => {
+          const ref = ra || rb;
+          const av = ra ? valueOf(ra) : null, bv = rb ? valueOf(rb) : null;
+          const delta = (bv ?? 0) - (av ?? 0);
+          return `<tr><td>${esc(orderOf(ref))}</td><td>${esc(positionOf(ref))}</td><td>${esc(dateOf(ra,a))}</td><td class="num">${esc(fmt(ra))}</td><td>${esc(dateOf(rb,b))}</td><td class="num">${esc(fmt(rb))}</td><td class="num ${delta > 0.005 ? "positive" : delta < -0.005 ? "negative" : ""}">${esc(ra || rb ? money(delta) : "—")}</td></tr>`;
         }).join("")}</tbody></table></div>`
-      : `<p class="insight-empty">В этом периоде нет строк для выбранного показателя.</p>`;
+      : `<p class="insight-empty">Нет строк для выбранного показателя в обоих периодах.</p>`;
     const modal = insightModal();
     modal.querySelector(".modal-card").style.setProperty("--tint", "#0f766e");
-    $("insight-modal-title").textContent = `${labels[metric] || "Показатель"} · Период ${period}`;
-    $("insight-modal-scope").textContent = `${range} · ${dateField === "payment_date" ? "по дате оплаты" : "по дате заказа"}`;
-    $("insight-modal-lead").textContent = `${rows.length} позиций · ${metric === "count" ? `${new Set(rows.map((row) => row.order.id)).size} заказов` : money(total)}`;
-    $("insight-modal-body").innerHTML = body;
+    $("insight-modal-title").textContent = `${labels[metric] || "Показатель"} · сравнение периодов`;
+    $("insight-modal-scope").textContent = `A: ${rangeOf(a)}  ·  B: ${rangeOf(b)}`;
+    $("insight-modal-lead").textContent = metric === "count"
+      ? `Период A: ${mapA.size} позиций  ·  Период B: ${mapB.size} позиций  ·  Разница: ${mapB.size - mapA.size} позиций`
+      : `Период A: ${money(totalA)}  ·  Период B: ${money(totalB)}  ·  Разница: ${money(totalB - totalA)}`;
+    setInsightModalBody(body);
     modal.classList.add("open");
   }
 
@@ -4479,7 +4531,7 @@
     document.addEventListener("click", (e) => {
       const card = e.target.closest?.("[data-period-metric][data-period]");
       if (!card) return;
-      openCompareMetric(card.dataset.period, card.dataset.periodMetric);
+      openCompareMetric(null, card.dataset.periodMetric);
     });
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" && e.key !== " ") return;

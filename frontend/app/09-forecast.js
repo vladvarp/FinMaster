@@ -987,6 +987,18 @@
       : `${basis}${meta.label.toLowerCase()} · ${selected.name}`;
   }
 
+  function setInsightModalBody(html) {
+    const body = $("insight-modal-body");
+    body.innerHTML = html;
+    const table = body.querySelector(".insight-table");
+    if (table) {
+      const filter = document.createElement("label");
+      filter.className = "insight-table-filter";
+      filter.innerHTML = `<span aria-hidden="true">⌕</span><input type="search" data-insight-filter placeholder="Поиск по таблице…" autocomplete="off"></label>`;
+      table.before(filter);
+    }
+  }
+
   function openForecastChartPoint(chartIndex, seriesIndex) {
     const snap = forecastChartSnap;
     if (!snap || chartIndex < 0 || chartIndex >= snap.chartLabels.length) return;
@@ -1051,7 +1063,7 @@
     $("insight-modal-title").textContent = `${heading} · ${periodLabel}`;
     $("insight-modal-scope").textContent = `${metricLabel} · ${snap.dailyMode ? "ежедневная детализация" : snap.datesMode ? "дневное распределение прогноза" : "помесячный график"}`;
     $("insight-modal-lead").textContent = lead;
-    $("insight-modal-body").innerHTML = body;
+    setInsightModalBody(body);
     modal.classList.add("open");
   }
 

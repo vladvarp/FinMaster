@@ -281,6 +281,18 @@
     `;
   }
 
+  function setInsightModalBody(html) {
+    const body = $("insight-modal-body");
+    body.innerHTML = html;
+    const table = body.querySelector(".insight-table");
+    if (table) {
+      const filter = document.createElement("label");
+      filter.className = "insight-table-filter";
+      filter.innerHTML = `<span aria-hidden="true">⌕</span><input type="search" data-insight-filter placeholder="Поиск по таблице…" autocomplete="off"></label>`;
+      table.before(filter);
+    }
+  }
+
   let cashChartSnap = null;
 
   function openCashChartPoint(index, seriesIndex) {
@@ -317,7 +329,7 @@
       ? "Накопительный прогноз дебиторки · сумма неоплаченных позиций к выбранной дате"
       : `Фактические оплаты · последние ${snap.horizon} дней`;
     $("insight-modal-lead").textContent = `${items.length} позиций · ${money(total)}`;
-    $("insight-modal-body").innerHTML = body;
+    setInsightModalBody(body);
     modal.classList.add("open");
   }
 
