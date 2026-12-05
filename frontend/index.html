@@ -129,6 +129,7 @@
           <button data-view="cloud" data-no-tip="1"><span class="nav-ico">✣</span><span class="nav-label">Облако</span></button>
           <button data-view="vault" data-no-tip="1"><span class="nav-ico">◈</span><span class="nav-label">Хранилище</span></button>
           <button data-view="customers" data-no-tip="1"><span class="nav-ico">◉</span><span class="nav-label">Заказчики</span></button>
+          <button data-view="map" data-no-tip="1"><span class="nav-ico">⌖</span><span class="nav-label">Карта</span></button>
           <button data-view="catalogs" data-no-tip="1"><span class="nav-ico">⚙</span><span class="nav-label">Справочники</span></button>
         
         </nav>
@@ -919,6 +920,35 @@
           <div class="card">
             <div class="table-wrap" id="customers-panel"></div>
           </div>
+
+        <div class="view" id="view-map">
+          <div class="map-toolbar">
+            <div><h2>Карта объектов</h2><p class="hint">Метки и маршруты сохраняются в текущем файле отчёта.</p></div>
+            <div class="map-toolbar-actions"><button class="btn" type="button" id="map-open-2gis">Открыть 2ГИС</button><button class="btn primary" type="button" id="map-add-point">+ Добавить метку</button></div>
+          </div>
+          <div class="map-layout">
+            <section class="card map-editor-card">
+              <div class="map-editor-head"><h3 id="map-form-title">Новая метка</h3><span class="hint">Долгота и широта</span></div>
+              <div class="map-form-grid">
+                <label class="field"><span>Название</span><input id="map-point-title" maxlength="120" placeholder="Например, ЖК Солнечный"></label>
+                <label class="field"><span>Номер заказа / заказчик</span><input id="map-point-reference" maxlength="120" placeholder="№ 125 · Иванов"></label>
+                <label class="field"><span>Долгота</span><input id="map-point-lon" type="number" step="any" min="-180" max="180" placeholder="37.6176"></label>
+                <label class="field"><span>Широта</span><input id="map-point-lat" type="number" step="any" min="-90" max="90" placeholder="55.7558"></label>
+                <label class="field map-comment-field"><span>Комментарий</span><textarea id="map-point-note" rows="2" maxlength="1000" placeholder="Дополнительная информация"></textarea></label>
+                <div class="map-form-actions"><button class="btn primary" type="button" id="map-point-save">Сохранить метку</button><button class="btn" type="button" id="map-point-cancel" hidden>Отмена</button></div>
+              </div>
+            </section>
+            <section class="card map-points-card">
+              <div class="map-points-head"><h3>Метки отчёта</h3><span class="hint" id="map-points-count">0</span></div>
+              <div class="map-points-list" id="map-points-list"><div class="empty">Пока нет сохранённых меток.</div></div>
+            </section>
+          </div>
+          <section class="card map-route-card">
+            <div class="map-route-head"><div><h3>Маршрут</h3><p class="hint">Отметьте две или более метки, чтобы построить маршрут в 2ГИС.</p></div><button class="btn primary" type="button" id="map-build-route" disabled>Построить маршрут <span id="map-route-count">0</span></button></div>
+            <div class="map-route-list" id="map-route-list"></div>
+          </section>
+          <p class="map-disclaimer hint">FinMaster хранит только пользовательские данные и координаты. Точки и маршруты открываются в браузерной версии 2ГИС.</p>
+        </div>
         </div>
       </section>
     </main>
