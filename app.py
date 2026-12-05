@@ -3789,9 +3789,13 @@ def main(splash=None) -> None:
                             MAP_REGION = None
 
                 form.FormClosed += on_form_closed
-                # Окно 2ГИС остаётся вне экрана; кадры передаются через CapturePreviewAsync.
+                # Окно 2ГИС скрывается до получения размеров области карты.
                 form.Show(native)
                 form.Hide()
+                # Если размеры HTML-блока пришли до создания WebView2,
+                # применяем сохранённые координаты сразу после создания формы.
+                if MAP_BOUNDS is not None:
+                    DesktopBridge().map_set_bounds(*MAP_BOUNDS)
                 try:
                     initialization = browser.EnsureCoreWebView2Async(None)
                     _map_log("Интерактивное окно WebView2 для 2ГИС создано; ожидается завершение инициализации.")
