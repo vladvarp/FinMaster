@@ -1316,7 +1316,7 @@
       if (to && (!dt || dt > to)) return false;
       return true;
     });
-    return summarize(rows);
+    return { ...summarize(rows), rows, from, to, dateField };
   }
 
   function summarize(rows) {
@@ -4390,6 +4390,59 @@
     $("customer-list").innerHTML = unique((state.doc.orders || []).map((o) => o.customer)).map((c) => `<option value="${esc(c)}">`).join("");
   }
 
+  let comparePeriodSnap = { A: null, B: null };
+  let compareClicksBound = false;
+
+  function openCompareMetric(period, metric) {
+    const snap = comparePeriodSnap[period];
+    if (!snap) return;
+    const labels = { after: "Выручка", paid: "Оплачено", unpaid: "Долг", count: "Позиции / заказы", cost: "Расход", net: "Чистыми" };
+    const isExpense = (row) => !!row.totals.expense;
+    let rows = snap.rows || [];
+    if (metric === "cost") rows = rows.filter(isExpense);
+    else if (metric === "count") rows = rows.filter((row) => !isExpense(row));
+    else if (metric === "net") rows = rows.filter((row) => isExpense(row) || !isExpense(row));
+    else if (metric === "after") rows = rows.filter((row) => !isExpense(row) && row.totals.after > 0.005);
+    else if (metric === "paid") rows = rows.filter((row) => !isExpense(row) && row.totals.paid > 0.005);
+    else if (metric === "unpaid") rows = rows.filter((row) => !isExpense(row) && row.totals.unpaid > 0.005);
+    const valueOf = (row) => metric === "cost" ? row.totals.cost : metric === "paid" ? row.totals.paid : metric === "unpaid" ? row.totals.unpaid : metric === "net" ? (isExpense(row) ? -row.totals.cost : row.totals.after) : row.totals.after;
+    rows = [...rows].sort((a, b) => Math.abs(valueOf(b)) - Math.abs(valueOf(a)));
+    const total = rows.reduce((sum, row) => sum + valueOf(row), 0);
+    const dateField = snap.dateField || "order_date";
+    const range = [snap.from, snap.to].filter(Boolean).join(" — ") || "весь период";
+    const body = rows.length
+      ? `<div class="table-wrap insight-table"><table><thead><tr><th>Заказ</th><th>Позиция</th><th>Дата</th><th class="num">Сумма</th><th class="num">Оплачено</th><th class="num">Долг</th></tr></thead><tbody>${rows.map((row) => {
+          const line = row.line;
+          const dt = rowDateIso(line, dateField) || "—";
+          return `<tr><td>${esc(insightOrderLabel(row.order))}</td><td>${esc(line.product || line.name || "—")}</td><td>${esc(dt)}</td><td class="num">${esc(money(isExpense(row) ? row.totals.cost : row.totals.after))}</td><td class="num">${esc(money(row.totals.paid))}</td><td class="num">${esc(money(row.totals.unpaid))}</td></tr>`;
+        }).join("")}</tbody></table></div>`
+      : `<p class="insight-empty">В этом периоде нет строк для выбранного показателя.</p>`;
+    const modal = insightModal();
+    modal.querySelector(".modal-card").style.setProperty("--tint", "#0f766e");
+    $("insight-modal-title").textContent = `${labels[metric] || "Показатель"} · Период ${period}`;
+    $("insight-modal-scope").textContent = `${range} · ${dateField === "payment_date" ? "по дате оплаты" : "по дате заказа"}`;
+    $("insight-modal-lead").textContent = `${rows.length} позиций · ${metric === "count" ? `${new Set(rows.map((row) => row.order.id)).size} заказов` : money(total)}`;
+    $("insight-modal-body").innerHTML = body;
+    modal.classList.add("open");
+  }
+
+  function bindCompareClicks() {
+    if (compareClicksBound) return;
+    compareClicksBound = true;
+    document.addEventListener("click", (e) => {
+      const card = e.target.closest?.("[data-period-metric][data-period]");
+      if (!card) return;
+      openCompareMetric(card.dataset.period, card.dataset.periodMetric);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const card = e.target.closest?.("[data-period-metric][data-period]");
+      if (!card) return;
+      e.preventDefault();
+      openCompareMetric(card.dataset.period, card.dataset.periodMetric);
+    });
+  }
+
   function renderAnalytics() {
     paintPayFact("analytics");
     const fieldEl = $("f-date-field");
@@ -4403,8 +4456,10 @@
 
     const a = periodStats($("c-a-from").value, $("c-a-to").value, dateField);
     const b = periodStats($("c-b-from").value, $("c-b-to").value, dateField);
-    $("cmp-a").innerHTML = cmpHtml(a);
-    $("cmp-b").innerHTML = cmpHtml(b);
+    comparePeriodSnap = { A: a, B: b };
+    $("cmp-a").innerHTML = cmpHtml(a, "A");
+    $("cmp-b").innerHTML = cmpHtml(b, "B");
+    bindCompareClicks();
     const withCost = a.cost > 0.005 || b.cost > 0.005;
     FinCharts.bar($("chart-an-bar"), {
       tinyLabels: true,
@@ -4467,16 +4522,16 @@
       : `<div class="empty">Ничего не найдено — ослабьте фильтры.</div>`;
   }
 
-  function cmpHtml(s) {
+  function cmpHtml(s, period) {
     return `<div class="kpis" style="grid-template-columns:1fr 1fr;margin:12px 0 0">
-      <div class="kpi"><div class="label">Выручка</div><div class="value" style="font-size:18px">${money(s.after)}</div></div>
-      <div class="kpi"><div class="label">Оплачено</div><div class="value" style="font-size:18px">${money(s.paid)}</div></div>
-      <div class="kpi warn"><div class="label">Долг</div><div class="value" style="font-size:18px">${money(s.unpaid)}</div></div>
-      <div class="kpi"><div class="label">Позиции / заказы</div><div class="value" style="font-size:18px">${s.count} / ${s.orderCount}</div></div>
+      <div class="kpi" data-period-metric="after" data-period="${period}" role="button" tabindex="0"><div class="label">Выручка</div><div class="value" style="font-size:18px">${money(s.after)}</div></div>
+      <div class="kpi" data-period-metric="paid" data-period="${period}" role="button" tabindex="0"><div class="label">Оплачено</div><div class="value" style="font-size:18px">${money(s.paid)}</div></div>
+      <div class="kpi warn" data-period-metric="unpaid" data-period="${period}" role="button" tabindex="0"><div class="label">Долг</div><div class="value" style="font-size:18px">${money(s.unpaid)}</div></div>
+      <div class="kpi" data-period-metric="count" data-period="${period}" role="button" tabindex="0"><div class="label">Позиции / заказы</div><div class="value" style="font-size:18px">${s.count} / ${s.orderCount}</div></div>
       ${
         s.cost
-          ? `<div class="kpi cost"><div class="label">Расход</div><div class="value" style="font-size:18px">−${money(s.cost)}</div></div>
-      <div class="kpi ${s.net >= 0 ? "ok" : "warn"}"><div class="label">Чистыми</div><div class="value" style="font-size:18px">${money(s.net)}</div></div>`
+          ? `<div class="kpi cost" data-period-metric="cost" data-period="${period}" role="button" tabindex="0"><div class="label">Расход</div><div class="value" style="font-size:18px">−${money(s.cost)}</div></div>
+      <div class="kpi ${s.net >= 0 ? "ok" : "warn"}" data-period-metric="net" data-period="${period}" role="button" tabindex="0"><div class="label">Чистыми</div><div class="value" style="font-size:18px">${money(s.net)}</div></div>`
           : ""
       }
     </div>`;
