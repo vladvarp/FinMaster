@@ -3844,6 +3844,10 @@ html[data-theme="dark"] #view-orders > .toolbar { box-shadow: 0 10px 24px rgba(0
 .map-toolbar,.map-points-head,.map-route-head,.map-editor-head{display:flex;align-items:center;justify-content:space-between;gap:14px}
 .map-toolbar{margin-bottom:16px}.map-toolbar h2{margin:0 0 4px}.map-toolbar p,.map-route-head p{margin:0}
 .map-toolbar-actions,.map-form-actions,.map-point-actions{display:flex;align-items:center;gap:8px}
+.map-embed-card{padding:10px;margin-bottom:14px;min-width:0}
+.map-link-sync{display:flex;gap:8px;margin-bottom:10px}
+.map-link-sync input{flex:1;min-width:0}
+#map-2gis-frame{display:block;width:100%;height:min(62vh,680px);min-height:420px;border:0;border-radius:10px;background:#101827}
 .map-layout{display:grid;grid-template-columns:minmax(280px,.9fr) minmax(320px,1.1fr);gap:14px;align-items:start}
 .map-editor-card,.map-points-card,.map-route-card{min-width:0;padding:16px}
 .map-editor-head,.map-points-head{margin-bottom:14px}.map-editor-head h3,.map-points-head h3,.map-route-head h3{margin:0}
@@ -3858,4 +3862,4 @@ html[data-theme="dark"] #view-orders > .toolbar { box-shadow: 0 10px 24px rgba(0
 .map-route-chip{padding:6px 9px;border-radius:8px;background:var(--surface-2);font-size:12px}
 .map-disclaimer{margin:12px 2px 0;font-size:12px}
 @media(max-width:900px){.map-layout{grid-template-columns:1fr}}
-@media(max-width:560px){.map-toolbar,.map-route-head{align-items:flex-start;flex-direction:column}.map-toolbar-actions{width:100%}.map-toolbar-actions .btn{flex:1}.map-form-grid{grid-template-columns:1fr}.map-comment-field,.map-form-actions{grid-column:auto}.map-point-row{flex-wrap:wrap}.map-point-main{flex-basis:calc(100% - 34px)}.map-point-actions{margin-left:28px}}
+@media(max-width:560px){.map-link-sync{flex-direction:column}#map-2gis-frame{height:58vh;min-height:360px}.map-toolbar,.map-route-head{align-items:flex-start;flex-direction:column}.map-toolbar-actions{width:100%}.map-toolbar-actions .btn{flex:1}.map-form-grid{grid-template-columns:1fr}.map-comment-field,.map-form-actions{grid-column:auto}.map-point-row{flex-wrap:wrap}.map-point-main{flex-basis:calc(100% - 34px)}.map-point-actions{margin-left:28px}}
