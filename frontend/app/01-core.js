@@ -49,7 +49,7 @@
   const LS_CAL_SHOW_UNDATED = "finmaster.calShowUndated";
   const LS_CAL_COLORS = "finmaster.calColors";
   const LS_REPORT_VIEWS = "finmaster.reportViews";
-  const REPORT_VIEWS = new Set(["orders", "dashboard", "analytics", "cashflow", "forecast", "calendar", "calculator", "presentation", "cloud", "vault", "customers", "catalogs"]);
+  const REPORT_VIEWS = new Set(["orders", "dashboard", "analytics", "cashflow", "forecast", "calendar", "calculator", "presentation", "cloud", "vault", "customers", "map", "catalogs"]);
   const SYNCED_PREFS = {
     "finmaster.orders.sort": "orders_sort",
     "finmaster.orders.linesCompact": "orders_lines_compact",
