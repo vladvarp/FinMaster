@@ -1834,8 +1834,13 @@
     const rect = host.getBoundingClientRect();
     const panel = $("map-side-panel");
     const panelRect = panel ? panel.getBoundingClientRect() : null;
-    const blockingDialog = !!document.querySelector("#close-modal.open, #confirm-modal.open, #update-modal.open, .map-dialog-backdrop");
-    const visible = state.view === "map" && !blockingDialog && rect.width > 0 && rect.height > 0;
+    // Нативный WebView2 находится внутри основного WebView2 и должен
+    // показываться только в пределах активной вкладки, без открытых диалогов.
+    const blockingDialog = !!document.querySelector(
+      ".modal.open, .modal-backdrop:not([hidden]), .map-dialog-backdrop, [role='dialog'][aria-modal='true']"
+    );
+    const visible = state.view === "map" && !blockingDialog && !document.hidden &&
+      rect.width > 0 && rect.height > 0;
     const scale = window.devicePixelRatio || 1;
     const cutout = panelRect && visible ? {
       left: Math.max(0, panelRect.left - rect.left),
@@ -1865,6 +1870,7 @@
     mapBoundsObserverReady = true;
     window.addEventListener("resize", updateMapBrowserBounds);
     document.addEventListener("scroll", updateMapBrowserBounds, true);
+    document.addEventListener("visibilitychange", updateMapBrowserBounds);
     window.addEventListener("pywebviewready", updateMapBrowserBounds);
     const host = $("map-site-host");
     if (host && window.ResizeObserver) new ResizeObserver(updateMapBrowserBounds).observe(host);
