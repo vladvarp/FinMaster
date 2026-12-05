@@ -2064,6 +2064,7 @@
     if (lastN) labels = labels.slice(-lastN);
     const on = lineSeriesOn(chart);
     const datasets = LINE_METRICS.filter((m) => on[m.id]).map((m) => ({
+      id: m.id,
       label: m.label,
       color: m.color,
       fill: !!m.fill,
@@ -2077,11 +2078,14 @@
     return { labels, datasets };
   }
 
+  let analyticsChartSnap = null;
+
   function paintTrendLine(canvas, rows, group, dateField, lastN) {
     const chart = lineChartId(canvas);
     renderLineLegend(chart);
     if (!canvas) return;
     const { labels, datasets } = trendDatasets(rows, group, dateField, lastN, chart);
+    if (chart === "analytics") analyticsChartSnap = { rows: rows.slice(), group, dateField, datasets };
     lineZoomData[chart] = { canvas, labels, datasets };
     bindLineZoom(canvas, chart);
     paintLineZoomed(chart);
@@ -2561,6 +2565,37 @@
     });
   }
 
+  function openAnalyticsChartPoint(label, seriesIndex) {
+    if (!analyticsChartSnap) return;
+    const { rows, group, dateField } = analyticsChartSnap;
+    const selected = rows.filter(({ line }) => {
+      const iso = rowDateIso(line, dateField);
+      return !(dateField === "payment_date" && !iso) && groupKey(iso, group) === label;
+    });
+    const metricId = analyticsChartSnap.datasets?.[seriesIndex]?.id;
+    const metric = LINE_METRICS.find((item) => item.id === metricId) || LINE_METRICS[0];
+    const totals = selected.reduce((sum, row) => {
+      if (row.totals.expense) sum.cost += row.totals.cost;
+      else {
+        sum.after += row.totals.after;
+        sum.paid += row.totals.paid;
+        sum.unpaid += row.totals.unpaid;
+      }
+      return sum;
+    }, { after: 0, paid: 0, unpaid: 0, cost: 0 });
+    const value = metric.id === "net" ? totals.after - totals.cost : metric.id === "cost" ? totals.cost : totals[metric.id] || 0;
+    const body = selected.length
+      ? `<div class="table-wrap insight-table"><table><thead><tr><th>Заказ</th><th>Позиция</th><th>Дата</th><th class="num">Сумма</th><th class="num">Оплачено</th><th class="num">Долг</th></tr></thead><tbody>${selected.map((row) => `<tr><td>${esc(insightOrderLabel(row.order))}</td><td>${esc(row.line.product || row.line.name || "—")}</td><td>${esc(rowDateIso(row.line, dateField) || "—")}</td><td class="num">${esc(money(row.totals.expense ? -row.totals.cost : row.totals.after))}</td><td class="num">${esc(money(row.totals.paid))}</td><td class="num">${esc(money(row.totals.unpaid))}</td></tr>`).join("")}</tbody></table></div>`
+      : `<p class="insight-empty">За этот интервал нет строк.</p>`;
+    const modal = insightModal();
+    modal.querySelector(".modal-card").style.setProperty("--tint", metric.color || "#0f766e");
+    $("insight-modal-title").textContent = `${metric.label} · ${label}`;
+    $("insight-modal-scope").textContent = `${group === "day" ? "День" : group === "week" ? "Неделя" : group === "month" ? "Месяц" : "Интервал"} · ${dateField === "payment_date" ? "по дате оплаты" : "по дате заказа"}`;
+    $("insight-modal-lead").textContent = `${selected.length} позиций · ${money(value)}`;
+    $("insight-modal-body").innerHTML = body;
+    modal.classList.add("open");
+  }
+
   function paintLineZoomed(chart, { instant = false } = {}) {
     const data = lineZoomData[chart];
     if (!data?.canvas) return;
@@ -2570,7 +2605,11 @@
       labels: data.labels.slice(range.from, range.to + 1),
       datasets: data.datasets.map((ds) => ({ ...ds, values: ds.values.slice(range.from, range.to + 1) })),
       instant,
-      onPick: chart === "dash" ? (_index, label) => scheduleDashDay(data.canvas, label) : null,
+      onPick: chart === "dash"
+        ? (_index, label) => scheduleDashDay(data.canvas, label)
+        : chart === "analytics"
+          ? (_index, label, seriesIndex) => openAnalyticsChartPoint(label, seriesIndex)
+          : null,
     });
     renderLineZoomBar(chart, range, n);
     if (chart === "dash" && zoomRangeUi.open && !zoomRangeApplying) closeZoomRange();
@@ -4524,6 +4563,11 @@
         { values: withCost ? [a.after, a.paid, a.unpaid, a.cost, a.net, a.count] : [a.after, a.paid, a.unpaid, a.count], color: "#0f766e" },
         { values: withCost ? [b.after, b.paid, b.unpaid, b.cost, b.net, b.count] : [b.after, b.paid, b.unpaid, b.count], color: "#c9a227" },
       ],
+      onPick: (index, label, seriesIndex) => {
+        const metricByLabel = { "Выручка": "after", "Оплачено": "paid", "Долг": "unpaid", "Расход": "cost", "Чистыми": "net", "Позиции": "count" };
+        const metric = metricByLabel[label];
+        if (metric) openCompareMetric(seriesIndex === 1 ? "B" : "A", metric);
+      },
     });
 
     const tableRows = sortAnalyticsRows(rows, dateField);

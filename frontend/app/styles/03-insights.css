@@ -377,3 +377,22 @@ button.insight {
 .insight-empty { margin: 0; color: var(--muted); font-size: 13px; }
 .insight-table { margin-top: 12px; max-height: 280px; }
 
+/* Подробности точек графиков */
+.insight-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+.insight-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg-2) 72%, transparent);
+}
+.insight-stat span { color: var(--muted); font-size: 11px; }
+.insight-stat b { color: var(--ink); font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+#chart-an-line, #chart-an-bar, #chart-cash-line, #chart-forecast { cursor: crosshair; }

@@ -281,6 +281,46 @@
     `;
   }
 
+  let cashChartSnap = null;
+
+  function openCashChartPoint(index, seriesIndex) {
+    const snap = cashChartSnap;
+    if (!snap || !snap.marks[index]) return;
+    const mark = snap.marks[index];
+    let items;
+    let title;
+    let seriesLabel;
+    let cutoff;
+    if (snap.mode === "forecast") {
+      cutoff = addDays(snap.data.today, mark);
+      const expected = seriesIndex === 1;
+      seriesLabel = expected ? "С учётом платёжной дисциплины" : "Если платят в срок";
+      items = snap.data.items.filter((item) => {
+        const date = expected ? item.expected : item.due;
+        return date && dayDiff(snap.data.today, date) <= mark;
+      });
+      title = `${seriesLabel} · ${mark === 0 ? "сегодня" : dayLongFmt.format(cutoff)}`;
+    } else {
+      cutoff = addDays(snap.data.today, -mark);
+      items = snap.data.items.filter((item) => item.due >= snap.start && item.due <= cutoff);
+      seriesLabel = "Фактически поступило";
+      title = `${seriesLabel} · ${mark === 0 ? "сегодня" : dayLongFmt.format(cutoff)}`;
+    }
+    const total = cashSum(items);
+    const body = items.length
+      ? `<div class="table-wrap insight-table"><table><thead><tr><th>Заказчик</th><th>Заказ</th><th>Позиция</th><th>Срок</th><th>Ожидаемая дата</th><th class="num">Сумма</th></tr></thead><tbody>${items.slice().sort((a,b)=>a.due-b.due).map((item) => `<tr><td>${esc(item.customer)}</td><td>${esc(item.order.number || item.order.name || "—")}</td><td>${esc(item.line.product || "без продукта")}</td><td>${esc(cashDateText(item.due))}</td><td>${esc(cashDateText(item.expected))}</td><td class="num">${esc(money(item.amount))}</td></tr>`).join("")}</tbody></table></div>`
+      : `<p class="insight-empty">Для этой точки нет позиций в выбранной группе.</p>`;
+    const modal = insightModal();
+    modal.querySelector(".modal-card").style.setProperty("--tint", seriesIndex === 1 ? "#c9a227" : "#0f766e");
+    $("insight-modal-title").textContent = title;
+    $("insight-modal-scope").textContent = snap.mode === "forecast"
+      ? "Накопительный прогноз дебиторки · сумма неоплаченных позиций к выбранной дате"
+      : `Фактические оплаты · последние ${snap.horizon} дней`;
+    $("insight-modal-lead").textContent = `${items.length} позиций · ${money(total)}`;
+    $("insight-modal-body").innerHTML = body;
+    modal.classList.add("open");
+  }
+
   function renderCashForecast(data) {
     const horizon = cashHorizon();
     const step = horizon <= 30 ? 1 : 7;
@@ -290,12 +330,14 @@
     const labels = marks.map((i) => (i === 0 ? "сегодня" : dayShortFmt.format(addDays(data.today, i))));
     const plan = marks.map((i) => cashSum(data.items.filter((it) => it.due && dayDiff(data.today, it.due) <= i)));
     const real = marks.map((i) => cashSum(data.items.filter((it) => it.expected && dayDiff(data.today, it.expected) <= i)));
+    cashChartSnap = { mode: "forecast", data, marks, labels, plan, real, horizon };
     FinCharts.line($("chart-cash-line"), {
       labels,
       datasets: [
         { values: plan, color: "#0f766e", label: "Если платят в срок", fill: true },
         { values: real, color: "#c9a227", label: "С учётом дисциплины", dashed: true },
       ],
+      onPick: (index, label, seriesIndex) => openCashChartPoint(index, seriesIndex),
     });
   }
 
@@ -498,9 +540,11 @@
     const start = addDays(data.today, -horizon);
     const labels = marks.map((ago) => (ago === 0 ? "сегодня" : dayShortFmt.format(addDays(data.today, -ago))));
     const values = marks.map((ago) => cashSum(data.items.filter((it) => it.due >= start && it.due <= addDays(data.today, -ago))));
+    cashChartSnap = { mode: "fact", data, marks, labels, values, horizon, start };
     FinCharts.line($("chart-cash-line"), {
       labels,
       datasets: [{ values, color: "#0f766e", label: "Поступило", fill: true }],
+      onPick: (index) => openCashChartPoint(index, 0),
     });
   }
 
