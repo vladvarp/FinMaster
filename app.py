@@ -70,6 +70,63 @@ class DesktopBridge:
     def ngrok_process_running(self) -> bool:
         return ngrok_process_running()
 
+    def map_get_url(self) -> str:
+        browser = MAP_WEBVIEW
+        native = getattr(WINDOW, "native", None) if WINDOW is not None else None
+        if browser is None or native is None:
+            return ""
+        result = {"url": ""}
+        completed = threading.Event()
+
+        def read_url() -> None:
+            try:
+                result["url"] = str(browser.Source.ToString())
+            except Exception:
+                pass
+            finally:
+                completed.set()
+
+        try:
+            if native.InvokeRequired:
+                from webview.platforms import edgechromium
+                native.BeginInvoke(edgechromium.Action(read_url))
+                completed.wait(2)
+            else:
+                read_url()
+            return result["url"]
+        except Exception:
+            return ""
+
+    def map_navigate(self, url: str) -> bool:
+        browser = MAP_WEBVIEW
+        native = getattr(WINDOW, "native", None) if WINDOW is not None else None
+        value = str(url or "").strip()
+        if browser is None or native is None or not value.startswith("https://2gis.ru/"):
+            return False
+        completed = threading.Event()
+        result = {"ok": False}
+
+        def navigate() -> None:
+            try:
+                from webview.platforms import edgechromium
+                browser.Source = edgechromium.Uri(value)
+                result["ok"] = True
+            except Exception:
+                pass
+            finally:
+                completed.set()
+
+        try:
+            if native.InvokeRequired:
+                from webview.platforms import edgechromium
+                native.BeginInvoke(edgechromium.Action(navigate))
+                completed.wait(2)
+            else:
+                navigate()
+            return result["ok"]
+        except Exception:
+            return False
+
     def map_set_bounds(self, left: float, top: float, width: float, height: float, visible: bool = True) -> bool:
         """Размещает нативный WebView2 с 2ГИС в области вкладки «Карта»."""
         native = getattr(WINDOW, "native", None) if WINDOW is not None else None

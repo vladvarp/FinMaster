@@ -1329,7 +1329,8 @@
     if (state.view === "vault") renderVault();
     if (state.view === "catalogs") renderCatalogs();
     if (state.view === "customers") renderCustomers();
-    else {
+    if (state.view === "map") renderMap();
+    if (state.view !== "map") {
       syncCustomersFromOrders();
       const list = state.doc.customers || [];
       $("customer-list").innerHTML = unique(list.map((c) => c.name)).map((c) => `<option value="${esc(c)}">`).join("");
@@ -1346,151 +1347,213 @@
   const viewScroll = {};
 
 
-  let mapEditingPointId = "";
-  const mapRouteSelection = new Set();
-  function mapPoints() {
-    if (!state.doc) return [];
-    if (!Array.isArray(state.doc.map_points)) state.doc.map_points = [];
-    return state.doc.map_points;
-  }
-  function mapEscape(value) {
-    return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) {
-      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
-    });
-  }
-  function mapCoord(p) { return String(Number(p.lon)) + "," + String(Number(p.lat)); }
-  function mapFrame(url, persist = true) {
-    const frame = $("map-2gis-frame");
-    if (frame && url && frame.src !== url) frame.src = url;
-    const input = $("map-url-input");
-    if (input && url) input.value = url;
-    if (persist && state.doc && url && state.doc.map_view_url !== url) {
-      state.doc.map_view_url = url;
-      markDirty();
-      historySchedule("Карта: положение 2ГИС");
+  let mapCurrentUrl = "", mapPollTimer = null, mapBuiltRoute = "";
+  const MAP_PANEL_PREF = "fm-map-panel-collapsed";
+  const mapEscape = v => String(v == null ? "" : v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  function mapAddresses(){ if(!state.doc)return []; if(!Array.isArray(state.doc.map_addresses))state.doc.map_addresses=[]; return state.doc.map_addresses; }
+  function mapRoutes(){ if(!state.doc)return []; if(!Array.isArray(state.doc.map_routes))state.doc.map_routes=[]; return state.doc.map_routes; }
+  function mapOrder(id){return (state.doc?.orders||[]).find(o=>String(o.id)===String(id));}
+  function mapOrderTitle(o){return "№ "+String(o.number||"—")+(o.name?" · "+o.name:o.customer?" · "+o.customer:"");}
+  function mapAddress(id){return mapAddresses().find(a=>String(a.order_id)===String(id))||null;}
+  function mapParseUrl(raw){
+    let u;try{u=new URL(String(raw||"").trim())}catch{return null}
+    if(!/(^|\.)2gis\.ru$/i.test(u.hostname))return null;
+    const p=u.pathname.split("/").filter(Boolean),city=p[0]||"shakhty";
+    if(p.includes("directions"))return {type:"route",city,url:u.href};
+    let geo_id="",lon=NaN,lat=NaN;
+    if(p.includes("geo")){
+      const i=p.indexOf("geo"),x=p[i+1]||"",y=p[i+2]||"",coord=/^\d+$/.test(x)?y:x;
+      if(/^\d+$/.test(x))geo_id=x;
+      const m=decodeURIComponent(coord).match(/(-?\d+(?:\.\d+)?)[,%2C]+(-?\d+(?:\.\d+)?)/i);
+      if(m){lon=Number(m[1]);lat=Number(m[2])}
+    }else{
+      const m=(u.searchParams.get("m")||"").match(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:\/(\d+(?:\.\d+)?))?/);
+      if(m){lon=Number(m[1]);lat=Number(m[2])}
     }
+    if(!Number.isFinite(lon)||Math.abs(lon)>180||!Number.isFinite(lat)||Math.abs(lat)>90)return null;
+    const v=(u.searchParams.get("m")||"").match(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:\/(\d+(?:\.\d+)?))?/);
+    return {type:"address",city,geo_id,lon,lat,center:v?v[1]+","+v[2]:"",zoom:v&&v[3]?Number(v[3]):17.64,url:u.href};
   }
-  function mapPointUrl(p) {
-    if (p.url) return p.url;
-    const coord = mapCoord(p);
-    const center = p.center || coord;
-    const zoom = Number(p.zoom) || 17.64;
-    const city = String(p.city || "shakhty").replace(/[^a-z0-9-]/gi, "");
-    const geo = p.geo_id ? String(p.geo_id) + "/" : "";
-    return "https://2gis.ru/" + city + "/geo/" + geo + encodeURIComponent(coord) +
-      "?m=" + encodeURIComponent(center + "/" + zoom);
+  function mapCoord(a){return Number(a.lon)+","+Number(a.lat)}
+  function mapNavigate(url){if(url&&window.pywebview?.api?.map_navigate)window.pywebview.api.map_navigate(url).catch(()=>{})}
+  async function mapPoll(){
+    if(state.view!=="map"||!window.pywebview?.api?.map_get_url)return;
+    try{
+      const url=await window.pywebview.api.map_get_url();if(!url||url===mapCurrentUrl)return;
+      mapCurrentUrl=url;const p=mapParseUrl(url),label=$("map-current-link");
+      if(label){label.textContent=p?.type==="address"?"Точка выбрана · "+mapCoord(p):p?.type==="route"?"Маршрут открыт в 2ГИС":"Выберите точку на карте 2ГИС";label.classList.toggle("is-ready",p?.type==="address")}
+      mapUpdateButtons();
+    }catch{}
   }
-  function mapParseUrl(raw) {
-    let url;
-    try { url = new URL(String(raw || "").trim()); } catch { return null; }
-    if (!/(^|\.)2gis\.ru$/i.test(url.hostname)) return null;
-    const parts = url.pathname.split("/").filter(Boolean);
-    const geoIndex = parts.indexOf("geo");
-    if (geoIndex < 0) return null;
-    const city = geoIndex > 0 ? parts[geoIndex - 1] : "shakhty";
-    let geoId = "";
-    let coordText = "";
-    const first = parts[geoIndex + 1] || "";
-    const second = parts[geoIndex + 2] || "";
-    const coordRx = /^(-?\d+(?:\.\d+)?)[,%2C]+(-?\d+(?:\.\d+)?)$/i;
-    if (/^\d+$/.test(first) && coordRx.test(second)) { geoId = first; coordText = second; }
-    else if (coordRx.test(first)) coordText = first;
-    else return null;
-    const match = coordText.match(/(-?\d+(?:\.\d+)?)[,%2C]+(-?\d+(?:\.\d+)?)/i);
-    if (!match) return null;
-    const lon = Number(match[1]), lat = Number(match[2]);
-    if (!Number.isFinite(lon) || Math.abs(lon) > 180 || !Number.isFinite(lat) || Math.abs(lat) > 90) return null;
-    let center = "", zoom = 17.64;
-    const m = url.searchParams.get("m") || "";
-    const view = m.match(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:\/(\d+(?:\.\d+)?))?/);
-    if (view) { center = view[1] + "," + view[2]; if (view[3]) zoom = Number(view[3]); }
-    return {city:city,geo_id:geoId,lon:lon,lat:lat,center:center,zoom:zoom,url:url.href};
+  function mapStartPolling(){if(!mapPollTimer){mapPoll();mapPollTimer=setInterval(mapPoll,700)}}
+  function mapStopPolling(){if(mapPollTimer)clearInterval(mapPollTimer);mapPollTimer=null}
+  function mapPanelState(){
+    const panel=$("map-side-panel");if(!panel)return;
+    let collapsed=false;try{collapsed=localStorage.getItem(MAP_PANEL_PREF)==="1"}catch{}
+    panel.classList.toggle("is-collapsed",collapsed);
+    const btn=$("map-side-toggle");if(btn){btn.textContent=collapsed?"‹":"›";btn.title=collapsed?"Развернуть панель":"Свернуть панель"}
+    requestAnimationFrame(updateMapBrowserBounds);
   }
-  function mapResetForm() {
-    mapEditingPointId = "";
-    ["map-point-title","map-point-reference","map-point-lon","map-point-lat","map-point-note"].forEach(function(id){ if ($(id)) $(id).value = ""; });
-    if ($("map-form-title")) $("map-form-title").textContent = "Новая метка";
-    if ($("map-point-save")) $("map-point-save").textContent = "Сохранить метку";
-    if ($("map-point-cancel")) $("map-point-cancel").hidden = true;
+  function mapAssign(id){
+    const p=mapParseUrl(mapCurrentUrl);if(!p||p.type!=="address")return toast("Сначала выберите точку на карте 2ГИС");
+    const o=mapOrder(id);if(!o)return;
+    const item=Object.assign({order_id:String(id),order_number:String(o.number||""),title:mapOrderTitle(o)},p);
+    const list=mapAddresses(),old=list.find(x=>String(x.order_id)===String(id));
+    if(old)Object.assign(old,item);else list.push(item);
+    markDirty();historySchedule("Карта: адрес заказа");renderMap();toast("Адрес назначен заказу № "+(o.number||"—"));
   }
-  function renderMap() {
-    if (!$("map-points-list")) return;
-    const points = mapPoints();
-    $("map-points-count").textContent = String(points.length);
-    $("map-points-list").innerHTML = points.length ? points.map(function(p) {
-      return '<article class="map-point-row"><label class="map-point-select" title="Включить в маршрут"><input type="checkbox" data-map-select="' + mapEscape(p.id) + '" ' + (mapRouteSelection.has(p.id) ? "checked" : "") + '></label><div class="map-point-main"><strong>' + mapEscape(p.title) + '</strong><span>' + mapEscape(p.reference || "") + '</span><small>' + mapEscape(p.lon) + ', ' + mapEscape(p.lat) + '</small>' + (p.note ? '<p>' + mapEscape(p.note) + '</p>' : '') + '</div><div class="map-point-actions"><button class="btn small" type="button" data-map-show="' + mapEscape(p.id) + '" title="Показать на карте">⌖</button><button class="btn small" type="button" data-map-edit="' + mapEscape(p.id) + '" title="Изменить">✎</button><button class="btn small danger" type="button" data-map-delete="' + mapEscape(p.id) + '" title="Удалить">×</button></div></article>';
-    }).join("") : '<div class="empty">Пока нет меток. Добавьте первую точку или вставьте ссылку 2ГИС.</div>';
-    const selected = points.filter(function(p){ return mapRouteSelection.has(p.id); });
-    $("map-route-count").textContent = String(selected.length);
-    $("map-build-route").disabled = selected.length < 2;
-    $("map-route-list").innerHTML = selected.map(function(p,i){ return '<span class="map-route-chip">' + (i+1) + '. ' + mapEscape(p.title) + '</span>'; }).join("") || '<span class="hint">Точки для маршрута не выбраны.</span>';
+  function mapRemoveAddress(id){const list=mapAddresses(),i=list.findIndex(x=>String(x.order_id)===String(id));if(i<0)return;list.splice(i,1);markDirty();historySchedule("Карта: удаление адреса");renderMap()}
+  function mapRouteUrl(from,to){
+    const point=a=>mapCoord(a)+(a.geo_id?";"+a.geo_id:"");
+    const city=String(from.city||to.city||"shakhty").replace(/[^a-z0-9-]/gi,"");
+    const cx=(Number(from.lon)+Number(to.lon))/2,cy=(Number(from.lat)+Number(to.lat))/2;
+    return "https://2gis.ru/"+city+"/directions/points/"+encodeURIComponent(point(from)+"|"+point(to))+"?m="+encodeURIComponent(cx+","+cy+"/15.8");
   }
-  function mapImportUrl() {
-    const parsed = mapParseUrl($("map-url-input")?.value);
-    if (!parsed) return toast("Ссылка 2ГИС не распознана: нужна ссылка на объект /geo/…");
-    const points = mapPoints();
-    const existing = points.find(function(p){ return p.geo_id && p.geo_id === parsed.geo_id; }) ||
-      points.find(function(p){ return Number(p.lon) === parsed.lon && Number(p.lat) === parsed.lat; });
-    const item = Object.assign({
-      id: existing ? existing.id : uid(),
-      title: existing ? existing.title : (parsed.geo_id ? "Объект 2ГИС " + parsed.geo_id : "Точка 2ГИС"),
-      reference: existing ? existing.reference : "",
-      note: existing ? existing.note : ""
-    }, parsed);
-    if (existing) Object.assign(existing,item); else points.push(item);
-    mapFrame(parsed.url);
-    markDirty(); historySchedule("Карта: синхронизация 2ГИС"); renderMap();
-    toast(existing ? "Метка синхронизирована с 2ГИС" : "Метка из 2ГИС добавлена");
+  function mapUpdateButtons(){
+    const f=$("map-route-from")?.value||"",t=$("map-route-to")?.value||"";
+    if($("map-route-build"))$("map-route-build").disabled=!(mapAddress(f)&&mapAddress(t)&&f!==t);
+    if($("map-route-save"))$("map-route-save").disabled=mapParseUrl(mapCurrentUrl)?.type!=="route"&&!mapBuiltRoute;
   }
-  function saveMapPoint() {
-    if (!state.doc || state.preview) return;
-    const title = String($("map-point-title").value || "").trim();
-    const lon = Number($("map-point-lon").value), lat = Number($("map-point-lat").value);
-    if (!title) return toast("Укажите название метки");
-    if (!Number.isFinite(lon) || lon < -180 || lon > 180 || !Number.isFinite(lat) || lat < -90 || lat > 90) return toast("Проверьте координаты");
-    const points = mapPoints(), old = points.find(function(p){ return p.id === mapEditingPointId; });
-    const item = {id:old ? old.id : uid(), title:title, reference:String($("map-point-reference").value || "").trim(), lon:lon, lat:lat, note:String($("map-point-note").value || "").trim()};
-    if (old) Object.assign(old,item); else points.push(item);
-    mapResetForm(); markDirty(); historySchedule("Карта: метка"); renderMap();
-    mapFrame(mapPointUrl(item));
-    toast(old ? "Метка обновлена" : "Метка добавлена");
+  function renderMap(){
+    if(!$("map-orders-list")||!state.doc)return;
+    const orders=state.doc.orders||[];$("map-order-count").textContent=orders.length+" заказов";
+    $("map-orders-list").innerHTML=orders.length?orders.map(o=>{
+      const a=mapAddress(o.id),detail=a?mapCoord(a)+(a.geo_id?" · ID "+a.geo_id:""):"Адрес не назначен";
+      return '<article class="map-order-row'+(a?' has-address':'')+'"><div class="map-order-info"><strong>'+mapEscape(mapOrderTitle(o))+'</strong><small>'+mapEscape(detail)+'</small></div>'+
+      (a?'<button class="btn icon" data-map-show="'+mapEscape(o.id)+'" title="Показать адрес">⌖</button><button class="btn icon" data-map-assign="'+mapEscape(o.id)+'" title="Заменить адрес выбранной точкой">↻</button><button class="btn icon danger" data-map-remove="'+mapEscape(o.id)+'" title="Удалить адрес">×</button>':'<button class="btn small map-assign" data-map-assign="'+mapEscape(o.id)+'">Назначить</button>')+'</article>';
+    }).join(""):'<div class="empty">В отчёте пока нет заказов</div>';
+    const opts='<option value="">Выберите заказ</option>'+orders.map(o=>'<option value="'+mapEscape(o.id)+'"'+(mapAddress(o.id)?'':' disabled')+'>'+mapEscape(mapOrderTitle(o))+'</option>').join("");
+    const f=$("map-route-from"),t=$("map-route-to"),fv=f?.value||"",tv=t?.value||"";
+    if(f)f.innerHTML=opts;if(t)t.innerHTML=opts;
+    if(f&&mapAddress(fv))f.value=fv;if(t&&mapAddress(tv))t.value=tv;
+    $("map-routes-count").textContent=mapRoutes().length;
+    $("map-saved-routes").innerHTML=mapRoutes().length?mapRoutes().map((r,i)=>'<article class="map-saved-route"><button class="map-saved-route-open" data-map-open="'+mapEscape(r.id)+'"><strong>'+mapEscape(r.name||("Маршрут "+(i+1)))+'</strong><small>'+mapEscape(r.description||"Сохранённая ссылка 2ГИС")+'</small></button><button class="btn icon danger" data-map-delete-route="'+mapEscape(r.id)+'" title="Удалить">×</button></article>').join(""):'<div class="empty">Пока нет сохранённых маршрутов</div>';
+    mapUpdateButtons();mapPanelState();
   }
-  function bindMapUi() {
-    const list = $("map-points-list");
-    if (!list || list.dataset.bound) return;
-    list.dataset.bound = "1";
-    $("map-add-point").addEventListener("click", function(){ mapResetForm(); $("map-point-title").focus(); });
-    $("map-point-save").addEventListener("click", saveMapPoint);
-    $("map-point-cancel").addEventListener("click", mapResetForm);
-    $("map-import-url").addEventListener("click", mapImportUrl);
-    $("map-url-input").addEventListener("keydown", function(e){ if (e.key === "Enter") mapImportUrl(); });
-    $("map-build-route").addEventListener("click", function(){
-      const selected = mapPoints().filter(function(p){ return mapRouteSelection.has(p.id); });
-      if (selected.length < 2) return;
-      const coords = selected.map(mapCoord);
-      const route = "https://2gis.ru/directions/points/" + encodeURIComponent(coords.join("|"));
-      mapFrame(route);
+  function mapBuild(){
+    const f=mapAddress($("map-route-from")?.value),t=mapAddress($("map-route-to")?.value);
+    if(!f||!t||f.order_id===t.order_id)return;
+    mapBuiltRoute=mapRouteUrl(f,t);mapNavigate(mapBuiltRoute);mapCurrentUrl=mapBuiltRoute;mapPoll();mapUpdateButtons();
+  }
+  function mapSaveRoute(){
+    const url=mapParseUrl(mapCurrentUrl)?.type==="route"?mapCurrentUrl:mapBuiltRoute;
+    if(!url)return toast("Сначала постройте маршрут в 2ГИС");
+    const f=mapAddress($("map-route-from")?.value),t=mapAddress($("map-route-to")?.value);
+    const name=f&&t?mapOrderTitle(mapOrder(f.order_id))+" → "+mapOrderTitle(mapOrder(t.order_id)):"Маршрут "+(mapRoutes().length+1);
+    mapRoutes().push({id:uid(),name,description:f&&t?"От заказа № "+(f.order_number||"—")+" до № "+(t.order_number||"—"):"Сохранённая ссылка 2ГИС",url,from_order_id:f?.order_id||"",to_order_id:t?.order_id||""});
+    markDirty();historySchedule("Карта: сохранение маршрута");renderMap();toast("Маршрут сохранён в отчёте");
+  }
+  function bindMapUi(){
+    const panel=$("map-side-panel");if(!panel||panel.dataset.bound)return;panel.dataset.bound="1";
+    $("map-side-toggle").addEventListener("click",()=>{const v=panel.classList.toggle("is-collapsed");try{localStorage.setItem(MAP_PANEL_PREF,v?"1":"0")}catch{}mapPanelState()});
+    $("map-orders-list").addEventListener("click",e=>{
+      const a=e.target.closest("[data-map-assign]"),s=e.target.closest("[data-map-show]"),r=e.target.closest("[data-map-remove]");
+      if(a)mapAssign(a.dataset.mapAssign);
+      if(s){const p=mapAddress(s.dataset.mapShow);if(p)mapNavigate(p.url)}
+      if(r)mapRemoveAddress(r.dataset.mapRemove);
     });
-    list.addEventListener("change", function(e){
-      const el = e.target.closest("[data-map-select]"); if (!el) return;
-      if (el.checked) mapRouteSelection.add(el.dataset.mapSelect); else mapRouteSelection.delete(el.dataset.mapSelect);
-      renderMap();
-    });
-    list.addEventListener("click", function(e){
-      const show=e.target.closest("[data-map-show]"), edit=e.target.closest("[data-map-edit]"), del=e.target.closest("[data-map-delete]");
-      if (show) { const p=mapPoints().find(function(x){return x.id===show.dataset.mapShow;}); if(p) mapFrame(mapPointUrl(p)); }
-      if (edit) {
-        const p=mapPoints().find(function(x){return x.id===edit.dataset.mapEdit;}); if(!p) return;
-        mapEditingPointId=p.id; $("map-point-title").value=p.title||""; $("map-point-reference").value=p.reference||""; $("map-point-lon").value=p.lon; $("map-point-lat").value=p.lat; $("map-point-note").value=p.note||"";
-        $("map-form-title").textContent="Изменение метки"; $("map-point-save").textContent="Сохранить изменения"; $("map-point-cancel").hidden=false;
-      }
-      if (del) {
-        const id=del.dataset.mapDelete, points=mapPoints(), i=points.findIndex(function(p){return p.id===id;});
-        if(i>=0){points.splice(i,1);mapRouteSelection.delete(id);if(mapEditingPointId===id)mapResetForm();markDirty();historySchedule("Карта: удаление метки");renderMap();}
-      }
+    $("map-route-from").addEventListener("change",mapUpdateButtons);$("map-route-to").addEventListener("change",mapUpdateButtons);
+    $("map-route-build").addEventListener("click",mapBuild);
+    $("map-route-reverse").addEventListener("click",()=>{const f=$("map-route-from"),t=$("map-route-to"),v=f.value;f.value=t.value;t.value=v;mapBuild()});
+    $("map-route-save").addEventListener("click",mapSaveRoute);
+    $("map-saved-routes").addEventListener("click",e=>{
+      const o=e.target.closest("[data-map-open]"),d=e.target.closest("[data-map-delete-route]");
+      if(o){const r=mapRoutes().find(x=>x.id===o.dataset.mapOpen);if(r){mapBuiltRoute=r.url;mapCurrentUrl=r.url;mapNavigate(r.url);mapUpdateButtons()}}
+      if(d){const a=mapRoutes(),i=a.findIndex(x=>x.id===d.dataset.mapDeleteRoute);if(i>=0){a.splice(i,1);markDirty();historySchedule("Карта: удаление маршрута");renderMap()}}
     });
   }
 
+  // Расширенная модель адресов и интерфейс карты.
+  let mapShowHidden=false;
+  function mapOrderIds(a){return Array.isArray(a.order_ids)&&a.order_ids.length?a.order_ids.map(String):a.order_id?[String(a.order_id)]:[];}
+  function mapCustom(){if(!Array.isArray(state.doc.map_custom_addresses))state.doc.map_custom_addresses=[];return state.doc.map_custom_addresses;}
+  function mapFolders(){if(!Array.isArray(state.doc.map_address_folders))state.doc.map_address_folders=[{id:"default",name:"Без папки"}];return state.doc.map_address_folders;}
+  function mapHidden(){if(!Array.isArray(state.doc.map_hidden_orders))state.doc.map_hidden_orders=[];return state.doc.map_hidden_orders;}
+  function mapAddress(id){return mapAddresses().find(a=>mapOrderIds(a).includes(String(id)))||null;}
+  function mapParseUrl(raw){
+    let u;try{u=new URL(String(raw||"").trim())}catch{return null}if(!/(^|\.)2gis\.ru$/i.test(u.hostname))return null;
+    const p=u.pathname.split("/").filter(Boolean),city=p[0]||"shakhty",m=(u.searchParams.get("m")||"").match(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:\/(\d+(?:\.\d+)?))?/);
+    if(p.includes("directions"))return {type:"route",city,url:u.href};
+    if(p.includes("geo")){const i=p.indexOf("geo"),x=p[i+1]||"",y=p[i+2]||"",coord=/^\d+$/.test(x)?y:x,id=/^\d+$/.test(x)?x:"",v=decodeURIComponent(coord).match(/(-?\d+(?:\.\d+)?)[,%2C]+(-?\d+(?:\.\d+)?)/i);if(v)return {type:"address",city,geo_id:id,lon:+v[1],lat:+v[2],center:m?m[1]+","+m[2]:"",zoom:m&&m[3]?+m[3]:17.64,url:u.href};}
+    if(m)return {type:"center",city,lon:+m[1],lat:+m[2],center:m[1]+","+m[2],zoom:m[3]?+m[3]:17.64,url:u.href};return null;
+  }
+  function mapRouteAddress(id){return String(id).startsWith("custom:")?mapCustom().find(a=>a.id===String(id).slice(7)):mapAddress(id);}
+  function mapRemoveOrderFromAddress(id,keep){const l=mapAddresses();for(let i=l.length-1;i>=0;i--){if(l[i]===keep)continue;const ids=mapOrderIds(l[i]).filter(x=>x!==String(id));if(ids.length){l[i].order_ids=ids;delete l[i].order_id;}else l.splice(i,1);}}
+  function mapAssign(id){mapAssignMany([id]);}
+  function mapAssignMany(ids){
+    const p=mapParseUrl(mapCurrentUrl);if(p?.type!=="address")return toast("Назначение доступно только при выбранной метке 2ГИС");
+    ids=[...new Set(ids.map(String))].filter(id=>mapOrder(id));if(!ids.length)return;
+    const existing=ids.filter(id=>mapAddress(id)),apply=()=>{
+      const key=p.geo_id+"|"+mapCoord(p);let item=mapAddresses().find(a=>a.geo_id+"|"+mapCoord(a)===key);
+      if(!item){item={...p,order_ids:[]};mapAddresses().push(item);}
+      item.order_ids=mapOrderIds(item);delete item.order_id;ids.forEach(id=>{mapRemoveOrderFromAddress(id,item);item.order_ids=item.order_ids.filter(x=>x!==id);item.order_ids.push(id);});item.order_ids=[...new Set(item.order_ids)];
+      markDirty();historySchedule("Карта: адрес назначен заказам");renderMap();toast("Адрес назначен: "+ids.length+" заказов");
+    };
+    if(existing.length){askConfirm({title:"Заменить адрес?",text:"У "+existing.length+" выбранных заказов уже есть адрес. Старое назначение будет заменено.",ok:"Заменить"}).then(ok=>{if(ok)apply();});return;}apply();
+  }
+  function mapSaveCustomAddress(){
+    const p=mapParseUrl(mapCurrentUrl);if(p?.type!=="address")return toast("Сохранить можно только выбранную метку 2ГИС");
+    const name=prompt("Название адреса","Новый адрес");if(name===null)return;
+    mapCustom().push({id:uid(),name:name.trim()||"Новый адрес",...p,folder_id:($("map-custom-folder-filter")?.value&&$("map-custom-folder-filter").value!=="all"?$("map-custom-folder-filter").value:"default")});
+    markDirty();historySchedule("Карта: добавлен пользовательский адрес");renderMap();
+  }
+  function mapFilterRouteSelect(which){const input=$("map-route-"+which+"-search"),sel=$("map-route-"+which);if(!input||!sel)return;const q=input.value.trim().toLocaleLowerCase("ru");Array.from(sel.options).forEach((o,i)=>{if(i)o.hidden=!!q&&!o.text.toLocaleLowerCase("ru").includes(q);});}
+  function renderMap(){
+    if(!$("map-orders-list")||!state.doc)return;
+    const orders=state.doc.orders||[],hidden=new Set(mapHidden()),q=($("map-order-search")?.value||"").trim().toLocaleLowerCase("ru");
+    $("map-order-count").textContent=orders.length+" заказов";$("map-hidden-toggle").textContent=mapShowHidden?"Показать активные":"Скрытые ("+hidden.size+")";
+    const list=orders.filter(o=>hidden.has(String(o.id))===mapShowHidden).filter(o=>!q||mapOrderTitle(o).toLocaleLowerCase("ru").includes(q)),groups=new Map();
+    list.forEach(o=>{const k=String(o.number||"Без номера");if(!groups.has(k))groups.set(k,[]);groups.get(k).push(o);});
+    $("map-orders-list").innerHTML=groups.size?[...groups.entries()].map(([num,items])=>'<details class="map-order-group"><summary><span>№ '+mapEscape(num)+'</span><small>'+items.length+' заказов</small></summary>'+items.map(o=>{
+      const a=mapAddress(o.id),d=a?mapCoord(a)+(a.geo_id?" · ID "+a.geo_id:""):"Адрес не назначен";
+      return '<article class="map-order-row'+(a?' has-address':'')+'"><input type="checkbox" data-map-select="'+mapEscape(o.id)+'" '+'><div class="map-order-info"><strong>'+mapEscape(mapOrderTitle(o))+'</strong><small>'+mapEscape(d)+'</small></div>'+(a?'<button class="btn icon" data-map-show="'+mapEscape(o.id)+'">⌖</button><button class="btn icon" data-map-remove="'+mapEscape(o.id)+'">×</button>':'<button class="btn small map-assign" data-map-assign="'+mapEscape(o.id)+'" '+(mapParseUrl(mapCurrentUrl)?.type==="address"?"":"disabled")+'>Назначить</button>')+'<button class="btn icon" data-map-hide="'+mapEscape(o.id)+'">'+(mapShowHidden?"↶":"−")+'</button></article>';
+    }).join("")+'</details>').join(""):'<div class="empty">'+(mapShowHidden?"Нет скрытых заказов":"Заказы не найдены")+'</div>';
+    const folders=mapFolders();if(!folders.some(x=>x.id==="default"))folders.unshift({id:"default",name:"Без папки"});
+    const ff=$("map-custom-folder-filter"),prev=ff?.value||"all";if(ff){ff.innerHTML='<option value="all">Все папки</option>'+folders.map(x=>'<option value="'+mapEscape(x.id)+'">'+mapEscape(x.name)+'</option>').join("");ff.value=folders.some(x=>x.id===prev)?prev:"all";}
+    const custom=mapCustom().filter(x=>ff?.value==="all"||x.folder_id===ff?.value);
+    $("map-custom-addresses").innerHTML=custom.length?custom.map(x=>'<article class="map-custom-row"><button class="map-custom-open" data-map-custom-open="'+mapEscape(x.id)+'"><strong>'+mapEscape(x.name)+'</strong><small>'+mapEscape(mapCoord(x))+'</small></button><select data-map-move="'+mapEscape(x.id)+'">'+folders.map(f=>'<option value="'+mapEscape(f.id)+'" '+(f.id===x.folder_id?'selected':'')+'>'+mapEscape(f.name)+'</option>').join("")+'</select><button class="btn icon danger" data-map-custom-delete="'+mapEscape(x.id)+'">×</button></article>').join(""):'<div class="empty">В этой папке пока нет адресов</div>';
+    const opts=[...orders.filter(o=>mapAddress(o.id)).map(o=>({id:String(o.id),label:mapOrderTitle(o)})),...mapCustom().map(x=>({id:"custom:"+x.id,label:"★ "+x.name}))],make=()=>'<option value="">Выберите адрес</option>'+opts.map(x=>'<option value="'+mapEscape(x.id)+'">'+mapEscape(x.label)+'</option>').join("");
+    const f=$("map-route-from"),t=$("map-route-to"),fv=f?.value||"",tv=t?.value||"";if(f)f.innerHTML=make();if(t)t.innerHTML=make();if(f&&opts.some(x=>x.id===fv))f.value=fv;if(t&&opts.some(x=>x.id===tv))t.value=tv;
+    mapFilterRouteSelect("from");mapFilterRouteSelect("to");$("map-routes-count").textContent=mapRoutes().length;
+    $("map-saved-routes").innerHTML=mapRoutes().length?mapRoutes().map((x,i)=>'<article class="map-saved-route"><button class="map-saved-route-open" data-map-open="'+mapEscape(x.id)+'"><strong>'+mapEscape(x.name||("Маршрут "+(i+1)))+'</strong><small>'+mapEscape(x.description||"Сохранённая ссылка 2ГИС")+'</small></button><button class="btn icon danger" data-map-delete-route="'+mapEscape(x.id)+'">×</button></article>').join(""):'<div class="empty">Пока нет сохранённых маршрутов</div>';
+    mapUpdateButtons();mapPanelState();
+  }
+  function mapBuild(){const f=mapRouteAddress($("map-route-from")?.value),t=mapRouteAddress($("map-route-to")?.value);if(!f||!t||$("map-route-from").value===$("map-route-to").value)return;mapBuiltRoute=mapRouteUrl(f,t);mapNavigate(mapBuiltRoute);mapCurrentUrl=mapBuiltRoute;mapPoll();mapUpdateButtons();}
+  function bindMapUi(){
+    const panel=$("map-side-panel");if(!panel||panel.dataset.bound)return;panel.dataset.bound="1";
+    $("map-side-toggle").addEventListener("click",()=>{const v=panel.classList.toggle("is-collapsed");try{localStorage.setItem(MAP_PANEL_PREF,v?"1":"0")}catch{}mapPanelState();});
+    $("map-order-search").addEventListener("input",renderMap);$("map-hidden-toggle").addEventListener("click",()=>{mapShowHidden=!mapShowHidden;renderMap();});
+    $("map-orders-list").addEventListener("change",e=>{if(e.target.id==="map-select-visible")$("map-orders-list").querySelectorAll('input[data-map-select]:not(:disabled)').forEach(x=>x.checked=e.target.checked);mapUpdateButtons();});
+    $("map-orders-list").addEventListener("click",e=>{const a=e.target.closest("[data-map-assign]"),s=e.target.closest("[data-map-show]"),r=e.target.closest("[data-map-remove]"),h=e.target.closest("[data-map-hide]");if(a)mapAssign(a.dataset.mapAssign);if(s){const x=mapAddress(s.dataset.mapShow);if(x)mapNavigate(x.url);}if(r)mapRemoveAddress(r.dataset.mapRemove);if(h){const id=h.dataset.mapHide,l=mapHidden(),i=l.indexOf(String(id));if(i>=0)l.splice(i,1);else l.push(String(id));markDirty();historySchedule("Карта: скрытие заказа");renderMap();}});
+    $("map-assign-selected").addEventListener("click",()=>mapAssignMany([...$("map-orders-list").querySelectorAll('input[data-map-select]:checked')].map(x=>x.dataset.mapSelect)));
+    $("map-save-custom").addEventListener("click",mapSaveCustomAddress);$("map-folder-add").addEventListener("click",()=>{const n=prompt("Название папки");if(n===null||!n.trim())return;mapFolders().push({id:uid(),name:n.trim()});markDirty();historySchedule("Карта: создана папка адресов");renderMap();});$("map-custom-folder-filter").addEventListener("change",renderMap);
+    $("map-custom-addresses").addEventListener("click",e=>{const o=e.target.closest("[data-map-custom-open]"),d=e.target.closest("[data-map-custom-delete]");if(o){const x=mapCustom().find(a=>a.id===o.dataset.mapCustomOpen);if(x)mapNavigate(x.url);}if(d){const l=mapCustom(),i=l.findIndex(x=>x.id===d.dataset.mapCustomDelete);if(i>=0){l.splice(i,1);markDirty();renderMap();}}});
+    $("map-custom-addresses").addEventListener("change",e=>{const s=e.target.closest("[data-map-move]");if(s){const x=mapCustom().find(a=>a.id===s.dataset.mapMove);if(x){x.folder_id=s.value;markDirty();renderMap();}}});
+    $("map-route-from").addEventListener("change",mapUpdateButtons);$("map-route-to").addEventListener("change",mapUpdateButtons);$("map-route-from-search").addEventListener("input",()=>mapFilterRouteSelect("from"));$("map-route-to-search").addEventListener("input",()=>mapFilterRouteSelect("to"));
+    $("map-route-build").addEventListener("click",mapBuild);$("map-route-reverse").addEventListener("click",()=>{const f=$("map-route-from"),t=$("map-route-to"),v=f.value;f.value=t.value;t.value=v;mapBuild();});$("map-route-save").addEventListener("click",mapSaveRoute);
+    $("map-saved-routes").addEventListener("click",e=>{const o=e.target.closest("[data-map-open]"),d=e.target.closest("[data-map-delete-route]");if(o){const x=mapRoutes().find(r=>r.id===o.dataset.mapOpen);if(x){mapBuiltRoute=x.url;mapCurrentUrl=x.url;mapNavigate(x.url);mapUpdateButtons();}}if(d){const l=mapRoutes(),i=l.findIndex(x=>x.id===d.dataset.mapDeleteRoute);if(i>=0){l.splice(i,1);markDirty();renderMap();}}});
+  }
+  function mapUpdateButtons(){
+    const marker=mapParseUrl(mapCurrentUrl)?.type==="address",f=$("map-route-from")?.value||"",t=$("map-route-to")?.value||"";
+    if($("map-assign-selected"))$("map-assign-selected").disabled=!marker||!$("map-orders-list")?.querySelector('input[data-map-select]:checked');
+    document.querySelectorAll("#map-orders-list [data-map-assign]").forEach(b=>b.disabled=!marker);
+    if($("map-save-custom"))$("map-save-custom").disabled=!marker;
+    if($("map-route-build"))$("map-route-build").disabled=!(mapRouteAddress(f)&&mapRouteAddress(t)&&f!==t);
+    if($("map-route-save"))$("map-route-save").disabled=mapParseUrl(mapCurrentUrl)?.type!=="route"&&!mapBuiltRoute;
+  }
+  function mapBuild(){
+    const f=mapRouteAddress($("map-route-from")?.value),t=mapRouteAddress($("map-route-to")?.value);
+    if(!f||!t||$("map-route-from").value===$("map-route-to").value)return;
+    mapBuiltRoute=mapRouteUrl(f,t);mapNavigate(mapBuiltRoute);mapCurrentUrl=mapBuiltRoute;mapPoll();mapUpdateButtons();
+  }
+  function mapSaveRoute(){
+    const url=mapParseUrl(mapCurrentUrl)?.type==="route"?mapCurrentUrl:mapBuiltRoute;
+    if(!url)return toast("Сначала постройте маршрут в 2ГИС");
+    const f=mapRouteAddress($("map-route-from")?.value),t=mapRouteAddress($("map-route-to")?.value);
+    const name=f&&t?(f.name||f.title||"Адрес")+" → "+(t.name||t.title||"Адрес"):"Маршрут "+(mapRoutes().length+1);
+    mapRoutes().push({id:uid(),name,description:"Сохранённая ссылка 2ГИС",url,from_order_id:f?.order_id||"",to_order_id:t?.order_id||""});
+    markDirty();historySchedule("Карта: сохранение маршрута");renderMap();toast("Маршрут сохранён в отчёте");
+  }
   function updateMapBrowserBounds() {
     const host = $("map-site-host");
     if (!host || !window.pywebview || !window.pywebview.api || !window.pywebview.api.map_set_bounds) return;
@@ -1547,11 +1610,9 @@
     if (name === "calculator") requestAnimationFrame(() => renderCalculator());
     if (name === "presentation") requestAnimationFrame(() => renderPresentation());
     if (name === "map") {
-      bindMapBrowserBounds();
+      bindMapBrowserBounds(); bindMapUi(); renderMap(); mapStartPolling();
       requestAnimationFrame(updateMapBrowserBounds);
-    } else {
-      updateMapBrowserBounds();
-    }
+    } else { mapStopPolling(); updateMapBrowserBounds(); }
   }
 
   function createNew() {
