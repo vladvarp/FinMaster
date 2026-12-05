@@ -3677,7 +3677,7 @@ def main(splash=None) -> None:
                 # Не используем Environment главного окна: он мог быть ещё недоступен,
                 # из-за чего отдельная карта вообще не запускалась.
                 form.Show()
-                browser.EnsureCoreWebView2Async()
+                browser.EnsureCoreWebView2Async(None)
                 applog.write("Отдельное окно 2ГИС создано; выполняется инициализация WebView2.")
             except Exception as exc:
                 MAP_WEBVIEW = None
@@ -3802,9 +3802,11 @@ def main(splash=None) -> None:
         else:
             time.sleep(0.1)
             splash.close()
-    # pywebview вызывает func после создания нативного окна и запуска GUI-цикла.
-    # Событие DOM loaded здесь ненадёжно: оно могло сработать до готовности native HWND.
-    webview.start(func=setup_embedded_2gis, **start_opts)
+    # shown срабатывает после создания и показа нативного окна WinForms.
+    # Обработчик pywebview запускается в отдельном потоке, а setup_embedded_2gis
+    # передаёт создание формы 2ГИС в UI-поток через native.BeginInvoke.
+    WINDOW.events.shown += setup_embedded_2gis
+    webview.start(**start_opts)
 
 
 if __name__ == "__main__":
