@@ -50,7 +50,7 @@
   async function get(url){const r=await fetch(url);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
   async function post(url,body){const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}),j=await r.json();if(!r.ok||j.ok===false)throw new Error(j.error||("HTTP "+r.status));return j}
   async function save(){
-    await post("/api/map-window/state",{map_addresses:data.map_addresses,map_custom_addresses:data.map_custom_addresses,map_address_folders:data.map_address_folders,map_routes:data.map_routes});
+    await post("/api/map-window/state",{map_addresses:data.map_addresses,map_custom_addresses:data.map_custom_addresses,map_address_folders:data.map_address_folders,map_routes:data.map_routes,map_route_folders:data.map_route_folders});
     $("map-window-status").textContent="Изменения синхронизированы с текущим отчётом";
   }
   async function navigate(url){await post("/api/map-window/navigate",{url});selectedUrl=url;updateSelected()}
@@ -131,7 +131,8 @@
   document.addEventListener("click",e=>{if(!e.target.closest(".map-combo"))document.querySelectorAll(".map-combo-menu").forEach(x=>x.hidden=true)});
   function renderAssignList(){
     const q=$("map-assign-search").value.trim().toLocaleLowerCase("ru"),rows=data.orders.filter(o=>!q||title(o).toLocaleLowerCase("ru").includes(q));
-    $("map-assign-list").innerHTML=rows.length?rows.map(o=>'<label class="map-assign-row"><input type="checkbox" value="'+esc(o.id)+'"><span><strong>'+esc(title(o))+'</strong><small>'+(address(o.id)?"Уже привязан к адресу":"Без адреса")+'</small></span></label>').join(""):'<div class="empty">Заказы не найдены</div>';
+    const selected=new Set([...$("map-assign-list").querySelectorAll('input[type="checkbox"]:checked')].map(x=>String(x.value)));
+    $("map-assign-list").innerHTML=rows.length?rows.map(o=>'<label class="map-assign-row"><input type="checkbox" value="'+esc(o.id)+'" '+(selected.has(String(o.id))?'checked':'')+'><span><strong>'+esc(title(o))+'</strong><small>'+(address(o.id)?"Уже привязан к адресу":"Без адреса")+'</small></span></label>').join(""):'<div class="empty">Заказы не найдены</div>';
   }
   function closeAssignModal(){$("map-assign-backdrop").hidden=true}
   function openAssignModal(marker){
@@ -153,7 +154,7 @@
   $("map-assign-list").addEventListener("change",renderAssignList);
   $("map-orders-list").addEventListener("click",async e=>{
     const point=e.target.closest("[data-route-marker]"),show=e.target.closest("[data-show-marker]"),assign=e.target.closest("[data-assign-marker]"),remove=e.target.closest("[data-remove-marker]"),unlink=e.target.closest("[data-unlink-order]");
-    if(point){const which=point.dataset.point==="A"?"from":"to";$("map-route-"+which).value=point.dataset.routeMarker;renderCombo(which);return}
+    if(point){e.preventDefault();e.stopPropagation();const which=point.dataset.point==="A"?"from":"to";$("map-route-"+which).value=point.dataset.routeMarker;renderCombo(which);return}
     if(show){const x=data.map_addresses.find(a=>String(a.id)===show.dataset.showMarker);if(x)await navigate(x.url);return}
     if(assign){const x=data.map_addresses.find(a=>String(a.id)===assign.dataset.assignMarker);if(x)openAssignModal(x);return}
     if(unlink){const id=String(unlink.dataset.unlinkOrder);data.map_addresses.forEach(x=>x.order_ids=orderIds(x).filter(v=>v!==id));data.map_addresses=data.map_addresses.filter(x=>orderIds(x).length);busy=true;try{await save();render()}catch(err){notify(err.message)}finally{busy=false};return}
