@@ -3615,7 +3615,7 @@ def main(splash=None) -> None:
     def setup_embedded_2gis() -> None:
         """Запускает полноценный сайт 2ГИС в отдельном видимом окне."""
         global MAP_WEBVIEW, MAP_FORM
-        if sys.platform != "win32" or MAP_WEBVIEW is not None:
+        if sys.platform != "win32" or MAP_FORM is not None:
             return
 
         native = getattr(WINDOW, "native", None) if WINDOW is not None else None
@@ -3625,15 +3625,49 @@ def main(splash=None) -> None:
 
         def create_browser() -> None:
             global MAP_WEBVIEW, MAP_FORM
-            if MAP_WEBVIEW is not None:
-                return
+            if MAP_FORM is not None:
+                try:
+                    if MAP_FORM.IsDisposed:
+                        MAP_FORM = None
+                        MAP_WEBVIEW = None
+                    else:
+                        MAP_FORM.Activate()
+                        return
+                except Exception:
+                    MAP_FORM = None
+                    MAP_WEBVIEW = None
 
             browser = None
             form = None
+
+            def show_error(message: str) -> None:
+                """Оставляет тестовое окно открытым и показывает причину сбоя."""
+                try:
+                    from System.Windows.Forms import Label
+                    from System.Drawing import Color
+                    label = Label()
+                    label.Text = "Не удалось запустить карту 2ГИС\\r\\n\\r\\n" + str(message)
+                    label.TextAlign = edgechromium.ContentAlignment.MiddleCenter
+                    label.Dock = DockStyle.Fill
+                    label.Padding = System.Windows.Forms.Padding(24)
+                    label.BackColor = Color.FromArgb(245, 247, 250)
+                    label.ForeColor = Color.FromArgb(150, 35, 35)
+                    label.Font = System.Drawing.Font("Segoe UI", 11)
+                    form.Controls.Add(label)
+                    label.BringToFront()
+                    form.Text = "2ГИС — ошибка запуска (окно оставлено для диагностики)"
+                    if not form.Visible:
+                        form.Show()
+                    form.Activate()
+                except Exception as display_exc:
+                    applog.write(f"Не удалось показать ошибку в окне 2ГИС: {display_exc}")
+                applog.write("Ошибка запуска 2ГИС: " + str(message))
+
             try:
                 from webview.platforms import edgechromium
-                from System.Windows.Forms import Form, DockStyle, FormStartPosition
-                from System.Drawing import Size
+                from System.Windows.Forms import Form, DockStyle, FormStartPosition, Label
+                from System.Drawing import Size, Color, Font
+                import System
 
                 form = Form()
                 form.Text = "2ГИС — проверка интеграции FinMaster"
@@ -3651,17 +3685,9 @@ def main(splash=None) -> None:
                 MAP_WEBVIEW = browser
 
                 def on_initialized(sender, args) -> None:
-                    global MAP_WEBVIEW, MAP_FORM
                     if not args.IsSuccess:
                         error = str(args.InitializationException or "неизвестная ошибка")
-                        applog.write("Не удалось инициализировать WebView2 для 2ГИС: " + error)
-                        try:
-                            form.Close()
-                            form.Dispose()
-                        except Exception:
-                            pass
-                        MAP_WEBVIEW = None
-                        MAP_FORM = None
+                        show_error(error)
                         return
                     try:
                         sender.CoreWebView2.NavigationCompleted += (
@@ -3673,9 +3699,8 @@ def main(splash=None) -> None:
                         sender.CoreWebView2.Navigate("https://2gis.ru/")
                         applog.write("WebView2 для 2ГИС инициализирован; начата загрузка сайта.")
                     except Exception as exc:
-                        applog.write(f"Не удалось открыть 2ГИС: {exc}")
+                        show_error(f"{type(exc).__name__}: {exc}")
 
-                # Подписка ставится до запуска асинхронной инициализации.
                 browser.CoreWebView2InitializationCompleted += on_initialized
 
                 def on_form_closed(sender, args) -> None:
@@ -3684,32 +3709,27 @@ def main(splash=None) -> None:
                         sender.Dispose()
                     except Exception:
                         pass
-                    MAP_WEBVIEW = None
-                    MAP_FORM = None
+                    if MAP_FORM is sender:
+                        MAP_WEBVIEW = None
+                        MAP_FORM = None
 
                 form.FormClosed += on_form_closed
-
-                # Сначала создаём HWND формы, затем инициализируем WebView2.
-                # Не используем Environment главного окна: он мог быть ещё недоступен,
-                # из-за чего отдельная карта вообще не запускалась.
                 form.Show()
-                browser.EnsureCoreWebView2Async(None)
-                applog.write("Отдельное окно 2ГИС создано; выполняется инициализация WebView2.")
+                try:
+                    initialization = browser.EnsureCoreWebView2Async(None)
+                    applog.write("Отдельное окно 2ГИС открыто; ожидается завершение инициализации WebView2.")
+                except Exception as exc:
+                    show_error(f"{type(exc).__name__}: {exc}")
             except Exception as exc:
-                MAP_WEBVIEW = None
-                MAP_FORM = None
-                try:
-                    if form is not None:
-                        form.Close()
-                        form.Dispose()
-                    elif browser is not None:
-                        browser.Dispose()
-                except Exception:
-                    pass
-                try:
-                    applog.write(f"Не удалось открыть отдельное окно 2ГИС: {type(exc).__name__}: {exc}")
-                except Exception:
-                    pass
+                message = f"{type(exc).__name__}: {exc}"
+                if form is not None:
+                    MAP_FORM = form
+                    MAP_WEBVIEW = browser
+                    show_error(message)
+                else:
+                    MAP_FORM = None
+                    MAP_WEBVIEW = None
+                    applog.write("Не удалось создать окно 2ГИС: " + message)
 
         try:
             from webview.platforms import edgechromium
@@ -3718,10 +3738,7 @@ def main(splash=None) -> None:
             else:
                 create_browser()
         except Exception as exc:
-            try:
-                applog.write(f"Не удалось запустить отдельное окно 2ГИС: {type(exc).__name__}: {exc}")
-            except Exception:
-                pass
+            applog.write(f"Не удалось передать запуск 2ГИС в UI-поток: {type(exc).__name__}: {exc}")
 
 
     MAP_START = setup_embedded_2gis
