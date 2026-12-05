@@ -51,20 +51,51 @@
 .palette.is-min {
   min-width: 0 !important;
   min-height: 0 !important;
-  border: 0;
-  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--accent-2) 62%, white);
+  border-radius: 22px;
   overflow: visible;
   cursor: pointer;
   user-select: none;
   background:
-    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0) 34%),
-    conic-gradient(from 0deg, var(--accent), #5eead4, #38bdf8, #818cf8, var(--accent-2), var(--accent));
-  background-size: 100% 100%, 180% 180%;
-  background-position: 0 0, 0% 50%;
-  animation:
-    assistant-glow-settle 0.9s ease both,
-    assistant-breathe 3.4s ease-in-out 0.9s infinite,
-    assistant-shimmer 8s linear infinite;
+    linear-gradient(110deg, color-mix(in srgb, var(--accent) 94%, #38bdf8), color-mix(in srgb, var(--accent-2) 88%, #5eead4), color-mix(in srgb, var(--accent) 92%, #818cf8));
+  background-size: 220% 100%;
+  background-position: 0% 50%;
+  box-shadow: 0 5px 20px color-mix(in srgb, var(--accent-2) 38%, transparent), 0 0 0 1px color-mix(in srgb, var(--accent-2) 25%, transparent);
+  animation: assistant-dock-glide 7s ease-in-out infinite;
+}
+.palette.is-min.is-dock-hidden {
+  width: 0 !important;
+  height: 0 !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  opacity: 0;
+  transform: translateY(12px) scale(0.65);
+  pointer-events: none;
+  border-width: 0;
+  box-shadow: none;
+  transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1), height 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), border-width 0.4s ease;
+}
+.assistant-dock-label {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 14px;
+  color: white;
+  font: 650 12px var(--sans);
+  letter-spacing: 0.015em;
+  white-space: nowrap;
+  text-shadow: 0 1px 5px rgba(0,0,0,.2);
+  pointer-events: none;
+}
+.assistant-dock-label kbd {
+  padding: 1px 5px;
+  border: 1px solid rgba(255,255,255,.38);
+  border-radius: 5px;
+  background: rgba(255,255,255,.14);
+  color: white;
+  font: 600 10px var(--sans);
 }
 .palette.is-min::before,
 .palette.is-min::after {
@@ -73,25 +104,16 @@
 .palette.is-min::before {
   content: "";
   position: absolute;
-  inset: -18px;
-  border-radius: 50%;
-  background: conic-gradient(from 0deg, transparent 0 18%, color-mix(in srgb, var(--accent-2) 90%, white), transparent 42%, #7dd3fc, transparent 72%, color-mix(in srgb, var(--accent) 80%, white), transparent 100%);
-  filter: blur(7px);
-  opacity: 0;
-  animation: assistant-spin 6.5s linear infinite, assistant-ring-in 0.9s ease forwards;
-  mask: radial-gradient(circle, transparent 42%, #000 58%);
+  inset: -7px;
+  border-radius: 26px;
+  background: linear-gradient(110deg, var(--accent), #5eead4, #38bdf8, #818cf8, var(--accent-2));
+  background-size: 220% 100%;
+  filter: blur(9px);
+  opacity: 0.58;
+  animation: assistant-dock-glide 7s ease-in-out infinite;
 }
-.palette.is-min::after {
-  content: "✦";
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  color: #fff;
-  font-size: 24px;
-  text-shadow: 0 0 12px rgba(255, 255, 255, 0.95);
-  animation: assistant-core 3.4s ease-in-out infinite;
-}
+.palette.is-min::after { content: none; }
+.palette.is-min .assistant-dock-label { display: flex; }
 .palette.is-morph-in,
 .palette.is-morph-out {
   min-width: 0 !important;
@@ -499,6 +521,10 @@ html[data-theme="dark"] .modal-card.ask-modal {
   0%, 100% { background-position: 0% 50%; }
   50% { background-position: 100% 50%; }
 }
+@keyframes assistant-dock-glide {
+  0%, 100% { background-position: 0% 50%; box-shadow: 0 5px 20px color-mix(in srgb, var(--accent-2) 32%, transparent); }
+  50% { background-position: 100% 50%; box-shadow: 0 5px 26px color-mix(in srgb, #38bdf8 48%, transparent); }
+}
 @keyframes assistant-heart {
   0%, 100% { transform: scale(1); opacity: 0.72; }
   50% { transform: scale(1.35); opacity: 1; }
@@ -573,6 +599,8 @@ html[data-theme="dark"] .modal-card.ask-modal {
   .palette.is-min::after {
     animation: none;
   }
+  .palette.is-min { animation: none; }
+  .palette.is-min.is-dock-hidden { transition: none; }
   .palette.is-min {
     box-shadow: 0 0 18px 4px color-mix(in srgb, var(--accent-2) 55%, transparent);
   }

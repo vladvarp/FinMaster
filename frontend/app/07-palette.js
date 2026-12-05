@@ -1,5 +1,5 @@
   /* ==== Командная палитра ==== */
-  const palette = { items: [], index: 0, drag: null };
+  const palette = { items: [], index: 0, drag: null, dockIdle: 0 };
   const ASSISTANT_KEY = "finmaster.assistant";
   const ASSISTANT_MIN_W = 540;
   const ASSISTANT_MIN_H = 280;
@@ -611,7 +611,8 @@
     };
   }
 
-  const ASSISTANT_ORB = 68;
+  const ASSISTANT_DOCK_W = 168;
+  const ASSISTANT_DOCK_H = 38;
 
   function syncAssistantMinButton() {
     const box = $("palette");
@@ -635,10 +636,10 @@
   function orbPoint() {
     return {
       x: 22,
-      y: Math.max(8, window.innerHeight - 22 - ASSISTANT_ORB),
-      w: ASSISTANT_ORB,
-      h: ASSISTANT_ORB,
-      radius: ASSISTANT_ORB / 2,
+      y: Math.max(8, window.innerHeight - 22 - ASSISTANT_DOCK_H),
+      w: ASSISTANT_DOCK_W,
+      h: ASSISTANT_DOCK_H,
+      radius: ASSISTANT_DOCK_H / 2,
     };
   }
 
@@ -671,6 +672,22 @@
     box.style.width = `${Math.round(frame.w)}px`;
     box.style.height = `${Math.round(frame.h)}px`;
     box.style.borderRadius = `${frame.radius}px`;
+  }
+
+  function cancelAssistantDockTimer() {
+    clearTimeout(palette.dockIdle);
+    palette.dockIdle = 0;
+  }
+
+  function scheduleAssistantDockHide() {
+    cancelAssistantDockTimer();
+    palette.dockIdle = setTimeout(() => {
+      palette.dockIdle = 0;
+      const box = $("palette");
+      if (box?.classList.contains("open") && box.classList.contains("is-min")) {
+        box.classList.add("is-dock-hidden");
+      }
+    }, 15000);
   }
 
   function cancelAssistantIdle() {
@@ -745,6 +762,11 @@
       return;
     }
     cancelAssistantIdle();
+    if (want) cancelAssistantDockTimer();
+    else {
+      cancelAssistantDockTimer();
+      box.classList.remove("is-dock-hidden");
+    }
     if (want && !box.classList.contains("is-min")) persistAssistantFrame();
     if (want && box.contains(document.activeElement)) document.activeElement.blur();
     const token = (palette.morphToken || 0) + 1;
@@ -766,7 +788,10 @@
       palette.morphTo = "";
       box.removeEventListener("transitionend", finish);
       box.classList.remove("is-morph-in", "is-morph-out");
-      if (want) box.classList.add("is-min");
+      if (want) {
+        box.classList.add("is-min");
+        scheduleAssistantDockHide();
+      }
       syncAssistantMinButton();
       if (!want) {
         persistAssistantFrame(windowPoint());
@@ -785,8 +810,10 @@
     box.classList.add("is-drag");
     placeAssistant(orbPoint());
     box.classList.add("open", "is-min");
+    box.classList.remove("is-dock-hidden");
     requestAnimationFrame(() => box.classList.remove("is-drag"));
     syncAssistantMinButton();
+    scheduleAssistantDockHide();
   }
 
   function ensureAssistant() {
@@ -806,6 +833,8 @@
     });
     box.addEventListener("click", (e) => {
       if (!box.classList.contains("is-min") || e.target.closest("button")) return;
+      cancelAssistantDockTimer();
+      box.classList.remove("is-dock-hidden");
       setAssistantMin(false);
     });
     box.addEventListener("pointerdown", () => wakeAssistant());
@@ -948,9 +977,10 @@
 
   function closePalette() {
     cancelAssistantIdle();
+    cancelAssistantDockTimer();
     const box = $("palette");
     if (!box) return;
-    box.classList.remove("open", "is-min", "is-idle", "is-drag");
+    box.classList.remove("open", "is-min", "is-idle", "is-drag", "is-dock-hidden");
   }
 
   function paletteIsOpen() {
