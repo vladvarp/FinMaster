@@ -64,6 +64,82 @@ FAQ_DIR = os.path.join(ROOT, "FAQ")
 
 app = Flask(__name__, static_folder=FRONTEND, static_url_path="")
 
+@app.get("/api/map-window/state")
+def map_window_state():
+    try:
+        if WINDOW is None:
+            return jsonify({"error": "Главное окно FinMaster не готово"}), 503
+        data = WINDOW.evaluate_js("window.__fmMapWindowGetState ? window.__fmMapWindowGetState() : null")
+        return jsonify(data or {})
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 500
+
+
+@app.post("/api/map-window/state")
+def map_window_update_state():
+    try:
+        if WINDOW is None:
+            return jsonify({"error": "Главное окно FinMaster не готово"}), 503
+        payload = request.get_json(silent=True) or {}
+        encoded = json.dumps(payload, ensure_ascii=False)
+        result = WINDOW.evaluate_js("window.__fmMapWindowApply(" + json.dumps(encoded) + ")")
+        return jsonify({"ok": bool(result)})
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 500
+
+
+@app.get("/api/map-window/url")
+def map_window_current_url():
+    browser, form = MAP_WEBVIEW, MAP_FORM
+    if browser is None or form is None:
+        return jsonify({"url": ""})
+    result = {"url": ""}
+    done = threading.Event()
+    def read_url():
+        try:
+            result["url"] = str(browser.Source.ToString())
+        except Exception:
+            pass
+        finally:
+            done.set()
+    try:
+        if form.InvokeRequired:
+            from webview.platforms import edgechromium
+            form.BeginInvoke(edgechromium.Action(read_url))
+            done.wait(2)
+        else:
+            read_url()
+    except Exception:
+        pass
+    return jsonify(result)
+
+
+@app.post("/api/map-window/navigate")
+def map_window_navigate():
+    payload = request.get_json(silent=True) or {}
+    url = str(payload.get("url") or "").strip()
+    if not url.startswith("https://2gis.ru/"):
+        return jsonify({"ok": False, "error": "Недопустимый адрес 2ГИС"}), 400
+    browser, form = MAP_WEBVIEW, MAP_FORM
+    if browser is None or form is None:
+        return jsonify({"ok": False, "error": "Окно карты не запущено"}), 503
+    def navigate():
+        try:
+            from webview.platforms import edgechromium
+            browser.Source = edgechromium.Uri(url)
+        except Exception as exc:
+            _map_log(f"Не удалось открыть адрес 2ГИС: {type(exc).__name__}: {exc}", level="err")
+    try:
+        if form.InvokeRequired:
+            from webview.platforms import edgechromium
+            form.BeginInvoke(edgechromium.Action(navigate))
+        else:
+            navigate()
+        return jsonify({"ok": True})
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 500
+
+
 class DesktopBridge:
     """Локальные функции для интерфейса pywebview."""
 
@@ -112,103 +188,6 @@ class DesktopBridge:
         except Exception:
             return ""
 
-    def map_capture(self) -> str:
-        """Возвращает PNG-снимок содержимого WebView2 для внутреннего блока карты."""
-        browser = MAP_WEBVIEW
-        form = MAP_FORM
-        if browser is None or form is None:
-            return ""
-        result = {"data": ""}
-        completed = threading.Event()
-
-        def begin_capture() -> None:
-            try:
-                from System.IO import MemoryStream
-                from Microsoft.Web.WebView2.Core import CoreWebView2CapturePreviewImageFormat
-                stream = MemoryStream()
-                task = browser.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg, stream)
-                def collect_capture() -> None:
-                    try:
-                        task.Wait(6000)
-                        if task.IsCompleted and not task.IsFaulted and not task.IsCanceled:
-                            result["data"] = base64.b64encode(bytearray(stream.ToArray())).decode("ascii")
-                    except Exception as exc:
-                        _map_log(f"Не удалось получить кадр 2ГИС: {type(exc).__name__}: {exc}", level="err")
-                    finally:
-                        try:
-                            stream.Dispose()
-                        except Exception:
-                            pass
-                        completed.set()
-                threading.Thread(target=collect_capture, daemon=True).start()
-            except Exception as exc:
-                _map_log(f"Не удалось начать захват 2ГИС: {type(exc).__name__}: {exc}", level="err")
-                completed.set()
-
-        try:
-            from webview.platforms import edgechromium
-            if form.InvokeRequired:
-                form.BeginInvoke(edgechromium.Action(begin_capture))
-            else:
-                begin_capture()
-            if not completed.wait(7):
-                return ""
-            return result["data"]
-        except Exception as exc:
-            _map_log(f"Ошибка передачи кадра 2ГИС: {type(exc).__name__}: {exc}", level="err")
-            return ""
-    def map_input(self, event: dict[str, Any]) -> bool:
-        """Передаёт действия мыши и клавиатуры из области трансляции в WebView2."""
-        browser = MAP_WEBVIEW
-        form = MAP_FORM
-        if browser is None or form is None or not isinstance(event, dict):
-            return False
-
-        def send_input() -> None:
-            try:
-                from System.Drawing import Point
-                from Microsoft.Web.WebView2.Core import (
-                    CoreWebView2MouseEventKind,
-                    CoreWebView2MouseEventVirtualKeys,
-                    CoreWebView2KeyEventKind,
-                )
-                controller = browser.CoreWebView2Controller
-                kind = str(event.get("kind") or "")
-                if kind in ("move", "left_down", "left_up", "right_down", "right_up", "middle_down", "middle_up", "wheel"):
-                    mouse_kinds = {
-                        "move": CoreWebView2MouseEventKind.Move,
-                        "left_down": CoreWebView2MouseEventKind.LeftButtonDown,
-                        "left_up": CoreWebView2MouseEventKind.LeftButtonUp,
-                        "right_down": CoreWebView2MouseEventKind.RightButtonDown,
-                        "right_up": CoreWebView2MouseEventKind.RightButtonUp,
-                        "middle_down": CoreWebView2MouseEventKind.MiddleButtonDown,
-                        "middle_up": CoreWebView2MouseEventKind.MiddleButtonUp,
-                        "wheel": CoreWebView2MouseEventKind.Wheel,
-                    }
-                    width = max(1, int(browser.ClientSize.Width))
-                    height = max(1, int(browser.ClientSize.Height))
-                    x = max(0, min(width - 1, int(float(event.get("x", 0)) * width)))
-                    y = max(0, min(height - 1, int(float(event.get("y", 0)) * height)))
-                    virtual_keys = CoreWebView2MouseEventVirtualKeys(int(event.get("buttons", 0)))
-                    mouse_data = int(event.get("delta", 0)) & 0xFFFFFFFF
-                    controller.SendMouseInput(mouse_kinds[kind], virtual_keys, mouse_data, Point(x, y))
-                elif kind in ("key_down", "key_up"):
-                    key_kind = CoreWebView2KeyEventKind.KeyDown if kind == "key_down" else CoreWebView2KeyEventKind.KeyUp
-                    controller.SendKeyEvent(key_kind, int(event.get("key", 0)), 0)
-            except Exception as exc:
-                _map_log(f"Не удалось передать управление 2ГИС: {type(exc).__name__}: {exc}", level="err")
-
-        try:
-            from webview.platforms import edgechromium
-            if form.InvokeRequired:
-                form.BeginInvoke(edgechromium.Action(send_input))
-            else:
-                send_input()
-            return True
-        except Exception as exc:
-            _map_log(f"Ошибка передачи управления 2ГИС: {type(exc).__name__}: {exc}", level="err")
-            return False
-
     def map_navigate(self, url: str) -> bool:
         browser = MAP_WEBVIEW
         form = MAP_FORM
@@ -239,59 +218,14 @@ class DesktopBridge:
         except Exception:
             return False
 
-    def map_set_bounds(
-        self,
-        left: float,
-        top: float,
-        width: float,
-        height: float,
-        visible: bool = True,
-        panel_left: float = 0,
-        panel_top: float = 0,
-        panel_width: float = 0,
-        panel_height: float = 0,
-    ) -> bool:
-        """Подгоняет размер фонового окна 2ГИС под HTML-блок, не выводя его на экран."""
-        global MAP_BOUNDS
-        MAP_BOUNDS = (float(width), float(height))
-        form = MAP_FORM
-        if form is None or width <= 0 or height <= 0:
-            return True
 
-        def apply_bounds() -> None:
-            try:
-                if form.IsDisposed:
-                    return
-                from System.Drawing import Rectangle
-
-                w = max(1, int(round(float(width))))
-                h = max(1, int(round(float(height))))
-                # Окно остаётся отдельным и вне рабочего стола: оно не перекрывает
-                # HTML-карту и не забирает на себя события мыши.
-                form.Bounds = Rectangle(-32000, -32000, w, h)
-                if not form.Visible:
-                    form.Show()
-            except Exception as exc:
-                _map_log(f"Не удалось изменить размер фонового окна 2ГИС: {type(exc).__name__}: {exc}", level="err")
-
-        try:
-            if form.InvokeRequired:
-                from webview.platforms import edgechromium
-                form.BeginInvoke(edgechromium.Action(apply_bounds))
-            else:
-                apply_bounds()
-            return True
-        except Exception as exc:
-            _map_log(f"Не удалось изменить размер фонового окна 2ГИС: {type(exc).__name__}: {exc}", level="err")
-            return False
 
 
 WINDOW = None
 GUIDE_WINDOW = None
 MAP_WEBVIEW = None
 MAP_FORM = None
-MAP_REGION = None
-MAP_BOUNDS = None
+MAP_PANEL_WEBVIEW = None
 MAP_START = None
 
 def _map_log(message: str, level: str = "info") -> None:
@@ -3728,142 +3662,119 @@ def main(splash=None) -> None:
     )
     WINDOW_FULLSCREEN = False
 
-    def setup_embedded_2gis() -> None:
-        """Создаёт WebView2 как дочерний слой внутри основного окна FinMaster."""
-        global MAP_WEBVIEW, MAP_FORM
-        if sys.platform != "win32" or MAP_FORM is not None:
+    def setup_map_window() -> None:
+        """Открывает отдельное окно с прямым WebView2 2ГИС и панелью управления."""
+        global MAP_WEBVIEW, MAP_FORM, MAP_PANEL_WEBVIEW
+        if sys.platform != "win32":
+            _map_log("Отдельное окно карты поддерживается в Windows.", level="err")
             return
 
-        native = getattr(WINDOW, "native", None) if WINDOW is not None else None
-        if native is None:
-            _map_log("Не удалось запустить 2ГИС: нативное окно FinMaster ещё не создано.", level="err")
-            return
-
-        def create_browser() -> None:
-            global MAP_WEBVIEW, MAP_FORM
+        def create_window() -> None:
+            global MAP_WEBVIEW, MAP_FORM, MAP_PANEL_WEBVIEW
             if MAP_FORM is not None:
                 try:
-                    if MAP_FORM.IsDisposed:
-                        MAP_FORM = None
-                        MAP_WEBVIEW = None
-                    else:
+                    if not MAP_FORM.IsDisposed:
+                        MAP_FORM.Show()
+                        MAP_FORM.Activate()
                         return
                 except Exception:
-                    MAP_FORM = None
-                    MAP_WEBVIEW = None
+                    pass
+                MAP_FORM = MAP_WEBVIEW = MAP_PANEL_WEBVIEW = None
 
-            browser = None
             form = None
-
-            def show_error(message: str) -> None:
-                """Оставляет тестовое окно открытым и показывает причину сбоя."""
-                try:
-                    from System.Windows.Forms import Label, Padding
-                    from System.Drawing import Color, Font, ContentAlignment
-                    label = Label()
-                    label.Text = "Не удалось запустить карту 2ГИС\r\n\r\n" + str(message)
-                    label.TextAlign = ContentAlignment.MiddleCenter
-                    label.Dock = DockStyle.Fill
-                    label.Padding = Padding(24)
-                    label.BackColor = Color.FromArgb(245, 247, 250)
-                    label.ForeColor = Color.FromArgb(150, 35, 35)
-                    label.Font = Font("Segoe UI", 11)
-                    form.Controls.Add(label)
-                    label.BringToFront()
-                    form.Text = "2ГИС — ошибка запуска"
-                    if form.Visible:
-                        form.BringToFront()
-                except Exception as display_exc:
-                    _map_log(f"Не удалось показать ошибку в окне 2ГИС: {display_exc}", level="err")
-                _map_log("Ошибка запуска 2ГИС: " + str(message), level="err")
-
             try:
                 from webview.platforms import edgechromium
-                from System.Windows.Forms import Form, DockStyle, FormStartPosition, FormBorderStyle
-                from System.Drawing import Size, Rectangle
+                from System.Windows.Forms import Form, SplitContainer, Orientation, DockStyle, FormStartPosition, FormBorderStyle
+                from System.Drawing import Size
 
                 form = Form()
-                form.Text = "2ГИС"
+                form.Text = "FinMaster — Карта 2ГИС"
                 form.TopLevel = True
-                form.FormBorderStyle = getattr(FormBorderStyle, "None")
-                form.StartPosition = FormStartPosition.Manual
-                form.Bounds = Rectangle(-32000, -32000, 1280, 820)
-                form.ShowInTaskbar = False
+                form.FormBorderStyle = FormBorderStyle.Sizable
+                form.StartPosition = FormStartPosition.CenterScreen
+                form.Size = Size(1500, 900)
+                form.MinimumSize = Size(1000, 650)
+                form.ShowInTaskbar = True
 
-                browser = edgechromium.WebView2()
-                browser.Name = "FinMaster2GISWebView"
-                browser.Dock = DockStyle.Fill
-                form.Controls.Add(browser)
+                split = SplitContainer()
+                split.Dock = DockStyle.Fill
+                split.Orientation = Orientation.Vertical
+                split.Panel1MinSize = 600
+                split.Panel2MinSize = 320
+                split.SplitterDistance = 1100
+                form.Controls.Add(split)
 
-                MAP_FORM = form
-                MAP_WEBVIEW = browser
+                map_browser = edgechromium.WebView2()
+                map_browser.Name = "FinMaster2GIS"
+                map_browser.Dock = DockStyle.Fill
+                split.Panel1.Controls.Add(map_browser)
 
-                def on_initialized(sender, args) -> None:
+                panel_browser = edgechromium.WebView2()
+                panel_browser.Name = "FinMasterMapPanel"
+                panel_browser.Dock = DockStyle.Fill
+                split.Panel2.Controls.Add(panel_browser)
+
+                MAP_FORM, MAP_WEBVIEW, MAP_PANEL_WEBVIEW = form, map_browser, panel_browser
+
+                def map_initialized(sender, args):
                     if not args.IsSuccess:
-                        error = str(args.InitializationException or "неизвестная ошибка")
-                        show_error(error)
+                        _map_log("Ошибка инициализации 2ГИС: " + str(args.InitializationException), level="err")
                         return
                     try:
-                        sender.CoreWebView2.NavigationCompleted += (
-                            lambda s, e: _map_log(
-                                "2ГИС загружен" if e.IsSuccess
-                                else "Ошибка загрузки 2ГИС: " + str(e.WebErrorStatus),
-                                level="info" if e.IsSuccess else "err",
-                            )
+                        sender.CoreWebView2.NavigationCompleted += lambda s, e: _map_log(
+                            "2ГИС загружен" if e.IsSuccess else "Ошибка загрузки 2ГИС: " + str(e.WebErrorStatus),
+                            level="info" if e.IsSuccess else "err"
                         )
                         sender.CoreWebView2.Navigate("https://2gis.ru/")
-                        _map_log("WebView2 для 2ГИС инициализирован; начата загрузка сайта.")
                     except Exception as exc:
-                        show_error(f"{type(exc).__name__}: {exc}")
+                        _map_log(f"Не удалось открыть 2ГИС: {type(exc).__name__}: {exc}", level="err")
 
-                browser.CoreWebView2InitializationCompleted += on_initialized
-
-                def on_form_closed(sender, args) -> None:
-                    global MAP_WEBVIEW, MAP_FORM, MAP_REGION
+                def panel_initialized(sender, args):
+                    if not args.IsSuccess:
+                        _map_log("Ошибка инициализации панели карты: " + str(args.InitializationException), level="err")
+                        return
                     try:
-                        sender.Dispose()
+                        sender.CoreWebView2.Navigate(f"http://127.0.0.1:{SERVER_PORT}/map-window.html")
+                    except Exception as exc:
+                        _map_log(f"Не удалось открыть панель карты: {type(exc).__name__}: {exc}", level="err")
+
+                map_browser.CoreWebView2InitializationCompleted += map_initialized
+                panel_browser.CoreWebView2InitializationCompleted += panel_initialized
+
+                def on_closed(sender, args):
+                    global MAP_FORM, MAP_WEBVIEW, MAP_PANEL_WEBVIEW
+                    for control in (map_browser, panel_browser):
+                        try:
+                            control.Dispose()
+                        except Exception:
+                            pass
+                    if MAP_FORM is sender:
+                        MAP_FORM = MAP_WEBVIEW = MAP_PANEL_WEBVIEW = None
+
+                form.FormClosed += on_closed
+                form.Show()
+                map_browser.EnsureCoreWebView2Async(None)
+                panel_browser.EnsureCoreWebView2Async(None)
+                _map_log("Открыто отдельное окно карты 2ГИС.")
+            except Exception as exc:
+                _map_log(f"Не удалось создать отдельное окно карты: {type(exc).__name__}: {exc}", level="err")
+                if form is not None:
+                    try:
+                        form.Close()
                     except Exception:
                         pass
-                    if MAP_FORM is sender:
-                        MAP_WEBVIEW = None
-                        MAP_FORM = None
-                        if MAP_REGION is not None:
-                            try:
-                                MAP_REGION.Dispose()
-                            except Exception:
-                                pass
-                            MAP_REGION = None
-
-                form.FormClosed += on_form_closed
-                # Окно 2ГИС остаётся вне экрана; кадры передаются через CapturePreviewAsync.
-                form.Show()
-                try:
-                    initialization = browser.EnsureCoreWebView2Async(None)
-                    _map_log("Дочерний WebView2 создан; ожидается завершение инициализации 2ГИС.")
-                except Exception as exc:
-                    show_error(f"{type(exc).__name__}: {exc}")
-            except Exception as exc:
-                message = f"{type(exc).__name__}: {exc}"
-                if form is not None:
-                    MAP_FORM = form
-                    MAP_WEBVIEW = browser
-                    show_error(message)
-                else:
-                    MAP_FORM = None
-                    MAP_WEBVIEW = None
-                    _map_log("Не удалось создать встроенный слой 2ГИС: " + message, level="err")
 
         try:
-            from webview.platforms import edgechromium
-            if native.InvokeRequired:
-                native.BeginInvoke(edgechromium.Action(create_browser))
+            native = getattr(WINDOW, "native", None) if WINDOW is not None else None
+            if native is not None and native.InvokeRequired:
+                from webview.platforms import edgechromium
+                native.BeginInvoke(edgechromium.Action(create_window))
             else:
-                create_browser()
+                create_window()
         except Exception as exc:
-            _map_log(f"Не удалось передать запуск 2ГИС в UI-поток: {type(exc).__name__}: {exc}", level="err")
+            _map_log(f"Не удалось запустить окно карты: {type(exc).__name__}: {exc}", level="err")
 
-
-    MAP_START = setup_embedded_2gis
+    MAP_START = setup_map_window
 
     def remember_maximized(value: bool) -> None:
         try:
