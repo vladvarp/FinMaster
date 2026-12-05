@@ -32,7 +32,8 @@
   function folderPickerMarkup(kind,itemId,selected,folders,allLabel=""){
     const options=allLabel?[{id:"all",name:allLabel},...folders]:folders;
     const current=options.find(f=>String(f.id)===String(selected))||options[0];
-    return '<div class="map-folder-picker" data-folder-kind="'+kind+'" data-item-id="'+esc(itemId||"")+'"><button class="map-folder-trigger" type="button" data-folder-trigger aria-label="'+esc(current?.name||"Папка")+'" title="'+esc(current?.name||"Папка")+'">'+folderIcon+'</button><div class="map-folder-menu" hidden>'+options.map(f=>'<button type="button" data-folder-choice="'+esc(f.id)+'" class="'+(String(f.id)===String(current?.id)?'is-selected':'')+'">'+folderIcon+'<span>'+esc(f.name)+'</span></button>').join("")+'</div></div>';
+    const showName=kind==="address-filter"||kind==="route-filter";
+    return '<div class="map-folder-picker" data-folder-kind="'+kind+'" data-item-id="'+esc(itemId||"")+'"><button class="map-folder-trigger" type="button" data-folder-trigger aria-expanded="false" aria-label="'+esc(current?.name||"Папка")+'" title="'+esc(current?.name||"Папка")+'">'+folderIcon+(showName?'<span>'+esc(current?.name||"Папка")+'</span>':'')+'</button><div class="map-folder-menu" hidden>'+options.map(f=>'<button type="button" data-folder-choice="'+esc(f.id)+'" class="'+(String(f.id)===String(current?.id)?'is-selected':'')+'">'+folderIcon+'<span>'+esc(f.name)+'</span></button>').join("")+'</div></div>';
   }
   const coord=a=>Number(a.lon)+","+Number(a.lat);
   const parse=raw=>{
@@ -72,6 +73,7 @@
     if(value==="map:selected")return parse(selectedUrl);
     if(value.startsWith("custom:"))return data.map_custom_addresses.find(x=>x.id===value.slice(7));
     if(value.startsWith("marker:"))return data.map_addresses.find(x=>String(x.id)===value.slice(7));
+    if(value.startsWith("customer:"))return data.map_customer_addresses.find(x=>String(x.customer_key)===value.slice(9));
     return address(value);
   }
   function routeUrl(a,b){
@@ -88,7 +90,7 @@
     $("map-order-count").textContent=groups.reduce((n,g)=>n+g._orders.length,0)+" с адресами";
     $("map-orders-list").innerHTML=groups.length?groups.map(g=>{
       const first=g._orders[0],groupTitle=g.group_name||title(first),d=coord(g)+(g.geo_id?" · ID "+g.geo_id:"");
-      return '<details class="map-group" data-group-id="'+esc(g.id)+'"><summary><span class="map-group-heading"><strong class="map-group-title">'+esc(groupTitle)+'</strong></span><div class="map-group-meta"><span class="hint">'+g._orders.length+' заказ(а)</span><div class="map-order-route-actions"><button class="btn icon map-route-point" data-route-marker="marker:'+esc(g.id)+'" data-point="A" type="button" data-tip="Поставить адрес в «Откуда»">А</button><button class="btn icon map-route-point" data-route-marker="marker:'+esc(g.id)+'" data-point="B" type="button" data-tip="Поставить адрес в «Куда»">Б</button></div><button class="btn icon" data-show-marker="'+esc(g.id)+'" type="button" data-tip="Показать на карте">⌖</button><button class="btn icon" data-assign-marker="'+esc(g.id)+'" type="button" data-tip="Добавить заказы к адресу">＋</button><button class="btn icon danger" data-remove-marker="'+esc(g.id)+'" type="button" data-tip="Удалить адрес">×</button></div></summary><div class="map-group-orders">'+g._orders.map(o=>'<div class="map-group-order"><strong>'+esc(title(o))+'</strong><button class="btn icon" data-unlink-order="'+esc(o.id)+'" type="button" data-tip="Отвязать заказ">×</button></div>').join("")+'</div></details>';
+      return '<details class="map-group" data-group-id="'+esc(g.id)+'"><summary><span class="map-group-heading"><strong class="map-group-title">'+esc(groupTitle)+'</strong></span><div class="map-group-meta"><span class="hint">'+g._orders.length+' заказ(а)</span><div class="map-order-route-actions"><button class="btn icon map-route-point" data-route-marker="marker:'+esc(g.id)+'" data-point="A" type="button" data-tip="Поставить адрес в «Откуда»">А</button><button class="btn icon map-route-point" data-route-marker="marker:'+esc(g.id)+'" data-point="B" type="button" data-tip="Поставить адрес в «Куда»">Б</button></div><button class="btn icon" data-group-rename="'+esc(g.id)+'" type="button" data-tip="Переименовать группу">✎</button><button class="btn icon" data-group-replace="'+esc(g.id)+'" type="button" data-tip="Заменить адрес группы">↻</button><button class="btn icon" data-show-marker="'+esc(g.id)+'" type="button" data-tip="Показать на карте">⌖</button><button class="btn icon" data-assign-marker="'+esc(g.id)+'" type="button" data-tip="Добавить заказы к адресу">＋</button><button class="btn icon danger" data-remove-marker="'+esc(g.id)+'" type="button" data-tip="Удалить адрес">×</button></div></summary><div class="map-group-orders">'+g._orders.map(o=>'<div class="map-group-order"><strong>'+esc(title(o))+'</strong><button class="btn icon" data-unlink-order="'+esc(o.id)+'" type="button" data-tip="Отвязать заказ">×</button></div>').join("")+'</div></details>';
     }).join(""):'<div class="empty">Нет заказов с назначенными адресами</div>';
     const folders=data.map_address_folders.length?data.map_address_folders:[{id:"default",name:"Без папки"}];
     if(!folders.some(f=>f.id==="default"))folders.unshift({id:"default",name:"Без папки"});
@@ -107,7 +109,7 @@
     const customerRows=[...customers.values()].sort((a,b)=>a.name.localeCompare(b.name,"ru"));
     $("map-customers-list").innerHTML=customerRows.length?customerRows.map(c=>{
       const saved=data.map_customer_addresses.find(x=>String(x.customer_key)===c.key);
-      return '<article class="map-customer-row"><div class="map-customer-info"><strong>'+esc(c.name)+'</strong><small>'+(saved?esc(coord(saved)):'Адрес не назначен')+'</small></div><button class="btn icon" type="button" data-customer-assign="'+esc(c.key)+'" data-tip="'+(saved?'Изменить адрес заказчика':'Назначить адрес заказчику')+'">'+(saved?'⌖':'＋')+'</button></article>';
+      return '<article class="map-customer-row"><div class="map-customer-info"><strong>'+esc(c.name)+'</strong><small>'+(saved?esc(coord(saved)):'Адрес не назначен')+'</small></div><button class="btn icon" type="button" data-customer-assign="'+esc(c.key)+'" data-tip="'+(saved?'Заменить адрес заказчика':'Назначить адрес заказчику')+'">'+(saved?'↻':'＋')+'</button>'+(saved?'<button class="btn icon" type="button" data-customer-show="'+esc(c.key)+'" data-tip="Показать адрес на карте">⌖</button>':'')+'<button class="btn icon map-route-point" type="button" data-customer-route="'+esc(c.key)+'" data-point="A" data-tip="Поставить адрес в «Откуда»">А</button><button class="btn icon map-route-point" type="button" data-customer-route="'+esc(c.key)+'" data-point="B" data-tip="Поставить адрес в «Куда»">Б</button></article>';
     }).join(""):'<div class="empty">Нет заказчиков в заказах</div>';
     renderCombo("from");renderCombo("to");
     const rfolders=routeFolderList();
@@ -127,8 +129,9 @@
   function comboOptions(){
     const items=[],current=parse(selectedUrl);
     if(current?.type==="address")items.push({id:"map:selected",label:"Текущая метка · "+coord(current)});
-    data.map_addresses.forEach(x=>items.push({id:"marker:"+x.id,label:orderIds(x).map(id=>title(data.orders.find(o=>String(o.id)===id)||{number:id})).join(", ")||coord(x)}));
+    data.map_addresses.forEach(x=>{const first=data.orders.find(o=>orderIds(x).includes(String(o.id)));items.push({id:"marker:"+x.id,label:x.group_name||title(first||{number:"—"})})});
     data.map_custom_addresses.forEach(x=>items.push({id:"custom:"+x.id,label:"★ "+x.name}));
+    data.map_customer_addresses.forEach(x=>items.push({id:"customer:"+x.customer_key,label:"Заказчик · "+(x.customer_name||x.customer_key)}));
     return items;
   }
   function renderCombo(which){
@@ -156,7 +159,10 @@
   document.querySelectorAll("[data-map-tab]").forEach(b=>b.addEventListener("click",()=>{activeTab=b.dataset.mapTab;document.querySelectorAll("[data-map-tab]").forEach(x=>x.classList.toggle("is-active",x===b));document.querySelectorAll("[data-map-panel]").forEach(x=>x.hidden=x.dataset.mapPanel!==activeTab)}));
   $("map-order-search").addEventListener("input",render);
   $("map-customers-list").addEventListener("click",async e=>{
-    const button=e.target.closest("[data-customer-assign]");if(!button)return;
+    const show=e.target.closest("[data-customer-show]"),route=e.target.closest("[data-customer-route]"),button=e.target.closest("[data-customer-assign]");
+    if(route){const which=route.dataset.point==="A"?"from":"to";$("map-route-"+which).value="customer:"+route.dataset.customerRoute;renderCombo(which);return}
+    if(show){const saved=data.map_customer_addresses.find(x=>String(x.customer_key)===show.dataset.customerShow);if(saved?.url)await navigate(saved.url);else notify("У заказчика не сохранена ссылка на адрес.");return}
+    if(!button)return;
     const point=parse(selectedUrl);if(point?.type!=="address")return notify("Сначала выберите адресную точку на карте 2ГИС.");
     const key=button.dataset.customerAssign;
     const order=data.orders.find(o=>{
@@ -167,7 +173,7 @@
     const raw=order?.customer??order?.customer_name??"Без заказчика";
     const name=String(typeof raw==="object"?(raw.name||raw.title||raw.id||"Без заказчика"):raw);
     const old=data.map_customer_addresses.find(x=>String(x.customer_key)===key);
-    if(old){const ok=await dialog({title:"Перезапись адреса заказчика",message:"Заменить сохранённый адрес заказчика «"+name+"» на выбранную точку?",confirm:"Перезаписать"});if(!ok)return}
+    if(old){const ok=await dialog({title:"Замена адреса заказчика",message:"Заменить сохранённый адрес заказчика «"+name+"» на выбранную точку?",confirm:"Заменить"});if(!ok)return}
     const record={...point,id:old?.id||crypto.randomUUID(),customer_key:key,customer_name:name};
     if(old)data.map_customer_addresses=data.map_customer_addresses.map(x=>String(x.customer_key)===key?record:x);
     else data.map_customer_addresses.push(record);
@@ -236,8 +242,10 @@
   $("map-assign-backdrop").addEventListener("click",e=>{if(e.target===$("map-assign-backdrop"))closeAssignModal()});
   $("map-assign-list").addEventListener("change",renderAssignList);
   $("map-orders-list").addEventListener("click",async e=>{
-    const point=e.target.closest("[data-route-marker]"),show=e.target.closest("[data-show-marker]"),assign=e.target.closest("[data-assign-marker]"),remove=e.target.closest("[data-remove-marker]"),unlink=e.target.closest("[data-unlink-order]");
+    const point=e.target.closest("[data-route-marker]"),show=e.target.closest("[data-show-marker]"),assign=e.target.closest("[data-assign-marker]"),remove=e.target.closest("[data-remove-marker]"),unlink=e.target.closest("[data-unlink-order]"),rename=e.target.closest("[data-group-rename]"),replace=e.target.closest("[data-group-replace]");
     if(point){e.preventDefault();e.stopPropagation();const which=point.dataset.point==="A"?"from":"to";$("map-route-"+which).value=point.dataset.routeMarker;renderCombo(which);return}
+    if(rename){e.preventDefault();e.stopPropagation();const x=data.map_addresses.find(a=>String(a.id)===rename.dataset.groupRename);if(!x)return;const first=data.orders.find(o=>orderIds(x).includes(String(o.id)));const name=await dialog({title:"Переименование группы",message:"Введите новое название группы.",value:x.group_name||title(first||{}),input:true,confirm:"Сохранить"});if(!name?.trim())return;x.group_name=name.trim();busy=true;try{await save();render()}catch(err){notify(err.message)}finally{busy=false}return}
+    if(replace){e.preventDefault();e.stopPropagation();const x=data.map_addresses.find(a=>String(a.id)===replace.dataset.groupReplace),pointNow=parse(selectedUrl);if(!x)return;if(pointNow?.type!=="address")return notify("Сначала выберите новую точку на карте 2ГИС.");const ok=await dialog({title:"Замена адреса группы",message:"Перенести группу «"+(x.group_name||"Заказы") +"» на выбранную точку карты?",confirm:"Заменить"});if(!ok)return;const ids=orderIds(x);Object.assign(x,pointNow,{id:x.id,order_ids:ids,group_name:x.group_name});busy=true;try{await save();render()}catch(err){notify(err.message)}finally{busy=false}return}
     if(show){const x=data.map_addresses.find(a=>String(a.id)===show.dataset.showMarker);if(x)await navigate(x.url);return}
     if(assign){const x=data.map_addresses.find(a=>String(a.id)===assign.dataset.assignMarker);if(x)openAssignModal(x);return}
     if(unlink){const id=String(unlink.dataset.unlinkOrder);data.map_addresses.forEach(x=>x.order_ids=orderIds(x).filter(v=>v!==id));data.map_addresses=data.map_addresses.filter(x=>orderIds(x).length);busy=true;try{await save();render()}catch(err){notify(err.message)}finally{busy=false};return}
