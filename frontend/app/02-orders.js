@@ -233,6 +233,11 @@
       products: [],
       customers: [],
       orders: [],
+      map_addresses: [],
+      map_custom_addresses: [],
+      map_address_folders: [{ id: "default", name: "Без папки" }],
+      map_routes: [],
+      map_route_folders: [{ id: "default", name: "Без папки" }],
       ui: { sidebar_collapsed: false, column_widths: {}, share_fields: [], share_theme: "teal", cloud: {}, line_series: {}, calculator: { active: "", blueprints: [] }, presentation: { active: "", pages: [] }, vault: { active: "", pages: [] } },
     };
   }

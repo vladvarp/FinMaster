@@ -30,6 +30,35 @@ body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);fo
 .map-order-route-actions{display:flex;gap:4px;flex:0 0 auto}
 .map-route-point{width:27px;height:27px;min-width:27px;padding:0;font-size:11px;font-weight:800}
 .map-saved-route-actions{display:flex;gap:4px;flex:0 0 auto}
+.map-window-panel input:not([type=hidden]),.map-window-panel select{box-sizing:border-box;width:100%;min-width:0;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--control-bg,var(--card));color:var(--ink);font:inherit;outline:none}
+.map-window-panel input:focus,.map-window-panel select:focus{border-color:var(--accent-2);box-shadow:0 0 0 3px rgba(20,184,166,.12)}
+.map-window-panel .field{display:grid;gap:6px;min-width:0;color:var(--side-ink);font-size:12px}
+.map-window-panel .field>span{font-weight:650;color:var(--muted)}
+.map-combo{position:relative;min-width:0}
+.map-combo-trigger{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--control-bg,var(--card));color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.map-combo-trigger:after{content:"⌄";color:var(--muted)}
+.map-combo-menu{position:absolute;z-index:50;top:calc(100% + 5px);left:0;right:0;padding:7px;border:1px solid var(--line);border-radius:11px;background:var(--card);box-shadow:var(--shadow);display:grid;gap:6px}
+.map-combo-menu[hidden]{display:none}
+.map-combo-options{max-height:210px;overflow:auto;display:grid;gap:3px}
+.map-combo-option{padding:8px 9px;border:0;border-radius:7px;background:transparent;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.map-combo-option:hover,.map-combo-option.is-selected{background:var(--bg-2)}
+.map-assign-row{display:flex;align-items:center;justify-content:flex-start}
+.map-assign-row input{width:16px;flex:0 0 16px}
+.map-assign-row span{flex:1}
+.map-group{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg-2)}
+.map-group summary{display:flex;align-items:center;gap:8px;padding:10px;cursor:pointer;list-style:none}
+.map-group summary::-webkit-details-marker{display:none}
+.map-group summary strong{flex:1;min-width:0}
+.map-group-orders{display:grid;gap:5px;padding:0 8px 8px}
+.map-group-order{display:flex;align-items:center;gap:6px;padding:6px 7px;border-top:1px solid var(--line);font-size:12px}
+.map-group-order strong{flex:1}
+.map-custom-row{display:flex;align-items:center;gap:5px}
+.map-custom-row .map-custom-open{flex:1;min-width:0}
+.map-custom-route-actions{display:flex;gap:3px}
+.map-folder-tools{display:flex;gap:6px;align-items:center}
+.map-folder-tools select{flex:1;min-width:0}
+[data-tip]{position:relative}
+[data-tip]:hover:after,[data-tip]:focus-visible:after{content:attr(data-tip);position:absolute;z-index:20000;left:50%;bottom:calc(100% + 7px);transform:translateX(-50%);max-width:240px;width:max-content;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);box-shadow:var(--shadow);font:11px/1.35 var(--sans);white-space:normal;pointer-events:none}
 </style>
 </head>
 <body>
@@ -52,13 +81,14 @@ body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);fo
     </section>
     <section class="map-side-section map-route-builder">
       <strong>Построить маршрут</strong>
-      <label class="field"><span>Откуда</span><input class="map-route-search" id="map-route-from-search" type="search" placeholder="Найти адрес…"><select id="map-route-from"><option value="">Выберите адрес</option></select></label>
-      <label class="field"><span>Куда</span><input class="map-route-search" id="map-route-to-search" type="search" placeholder="Найти адрес…"><select id="map-route-to"><option value="">Выберите адрес</option></select></label>
+      <label class="field"><span>Откуда</span><div class="map-combo" id="map-route-from-picker"><input id="map-route-from" type="hidden"><button class="map-combo-trigger" type="button" aria-expanded="false">Выберите адрес</button><div class="map-combo-menu" hidden><input class="map-combo-search" type="search" placeholder="Поиск адреса…"><div class="map-combo-options"></div></div></div></label>
+      <label class="field"><span>Куда</span><div class="map-combo" id="map-route-to-picker"><input id="map-route-to" type="hidden"><button class="map-combo-trigger" type="button" aria-expanded="false">Выберите адрес</button><div class="map-combo-menu" hidden><input class="map-combo-search" type="search" placeholder="Поиск адреса…"><div class="map-combo-options"></div></div></div></label>
       <div class="map-route-actions"><button class="btn icon" id="map-route-reverse" title="Поменять местами">⇄</button><button class="btn primary" id="map-route-build" disabled>Построить</button></div>
       <button class="btn map-route-save" id="map-route-save" disabled>Сохранить текущий путь</button>
     </section>
     <section class="map-side-section">
       <div class="map-side-section-head"><strong>Сохранённые маршруты</strong><span class="hint" id="map-routes-count">0</span></div>
+      <div class="map-folder-tools"><select id="map-route-folder-filter" aria-label="Папка маршрутов"></select><button class="btn small" id="map-route-folder-add" type="button">＋ Папка</button></div>
       <div class="map-saved-routes" id="map-saved-routes"><div class="empty">Пока нет сохранённых маршрутов</div></div>
     </section>
   </div>
@@ -70,7 +100,7 @@ body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);fo
     <p id="map-assign-lead">Выберите заказ, которому назначить выбранную точку на карте.</p>
     <input id="map-assign-search" type="search" placeholder="Поиск по номеру или названию…">
     <div class="map-assign-list" id="map-assign-list"></div>
-    <div class="map-dialog-actions"><button class="btn" id="map-assign-cancel" type="button">Закрыть</button></div>
+    <div class="map-dialog-actions"><button class="btn" id="map-assign-cancel" type="button">Отмена</button><button class="btn primary" id="map-assign-confirm" type="button">Назначить выбранные</button></div>
   </section>
 </div>
 <div class="map-dialog-backdrop" id="map-dialog-backdrop" hidden>

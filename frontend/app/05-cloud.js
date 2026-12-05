@@ -1366,6 +1366,11 @@
     if (!Array.isArray(state.doc.map_address_folders)) state.doc.map_address_folders = [{ id: "default", name: "Без папки" }];
     return state.doc.map_address_folders;
   }
+  function mapRouteFolders() {
+    if (!state.doc) return [];
+    if (!Array.isArray(state.doc.map_route_folders)) state.doc.map_route_folders = [{ id: "default", name: "Без папки" }];
+    return state.doc.map_route_folders;
+  }
   window.__fmMapWindowGetState = function () {
     if (!state.doc) return null;
     return {
@@ -1373,7 +1378,8 @@
       map_addresses: mapAddresses(),
       map_custom_addresses: mapCustom(),
       map_address_folders: mapFolders(),
-      map_routes: mapRoutes()
+      map_routes: mapRoutes(),
+      map_route_folders: mapRouteFolders()
     };
   };
   window.__fmMapWindowApply = function (raw) {
@@ -1385,6 +1391,7 @@
     state.doc.map_custom_addresses = Array.isArray(data.map_custom_addresses) ? data.map_custom_addresses : [];
     state.doc.map_address_folders = Array.isArray(data.map_address_folders) ? data.map_address_folders : [{ id: "default", name: "Без папки" }];
     state.doc.map_routes = Array.isArray(data.map_routes) ? data.map_routes : [];
+    state.doc.map_route_folders = Array.isArray(data.map_route_folders) ? data.map_route_folders : [{ id: "default", name: "Без папки" }];
     markDirty();
     historySchedule("Карта: изменения в отдельном окне");
     remotePublish();
