@@ -1753,6 +1753,25 @@
   }
 
   function bindMapUi() {
+    const testLaunch = $("map-test-launch");
+    if (testLaunch && !testLaunch.dataset.bound) {
+      testLaunch.dataset.bound = "1";
+      testLaunch.addEventListener("click", async () => {
+        testLaunch.disabled = true;
+        const status = $("map-test-status");
+        if (status) status.textContent = "Запуск…";
+        try {
+          const started = await window.pywebview?.api?.map_start?.();
+          if (status) status.textContent = started ? "Команда запуска отправлена" : "Не удалось передать команду запуска";
+          if (!started) toast("Не удалось запустить тестовую карту. Проверьте журнал приложения.");
+        } catch (error) {
+          if (status) status.textContent = "Ошибка вызова карты";
+          toast("Ошибка запуска тестовой карты");
+        } finally {
+          testLaunch.disabled = false;
+        }
+      });
+    }
     const panel = $("map-side-panel");
     if (!panel || panel.dataset.bound) return;
     panel.dataset.bound = "1";
