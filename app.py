@@ -3655,8 +3655,13 @@ def main(splash=None) -> None:
                             )
                         )
                         sender.CoreWebView2.Navigate("https://2gis.ru/")
+                        applog.write("WebView2 для 2ГИС инициализирован; начата загрузка сайта.")
                     except Exception as exc:
                         applog.write(f"Не удалось открыть 2ГИС: {exc}")
+
+                # Обработчик обязательно подключается до EnsureCoreWebView2Async:
+                # без него событие инициализации терялось, и пустой WebView2 оставался без Navigate().
+                browser.CoreWebView2InitializationCompleted += on_initialized
 
                 def on_form_closed(sender, args) -> None:
                     global MAP_WEBVIEW, MAP_FORM
