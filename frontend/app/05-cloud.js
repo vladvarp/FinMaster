@@ -2330,7 +2330,7 @@
     if (!(await keepDictionary())) return;
     if (state.dirty) {
       state._update = true;
-      apiPost("/api/map-window/hide", {}).catch(() => {});
+      try { await apiPost("/api/map-window/hide", {}); } catch {}
       $("close-modal").classList.add("open");
       return;
     }
@@ -2363,7 +2363,7 @@
       }
       return;
     }
-    apiPost("/api/map-window/hide", {}).catch(() => {});
+    try { await apiPost("/api/map-window/hide", {}); } catch {}
     $("close-modal").classList.add("open");
   }
 

@@ -70,6 +70,7 @@ def _set_map_window_visible(visible: bool) -> None:
     form = MAP_FORM
     if form is None:
         return
+    done = threading.Event()
     def apply():
         try:
             if visible:
@@ -79,10 +80,13 @@ def _set_map_window_visible(visible: bool) -> None:
                 form.Hide()
         except Exception:
             pass
+        finally:
+            done.set()
     try:
         if form.InvokeRequired:
             from webview.platforms import edgechromium
             form.BeginInvoke(edgechromium.Action(apply))
+            done.wait(2)
         else:
             apply()
     except Exception:
