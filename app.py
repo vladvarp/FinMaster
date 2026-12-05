@@ -3707,7 +3707,6 @@ def main(splash=None) -> None:
             except Exception:
                 pass
 
-    WINDOW.events.loaded += setup_embedded_2gis
 
     def remember_maximized(value: bool) -> None:
         try:
@@ -3803,7 +3802,9 @@ def main(splash=None) -> None:
         else:
             time.sleep(0.1)
             splash.close()
-    webview.start(**start_opts)
+    # pywebview вызывает func после создания нативного окна и запуска GUI-цикла.
+    # Событие DOM loaded здесь ненадёжно: оно могло сработать до готовности native HWND.
+    webview.start(func=setup_embedded_2gis, **start_opts)
 
 
 if __name__ == "__main__":
