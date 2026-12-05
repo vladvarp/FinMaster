@@ -3762,7 +3762,7 @@ def main(splash=None) -> None:
                 browser.CoreWebView2InitializationCompleted += on_initialized
 
                 def on_form_closed(sender, args) -> None:
-                    global MAP_WEBVIEW, MAP_FORM
+                    global MAP_WEBVIEW, MAP_FORM, MAP_REGION
                     try:
                         sender.Dispose()
                     except Exception:

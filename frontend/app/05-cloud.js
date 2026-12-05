@@ -1885,7 +1885,10 @@
     window.addEventListener("resize", updateMapBrowserBounds);
     document.addEventListener("scroll", updateMapBrowserBounds, true);
     document.addEventListener("visibilitychange", updateMapBrowserBounds);
-    window.addEventListener("pywebviewready", updateMapBrowserBounds);
+    window.addEventListener("pywebviewready", () => {
+      updateMapBrowserBounds();
+      if (state.view === "map") mapEnsureStarted();
+    });
     const host = $("map-site-host");
     if (host && window.ResizeObserver) new ResizeObserver(updateMapBrowserBounds).observe(host);
     const panel = $("map-side-panel");
