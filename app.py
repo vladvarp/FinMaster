@@ -3643,16 +3643,16 @@ def main(splash=None) -> None:
             def show_error(message: str) -> None:
                 """Оставляет тестовое окно открытым и показывает причину сбоя."""
                 try:
-                    from System.Windows.Forms import Label
-                    from System.Drawing import Color
+                    from System.Windows.Forms import Label, Padding
+                    from System.Drawing import Color, Font, ContentAlignment
                     label = Label()
                     label.Text = "Не удалось запустить карту 2ГИС\\r\\n\\r\\n" + str(message)
-                    label.TextAlign = edgechromium.ContentAlignment.MiddleCenter
+                    label.TextAlign = ContentAlignment.MiddleCenter
                     label.Dock = DockStyle.Fill
-                    label.Padding = System.Windows.Forms.Padding(24)
+                    label.Padding = Padding(24)
                     label.BackColor = Color.FromArgb(245, 247, 250)
                     label.ForeColor = Color.FromArgb(150, 35, 35)
-                    label.Font = System.Drawing.Font("Segoe UI", 11)
+                    label.Font = Font("Segoe UI", 11)
                     form.Controls.Add(label)
                     label.BringToFront()
                     form.Text = "2ГИС — ошибка запуска (окно оставлено для диагностики)"
@@ -3665,9 +3665,8 @@ def main(splash=None) -> None:
 
             try:
                 from webview.platforms import edgechromium
-                from System.Windows.Forms import Form, DockStyle, FormStartPosition, Label
-                from System.Drawing import Size, Color, Font
-                import System
+                from System.Windows.Forms import Form, DockStyle, FormStartPosition
+                from System.Drawing import Size
 
                 form = Form()
                 form.Text = "2ГИС — проверка интеграции FinMaster"
