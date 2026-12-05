@@ -1926,9 +1926,16 @@
     if (name === "calculator") requestAnimationFrame(() => renderCalculator());
     if (name === "presentation") requestAnimationFrame(() => renderPresentation());
     if (name === "map") {
-      bindMapUi(); renderMap(); mapStartPolling(); mapEnsureStarted();
+      bindMapUi();
+      bindMapBrowserBounds();
+      bindMapDialogBoundsObserver();
+      renderMap();
+      mapStartPolling();
+      mapEnsureStarted();
+      requestAnimationFrame(updateMapBrowserBounds);
     } else {
       mapStopPolling();
+      updateMapBrowserBounds();
     }
   }
 
