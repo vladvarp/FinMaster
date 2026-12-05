@@ -435,3 +435,28 @@ button.insight {
 .insight-compare-table td:nth-child(7) { width: 12%; text-align: right; white-space: nowrap; }
 .insight-compare-table td.positive { color: var(--success, #0f9f78); font-weight: 700; }
 .insight-compare-table td.negative { color: var(--danger, #dc4444); font-weight: 700; }
+
+.insight-sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: inherit;
+  cursor: pointer;
+}
+.insight-sort-button i {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 11px;
+  font-style: normal;
+  opacity: .7;
+}
+.insight-sort-button:hover,
+th[aria-sort="ascending"] .insight-sort-button,
+th[aria-sort="descending"] .insight-sort-button { color: var(--accent, #35b8a6); }

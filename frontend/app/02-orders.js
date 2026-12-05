@@ -1935,9 +1935,55 @@
     return el;
   }
 
+  function enhanceInsightTables(root) {
+    root.querySelectorAll(".insight-table table, table.data").forEach((table) => {
+      if (table.dataset.modalSortReady) return;
+      table.dataset.modalSortReady = "1";
+      table.querySelectorAll("thead th").forEach((th, index) => {
+        const label = th.textContent.trim();
+        if (!label) return;
+        th.dataset.sortColumn = String(index);
+        th.setAttribute("aria-sort", "none");
+        th.innerHTML = `<button type="button" class="insight-sort-button" data-insight-sort="${index}"><span>${label}</span><i aria-hidden="true">↕</i></button>`;
+      });
+      table.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-insight-sort]");
+        if (!button) return;
+        const column = Number(button.dataset.insightSort);
+        const direction = table.dataset.sortColumn === String(column) && table.dataset.sortDirection === "asc" ? "desc" : "asc";
+        table.dataset.sortColumn = String(column);
+        table.dataset.sortDirection = direction;
+        const rows = [...table.tBodies].flatMap((body) => [...body.rows]);
+        const cellValue = (row) => row.cells[column]?.textContent.trim() || "";
+        const numeric = table.tHead.rows[0]?.cells[column]?.classList.contains("num");
+        const parseNumber = (value) => {
+          const cleaned = value.replace(/[^0-9,.-]/g, "").replace(/\s/g, "").replace(",", ".");
+          const number = Number(cleaned);
+          return Number.isFinite(number) ? number : null;
+        };
+        rows.sort((a, b) => {
+          const av = cellValue(a), bv = cellValue(b);
+          const an = parseNumber(av), bn = parseNumber(bv);
+          let result;
+          if (numeric || (an !== null && bn !== null)) result = (an ?? Number.NEGATIVE_INFINITY) - (bn ?? Number.NEGATIVE_INFINITY);
+          else result = av.localeCompare(bv, "ru", { numeric: true, sensitivity: "base" });
+          return direction === "asc" ? result : -result;
+        });
+        rows.forEach((row) => row.parentElement.appendChild(row));
+        table.querySelectorAll("thead th").forEach((th) => {
+          const active = th.dataset.sortColumn === String(column);
+          th.setAttribute("aria-sort", active ? (direction === "asc" ? "ascending" : "descending") : "none");
+          const icon = th.querySelector(".insight-sort-button i");
+          if (icon) icon.textContent = active ? (direction === "asc" ? "↑" : "↓") : "↕";
+        });
+      });
+    });
+  }
+
   function setInsightModalBody(html) {
     const body = $("insight-modal-body");
     body.innerHTML = html;
+    enhanceInsightTables(body);
     const table = body.querySelector(".insight-table");
     if (table) {
       const filter = document.createElement("label");
@@ -1955,7 +2001,7 @@
     $("insight-modal-title").textContent = view.title;
     $("insight-modal-scope").textContent = dashScopeNote();
     $("insight-modal-lead").textContent = view.lead;
-    $("insight-modal-body").innerHTML = view.html;
+    setInsightModalBody(view.html);
     modal.classList.add("open");
   }
 
@@ -2891,6 +2937,20 @@
           .join("")
       : `<tr><td colspan="7">В этот день нет позиций</td></tr>`;
     $("dash-day-table").innerHTML = `<table class="data"><thead><tr><th>№</th><th>Название</th><th>Заказчик</th><th>Позиция</th><th class="num">Итог</th><th class="num">Долг</th><th>Статус</th></tr></thead><tbody>${body}</tbody></table>`;
+    const dashTableWrap = $("dash-day-table");
+    enhanceInsightTables(dashTableWrap);
+    if (!dashTableWrap.querySelector("[data-insight-filter]")) {
+      const filter = document.createElement("label");
+      filter.className = "insight-table-filter";
+      filter.innerHTML = `<span aria-hidden="true">⌕</span><input type="search" data-insight-filter placeholder="Поиск по таблице…" autocomplete="off">`;
+      dashTableWrap.before(filter);
+      filter.querySelector("input").addEventListener("input", (event) => {
+        const query = event.target.value.trim().toLocaleLowerCase("ru");
+        dashTableWrap.querySelectorAll("tbody tr").forEach((row) => {
+          row.hidden = query && !row.textContent.toLocaleLowerCase("ru").includes(query);
+        });
+      });
+    }
     modal.classList.add("open");
   }
 
