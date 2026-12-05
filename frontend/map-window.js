@@ -194,7 +194,7 @@
         const available=Math.max(80,openUp?above:below);
         menu.style.maxHeight=Math.min(230,available)+"px";
         const measured=menu.getBoundingClientRect(),left=Math.max(12,Math.min(window.innerWidth-measured.width-12,rect.right-measured.width));
-        menu.style.left=left+"px";menu.style.top=(openUp?Math.max(12,rect.top-gap-Math.min(measured.height,available)):Math.min(window.innerHeight-12,rect.bottom+gap))+"px";
+        menu.style.left=left+"px";menu.style.top=(openUp?Math.max(12,rect.top-gap):Math.min(window.innerHeight-12,rect.bottom+gap))+"px";
         if(openUp)menu.style.transform="translateY(-100%)";else menu.style.transform="";
       }
       e.stopPropagation();return;
