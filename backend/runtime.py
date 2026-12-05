@@ -379,6 +379,10 @@ def _imported_modules(project_root: str) -> list[str]:
                     modules.append(node.module.split(".", 1)[0])
                 for module in modules:
                     key = module.lower()
+                    # System.* — пространство имён .NET из необязательной интеграции WebView2,
+                    # а не Python-модуль и не пакет PyPI.
+                    if key == "system":
+                        continue
                     if key and key not in seen:
                         seen.add(key)
                         found.append(module)
