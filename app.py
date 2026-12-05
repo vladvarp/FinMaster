@@ -70,8 +70,41 @@ class DesktopBridge:
     def ngrok_process_running(self) -> bool:
         return ngrok_process_running()
 
+    def map_set_bounds(self, left: float, top: float, width: float, height: float, visible: bool = True) -> bool:
+        """Размещает нативный WebView2 с 2ГИС в области вкладки «Карта»."""
+        native = getattr(WINDOW, "native", None) if WINDOW is not None else None
+        browser = MAP_WEBVIEW
+        if native is None or browser is None:
+            return False
+
+        def apply_bounds() -> None:
+            try:
+                if visible and width > 0 and height > 0:
+                    browser.SetBounds(max(0, int(left)), max(0, int(top)),
+                                      max(1, int(width)), max(1, int(height)))
+                    browser.Visible = True
+                    browser.BringToFront()
+                else:
+                    browser.Visible = False
+                    main_browser = getattr(native, "webview", None)
+                    if main_browser is not None:
+                        main_browser.BringToFront()
+            except Exception:
+                pass
+
+        try:
+            if native.InvokeRequired:
+                from webview.platforms import edgechromium
+                native.BeginInvoke(edgechromium.Action(apply_bounds))
+            else:
+                apply_bounds()
+            return True
+        except Exception:
+            return False
+
 WINDOW = None
 GUIDE_WINDOW = None
+MAP_WEBVIEW = None
 WINDOW_FULLSCREEN = False
 FORCE_CLOSE = False
 DIRTY = False
@@ -3498,6 +3531,34 @@ def main(splash=None) -> None:
         js_api=DesktopBridge(),
     )
     WINDOW_FULLSCREEN = False
+
+    def setup_embedded_2gis() -> None:
+        """Создаёт отдельный WebView2-контрол для обычного сайта 2ГИС."""
+        global MAP_WEBVIEW
+        if sys.platform != "win32" or MAP_WEBVIEW is not None:
+            return
+        try:
+            native = WINDOW.native
+            main_browser = native.webview
+            # Используем тот же WebView2-контрол и .NET-типы, которые уже
+            # загружены самим pywebview. Отдельный пакет System не требуется.
+            from webview.platforms import edgechromium
+            MAP_WEBVIEW = edgechromium.WebView2()
+            MAP_WEBVIEW.CreationProperties = main_browser.CreationProperties
+            MAP_WEBVIEW.Name = "FinMaster2GISWebView"
+            MAP_WEBVIEW.Visible = False
+            native.Controls.Add(MAP_WEBVIEW)
+            MAP_WEBVIEW.Source = edgechromium.Uri("https://2gis.ru/")
+            MAP_WEBVIEW.BringToFront()
+            main_browser.BringToFront()
+        except Exception as exc:
+            MAP_WEBVIEW = None
+            try:
+                applog.write(f"Не удалось встроить 2ГИС: {exc}")
+            except Exception:
+                pass
+
+    WINDOW.events.before_show += setup_embedded_2gis
 
     def remember_maximized(value: bool) -> None:
         try:

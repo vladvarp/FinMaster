@@ -1491,6 +1491,29 @@
     });
   }
 
+  function updateMapBrowserBounds() {
+    const host = $("map-site-host");
+    if (!host || !window.pywebview || !window.pywebview.api || !window.pywebview.api.map_set_bounds) return;
+    const rect = host.getBoundingClientRect();
+    const visible = state.view === "map" && rect.width > 0 && rect.height > 0;
+    const scale = window.devicePixelRatio || 1;
+    window.pywebview.api.map_set_bounds(
+      Math.round(rect.left * scale), Math.round(rect.top * scale),
+      Math.round(rect.width * scale), Math.round(rect.height * scale), visible
+    ).catch(function(){});
+  }
+
+  let mapBoundsObserverReady = false;
+  function bindMapBrowserBounds() {
+    if (mapBoundsObserverReady) return;
+    mapBoundsObserverReady = true;
+    window.addEventListener("resize", updateMapBrowserBounds);
+    document.addEventListener("scroll", updateMapBrowserBounds, true);
+    window.addEventListener("pywebviewready", updateMapBrowserBounds);
+    const host = $("map-site-host");
+    if (host && window.ResizeObserver) new ResizeObserver(updateMapBrowserBounds).observe(host);
+  }
+
   function setView(name) {
     const content = document.querySelector(".content");
     if (content && VIEW_SCROLL.has(state.view)) viewScroll[state.view] = content.scrollTop;
@@ -1523,7 +1546,12 @@
     }
     if (name === "calculator") requestAnimationFrame(() => renderCalculator());
     if (name === "presentation") requestAnimationFrame(() => renderPresentation());
-    if (name === "map") { bindMapUi(); renderMap(); if (state.doc?.map_view_url) mapFrame(state.doc.map_view_url, false); }
+    if (name === "map") {
+      bindMapBrowserBounds();
+      requestAnimationFrame(updateMapBrowserBounds);
+    } else {
+      updateMapBrowserBounds();
+    }
   }
 
   function createNew() {
