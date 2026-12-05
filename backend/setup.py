@@ -574,13 +574,14 @@ def manifest_path() -> str:
     return os.path.join(tempfile.gettempdir(), "FinMaster-update.txt")
 
 
-def _write_manifest(mode: str, root: str, sha: str, files: list[str], pid: int) -> None:
+def _write_manifest(mode: str, root: str, sha: str, files: list[str], pid: int, splash_mode: str = "Update") -> None:
     lines = [
         f"mode={mode}",
         f"commit={sha}",
         f"root={os.path.abspath(root)}",
         f"pid={int(pid)}",
         "exe=copy",
+        "splash=" + (splash_mode if splash_mode in ("Update", "Recovery") else "Update"),
     ]
     for rel in _without_self(files):
         lines.append("file=" + rel.replace("\\", "/"))
@@ -605,6 +606,7 @@ def _read_manifest() -> dict[str, Any]:
     root = ""
     pid = 0
     files: list[str] = []
+    splash_mode = "Update"
     for line in raw:
         key, sep, value = line.partition("=")
         if not sep:
@@ -620,13 +622,15 @@ def _read_manifest() -> dict[str, Any]:
                 pid = int(value.strip() or "0")
             except ValueError:
                 pid = 0
+        elif key == "splash":
+            splash_mode = value.strip() if value.strip() in {"Update", "Recovery"} else "Update"
         elif key == "file":
             rel = value.strip().replace("\\", "/")
             if rel and not _is_self(rel):
                 files.append(rel)
     if mode not in {"files", "all"} or not _sha_ok(sha) or not root:
         raise RuntimeError("Список обновления повреждён")
-    return {"mode": mode, "commit": sha, "root": root, "pid": pid, "files": files}
+    return {"mode": mode, "commit": sha, "root": root, "pid": pid, "files": files, "splash": splash_mode}
 
 
 def _remove_manifest() -> None:
@@ -808,11 +812,11 @@ def _apply_logo(root: Any) -> None:
             pass
 
 
-def _run_splash(icon: str, first: str, work: Callable[..., None]) -> None:
+def _run_splash(icon: str, first: str, work: Callable[..., None], *, mode: str = "Update") -> None:
     from backend.splash import Splash
 
     splash = Splash(icon, closable=True)
-    splash.step(first, 8)
+    splash.step(mode + "…", 8)
     box: queue.Queue[tuple[Any, ...]] = queue.Queue()
 
     def report(text: str, progress: float | None = None) -> None:
@@ -988,7 +992,7 @@ def _perform_install(dest: str, desktop: bool, start_menu: bool) -> str:
         _write_stamp(dest, when, broken=False, sha=holder.get("sha") or "", commit_count=_remote_commit_count(20))
         report("Готово", 100)
 
-    _run_splash(_icon(_here()) or _icon(dest), "Скачиваю FinMaster…", work)
+    _run_splash(_icon(_here()) or _icon(dest), "Скачиваю FinMaster…", work, mode="Downloading")
     return holder["shortcut"]
 
 
@@ -1070,7 +1074,7 @@ def _resume_update(report_path: str) -> int | None:
         )
 
     try:
-        _run_splash(_icon(path) or _icon(_here()), "Обновляю FinMaster…", work)
+        _run_splash(_icon(path) or _icon(_here()), "Обновляю FinMaster…", work, mode=str(manifest.get("splash") or "Update"))
     except _Stop:
         _clear_pending()
         if _running_here(path):
@@ -1102,7 +1106,7 @@ def _begin_update(path: str, sha: str, restore: bool, files: list[str] | None = 
             _copy_self(path)
             return
         mode = "files"
-    _write_manifest(mode, path, sha, listed, os.getpid())
+    _write_manifest(mode, path, sha, listed, os.getpid(), "Recovery" if restore else "Update")
     cfg = storage.load_config()
     cfg["update_pending"] = True
     cfg["install_path"] = os.path.abspath(path)
@@ -1451,7 +1455,7 @@ def _refresh_snapshot(dest: str, wait_pid: int, copy_exe: bool = True, full: boo
         _save_commit(dest, sha)
         report("Готово", 100)
 
-    _run_splash(_icon(dest) or _icon(_here()), "Обновляю FinMaster…", work)
+    _run_splash(_icon(dest) or _icon(_here()), "Обновляю FinMaster…", work, mode="Downloading" if full else "Update")
 
 
 def update_folder(dest: str = "") -> None:
