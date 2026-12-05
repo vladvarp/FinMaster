@@ -27,6 +27,7 @@ def _hide_console_early() -> None:
 def start() -> int:
     _hide_console_early()
     from backend.instance import claim_or_handoff, requested_handoff
+    from backend.setup import _repo_folder
 
     if claim_or_handoff(requested_handoff()):
         return 0
@@ -35,7 +36,7 @@ def start() -> int:
     hide_console()
     splash = Splash(os.path.join(ROOT, "frontend", "favicon.png"))
     try:
-        splash.step("Запуск FinMaster…", 6)
+        splash.step("Testing…" if _repo_folder(ROOT) else "Запуск FinMaster…", 6)
         ensure_packages(splash, os.path.join(ROOT, "requirements.txt"))
         splash.step("Загрузка программы…", 36)
         import app
