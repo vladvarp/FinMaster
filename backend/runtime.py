@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import importlib.metadata as metadata
 import json
 import os
@@ -355,6 +356,7 @@ def _local_modules(project_root: str) -> set[str]:
 
 
 def _imported_modules(project_root: str) -> list[str]:
+    """Возвращает только настоящие импорты Python, не совпадения в комментариях и строках."""
     found: list[str] = []
     seen: set[str] = set()
     for dirpath, dirnames, filenames in os.walk(project_root):
@@ -365,18 +367,21 @@ def _imported_modules(project_root: str) -> list[str]:
             path = os.path.join(dirpath, filename)
             try:
                 with open(path, encoding="utf-8", errors="ignore") as handle:
-                    text = handle.read()
-            except OSError:
+                    source = handle.read()
+                tree = ast.parse(source, filename=path)
+            except (OSError, SyntaxError, ValueError):
                 continue
-            for match in _IMPORT_LINE.finditer(text):
-                raw = match.group(1) or match.group(2) or ""
-                for part in raw.split(","):
-                    module = part.strip().split(".", 1)[0]
+            for node in ast.walk(tree):
+                modules: list[str] = []
+                if isinstance(node, ast.Import):
+                    modules.extend(alias.name.split(".", 1)[0] for alias in node.names)
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    modules.append(node.module.split(".", 1)[0])
+                for module in modules:
                     key = module.lower()
-                    if not key or key in seen:
-                        continue
-                    seen.add(key)
-                    found.append(module)
+                    if key and key not in seen:
+                        seen.add(key)
+                        found.append(module)
     return found
 
 
