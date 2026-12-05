@@ -127,18 +127,66 @@ class DesktopBridge:
         except Exception:
             return False
 
-    def map_set_bounds(self, left: float, top: float, width: float, height: float, visible: bool = True) -> bool:
-        """Размещает нативный WebView2 с 2ГИС в области вкладки «Карта»."""
+    def map_set_bounds(
+        self,
+        left: float,
+        top: float,
+        width: float,
+        height: float,
+        visible: bool = True,
+        panel_left: float = 0,
+        panel_top: float = 0,
+        panel_width: float = 0,
+        panel_height: float = 0,
+    ) -> bool:
+        """Размещает 2ГИС, оставляя в его HWND прозрачную область под HTML-панель."""
         native = getattr(WINDOW, "native", None) if WINDOW is not None else None
         browser = MAP_WEBVIEW
         if native is None or browser is None:
             return False
 
         def apply_bounds() -> None:
+            import ctypes
+
             try:
                 if visible and width > 0 and height > 0:
-                    browser.SetBounds(max(0, int(left)), max(0, int(top)),
-                                      max(1, int(width)), max(1, int(height)))
+                    browser.SetBounds(
+                        max(0, int(left)), max(0, int(top)),
+                        max(1, int(width)), max(1, int(height)),
+                    )
+
+                    # Вырез в нативном окне 2ГИС открывает участок главного
+                    # WebView2 под панелью. Мышь в этом участке также проходит
+                    # к HTML-панели, а остальная поверхность карты остаётся
+                    # нативной и кликабельной.
+                    hwnd = ctypes.c_void_p(int(browser.Handle.ToInt64()))
+                    region = ctypes.windll.gdi32.CreateRectRgn(
+                        0, 0, max(1, int(width)), max(1, int(height))
+                    )
+                    if not region:
+                        raise OSError("CreateRectRgn failed")
+
+                    hole = None
+                    try:
+                        pl = max(0, int(panel_left))
+                        pt = max(0, int(panel_top))
+                        pr = min(int(width), pl + max(0, int(panel_width)))
+                        pb = min(int(height), pt + max(0, int(panel_height)))
+                        if pr > pl and pb > pt:
+                            hole = ctypes.windll.gdi32.CreateRectRgn(pl, pt, pr, pb)
+                            if not hole:
+                                raise OSError("CreateRectRgn for map panel failed")
+                            # RGN_DIFF = 4: вычесть область панели из карты.
+                            if not ctypes.windll.gdi32.CombineRgn(region, region, hole, 4):
+                                raise OSError("CombineRgn failed")
+                    finally:
+                        if hole:
+                            ctypes.windll.gdi32.DeleteObject(hole)
+
+                    if not ctypes.windll.user32.SetWindowRgn(hwnd, region, True):
+                        ctypes.windll.gdi32.DeleteObject(region)
+                        raise OSError("SetWindowRgn failed")
+
                     browser.Visible = True
                     browser.BringToFront()
                 else:
@@ -146,8 +194,11 @@ class DesktopBridge:
                     main_browser = getattr(native, "webview", None)
                     if main_browser is not None:
                         main_browser.BringToFront()
-            except Exception:
-                pass
+            except Exception as exc:
+                try:
+                    applog.write(f"Не удалось обновить область наложения 2ГИС: {exc}")
+                except Exception:
+                    pass
 
         try:
             if native.InvokeRequired:
