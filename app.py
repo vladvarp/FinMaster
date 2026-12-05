@@ -3673,11 +3673,11 @@ def main(splash=None) -> None:
                 browser = edgechromium.WebView2()
                 browser.Name = "FinMaster2GISWebView"
                 browser.Visible = False
-                browser.Dock = edgechromium.DockStyle.None
                 native.Controls.Add(browser)
                 MAP_WEBVIEW = browser
 
                 def on_initialized(sender, args) -> None:
+                    global MAP_WEBVIEW
                     if not args.IsSuccess:
                         error = str(args.InitializationException or "неизвестная ошибка")
                         applog.write("Не удалось инициализировать WebView2 для 2ГИС: " + error)
