@@ -3699,6 +3699,7 @@ def main(splash=None) -> None:
                 split = SplitContainer()
                 split.Dock = DockStyle.Fill
                 split.Orientation = Orientation.Vertical
+                split.Size = Size(1500, 900)
                 split.Panel1MinSize = 600
                 split.Panel2MinSize = 320
                 split.SplitterDistance = 1100
