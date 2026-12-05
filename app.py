@@ -3773,7 +3773,10 @@ def main(splash=None) -> None:
                                 threading.Thread(target=apply_history, daemon=True).start()
                             except Exception as key_exc:
                                 _map_log(f"Ошибка сочетания клавиш карты: {key_exc}", level="warn")
-                        sender.CoreWebView2Controller.AcceleratorKeyPressed += on_map_accelerator
+                        try:
+                            sender.CoreWebView2Controller.AcceleratorKeyPressed += on_map_accelerator
+                        except Exception as key_hook_exc:
+                            _map_log(f"Не удалось подключить сочетания клавиш карты: {key_hook_exc}", level="warn")
                         sender.CoreWebView2.NavigationCompleted += lambda s, e: _map_log(
                             "2ГИС загружен" if e.IsSuccess else "Ошибка загрузки 2ГИС: " + str(e.WebErrorStatus),
                             level="info" if e.IsSuccess else "err"
