@@ -6,13 +6,30 @@
 <title>Карта — FinMaster</title>
 <link rel="stylesheet" href="/styles.css">
 <style>
-html,body{height:100%;margin:0;overflow:hidden}
-body{background:var(--bg,#0b1220)}
-.map-window-panel{position:relative!important;inset:auto!important;width:100%!important;height:100%!important;max-width:none!important;min-width:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;transform:none!important;display:flex!important;flex-direction:column!important}
-.map-window-panel .map-side-head{flex:0 0 auto}
-.map-window-panel .map-side-content{display:block!important;overflow:auto;min-height:0;flex:1}
-.map-window-panel.is-collapsed .map-side-content{display:none!important}
+html,body{height:100%;width:100%;margin:0;overflow:hidden}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+.map-window-panel{position:relative!important;inset:auto!important;width:calc(100% - 16px)!important;height:calc(100% - 16px)!important;max-width:none!important;min-width:0!important;margin:8px!important;border:1px solid var(--line)!important;border-radius:16px!important;box-shadow:0 12px 34px rgba(0,0,0,.2)!important;transform:none!important;display:flex!important;flex-direction:column!important;background:linear-gradient(180deg,var(--side) 0%,var(--side-end) 100%);color:var(--side-ink);overflow:hidden}
+.map-window-panel .map-side-head{flex:0 0 auto;min-height:54px}
+.map-window-panel .map-side-content{display:block!important;overflow:auto;min-height:0;flex:1;opacity:1}
+.map-window-panel.is-collapsed{align-self:flex-end;width:46px!important;height:46px!important;margin:3px!important;border-radius:15px!important;box-shadow:0 8px 24px rgba(0,0,0,.24)!important}
+.map-window-panel.is-collapsed .map-side-heading,.map-window-panel.is-collapsed .map-side-content,.map-window-panel.is-collapsed .map-window-status{display:none!important}
+.map-window-panel.is-collapsed .map-side-head{height:44px;min-height:44px;justify-content:center;padding:0;border:0}
+.map-window-panel.is-collapsed .map-side-toggle{width:44px;height:44px;min-width:44px;flex:0 0 44px;border:0;border-radius:14px;font-size:20px}
 .map-window-status{padding:7px 12px;font-size:11px;color:var(--muted);border-top:1px solid var(--line)}
+.map-dialog-backdrop{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:18px;background:rgba(5,12,24,.55);backdrop-filter:blur(4px)}
+.map-dialog-backdrop[hidden]{display:none}
+.map-dialog{width:min(390px,100%);padding:20px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);display:grid;gap:12px}
+.map-dialog h3{margin:0;font-size:17px}.map-dialog p{margin:0;color:var(--muted);font-size:13px;line-height:1.45;white-space:pre-wrap}
+.map-dialog input{width:100%;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--control-bg);color:var(--ink);font:inherit;outline:none}
+.map-dialog input:focus{border-color:var(--accent-2);box-shadow:0 0 0 3px rgba(20,184,166,.12)}
+.map-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.map-assign-dialog{width:min(520px,100%);max-height:min(720px,calc(100vh - 36px))}
+.map-assign-list{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:auto}
+.map-assign-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--bg-2);color:var(--ink);text-align:left}
+.map-assign-row strong{font-size:12px}.map-assign-row small{display:block;color:var(--muted);font-size:11px}
+.map-order-route-actions{display:flex;gap:4px;flex:0 0 auto}
+.map-route-point{width:27px;height:27px;min-width:27px;padding:0;font-size:11px;font-weight:800}
+.map-saved-route-actions{display:flex;gap:4px;flex:0 0 auto}
 </style>
 </head>
 <body>
@@ -47,5 +64,24 @@ body{background:var(--bg,#0b1220)}
   </div>
   <div class="map-window-status" id="map-window-status">Связь с текущим отчётом</div>
 </aside>
+<div class="map-dialog-backdrop" id="map-assign-backdrop" hidden>
+  <section class="map-dialog map-assign-dialog" role="dialog" aria-modal="true" aria-labelledby="map-assign-title">
+    <h3 id="map-assign-title">Назначить адрес заказу</h3>
+    <p id="map-assign-lead">Выберите заказ, которому назначить выбранную точку на карте.</p>
+    <input id="map-assign-search" type="search" placeholder="Поиск по номеру или названию…">
+    <div class="map-assign-list" id="map-assign-list"></div>
+    <div class="map-dialog-actions"><button class="btn" id="map-assign-cancel" type="button">Закрыть</button></div>
+  </section>
+</div>
+<div class="map-dialog-backdrop" id="map-dialog-backdrop" hidden>
+  <section class="map-dialog" role="dialog" aria-modal="true" aria-labelledby="map-dialog-title">
+    <h3 id="map-dialog-title">FinMaster</h3><p id="map-dialog-message"></p>
+    <input id="map-dialog-input" type="text" autocomplete="off" hidden>
+    <div class="map-dialog-actions"><button class="btn" id="map-dialog-cancel" type="button">Отмена</button><button class="btn primary" id="map-dialog-ok" type="button">Понятно</button></div>
+  </section>
+</div>
+<script>
+(async()=>{try{const r=await fetch('/api/map-window/theme');const j=await r.json();document.documentElement.dataset.theme=j.theme==='dark'?'dark':'light'}catch{document.documentElement.dataset.theme='light'}})();
+</script>
 <script src="/map-window.js"></script>
 </body></html>
