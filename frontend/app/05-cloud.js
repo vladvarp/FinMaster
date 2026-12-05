@@ -1361,6 +1361,11 @@
     if (!Array.isArray(state.doc.map_custom_addresses)) state.doc.map_custom_addresses = [];
     return state.doc.map_custom_addresses;
   }
+  function mapCustomerAddresses() {
+    if (!state.doc) return [];
+    if (!Array.isArray(state.doc.map_customer_addresses)) state.doc.map_customer_addresses = [];
+    return state.doc.map_customer_addresses;
+  }
   function mapFolders() {
     if (!state.doc) return [];
     if (!Array.isArray(state.doc.map_address_folders)) state.doc.map_address_folders = [{ id: "default", name: "Без папки" }];
@@ -1377,6 +1382,7 @@
       orders: state.doc.orders || [],
       map_addresses: mapAddresses(),
       map_custom_addresses: mapCustom(),
+      map_customer_addresses: mapCustomerAddresses(),
       map_address_folders: mapFolders(),
       map_routes: mapRoutes(),
       map_route_folders: mapRouteFolders()
@@ -1389,6 +1395,7 @@
     if (!data || typeof data !== "object") return false;
     state.doc.map_addresses = Array.isArray(data.map_addresses) ? data.map_addresses : [];
     state.doc.map_custom_addresses = Array.isArray(data.map_custom_addresses) ? data.map_custom_addresses : [];
+    state.doc.map_customer_addresses = Array.isArray(data.map_customer_addresses) ? data.map_customer_addresses : [];
     state.doc.map_address_folders = Array.isArray(data.map_address_folders) ? data.map_address_folders : [{ id: "default", name: "Без папки" }];
     state.doc.map_routes = Array.isArray(data.map_routes) ? data.map_routes : [];
     state.doc.map_route_folders = Array.isArray(data.map_route_folders) ? data.map_route_folders : [{ id: "default", name: "Без папки" }];

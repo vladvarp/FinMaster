@@ -145,6 +145,21 @@ def map_window_update_state():
         return jsonify({"error": str(exc)}), 500
 
 
+@app.post("/api/map-window/history")
+def map_window_history():
+    try:
+        if WINDOW is None:
+            return jsonify({"error": "Главное окно FinMaster не готово"}), 503
+        payload = request.get_json(silent=True) or {}
+        step = int(payload.get("step", 0))
+        if step not in (-1, 1):
+            return jsonify({"ok": False, "error": "Недопустимый шаг истории"}), 400
+        result = WINDOW.evaluate_js("window.__fmMapWindowHistory(" + str(step) + ")")
+        return jsonify({"ok": bool(result)})
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 500
+
+
 @app.get("/api/map-window/url")
 def map_window_current_url():
     browser, form = MAP_WEBVIEW, MAP_FORM
@@ -3737,6 +3752,28 @@ def main(splash=None) -> None:
                         _map_log("Ошибка инициализации 2ГИС: " + str(args.InitializationException), level="err")
                         return
                     try:
+                        def on_map_accelerator(webview, key_args):
+                            try:
+                                if str(key_args.KeyEventKind) != "KeyDown":
+                                    return
+                                key = int(key_args.VirtualKey)
+                                if key not in (0x59, 0x5A):
+                                    return
+                                if not (ctypes.windll.user32.GetKeyState(0x11) & 0x8000):
+                                    return
+                                shift = bool(ctypes.windll.user32.GetKeyState(0x10) & 0x8000)
+                                step = 1 if key == 0x59 or shift else -1
+                                key_args.Handled = True
+                                def apply_history():
+                                    try:
+                                        if WINDOW is not None:
+                                            WINDOW.evaluate_js("window.__fmMapWindowHistory(" + str(step) + ")")
+                                    except Exception as history_exc:
+                                        _map_log(f"Не удалось выполнить отмену действия: {history_exc}", level="warn")
+                                threading.Thread(target=apply_history, daemon=True).start()
+                            except Exception as key_exc:
+                                _map_log(f"Ошибка сочетания клавиш карты: {key_exc}", level="warn")
+                        sender.CoreWebView2Controller.AcceleratorKeyPressed += on_map_accelerator
                         sender.CoreWebView2.NavigationCompleted += lambda s, e: _map_log(
                             "2ГИС загружен" if e.IsSuccess else "Ошибка загрузки 2ГИС: " + str(e.WebErrorStatus),
                             level="info" if e.IsSuccess else "err"

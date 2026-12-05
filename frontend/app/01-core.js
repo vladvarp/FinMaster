@@ -1807,6 +1807,12 @@
     if (historyGo(1)) toast("Действие возвращено");
   }
 
+  window.__fmMapWindowHistory = function (step) {
+    const value = Number(step);
+    if (value !== -1 && value !== 1) return false;
+    return historyGo(value);
+  };
+
   function uid() {
     if (crypto.randomUUID) return crypto.randomUUID();
     return `id-${Date.now()}-${Math.random().toString(16).slice(2)}`;
