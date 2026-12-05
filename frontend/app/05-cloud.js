@@ -1392,6 +1392,7 @@
   };
 
   function setView(name) {
+    if (name === "map") name = "dashboard";
     const content = document.querySelector(".content");
     if (content && VIEW_SCROLL.has(state.view)) viewScroll[state.view] = content.scrollTop;
     closeProductSuggest();
