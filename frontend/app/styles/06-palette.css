@@ -28,6 +28,42 @@
     opacity 0.35s ease;
 }
 .palette.open.is-min { z-index: 10090; }
+.palette.is-dock {
+  width: 22px !important;
+  height: 44px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  left: 0 !important;
+  top: auto !important;
+  bottom: 22px !important;
+  right: auto !important;
+  border: 1px solid color-mix(in srgb, var(--accent-2) 55%, var(--line));
+  border-left: 0;
+  border-radius: 0 12px 12px 0 !important;
+  overflow: hidden;
+  cursor: pointer;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent-2) 82%, white), var(--accent));
+  box-shadow: 0 2px 14px color-mix(in srgb, var(--accent-2) 42%, transparent);
+  animation: assistant-dock-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.palette.is-dock::after {
+  content: "›";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font: 700 23px/1 var(--sans);
+  text-shadow: 0 0 8px rgba(255,255,255,.55);
+  pointer-events: none;
+}
+.palette.is-dock .palette-head,
+.palette.is-dock .palette-body,
+.palette.is-dock .palette-resize,
+.palette.is-dock::before {
+  display: none !important;
+}
+.palette.open.is-dock { z-index: 10090; }
 .palette.is-drag { transition: none !important; }
 .palette.open.is-idle {
   opacity: 0.5;
@@ -579,3 +615,8 @@ html[data-theme="dark"] .modal-card.ask-modal {
   .palette.is-min::before { opacity: 0.95; }
 }
 
+
+@keyframes assistant-dock-in {
+  from { opacity: 0; transform: translateX(-8px) scaleY(.72); }
+  to { opacity: 1; transform: translateX(0) scaleY(1); }
+}
