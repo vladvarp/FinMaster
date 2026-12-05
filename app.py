@@ -112,103 +112,6 @@ class DesktopBridge:
         except Exception:
             return ""
 
-    def map_capture(self) -> str:
-        """Возвращает PNG-снимок содержимого WebView2 для внутреннего блока карты."""
-        browser = MAP_WEBVIEW
-        form = MAP_FORM
-        if browser is None or form is None:
-            return ""
-        result = {"data": ""}
-        completed = threading.Event()
-
-        def begin_capture() -> None:
-            try:
-                from System.IO import MemoryStream
-                from Microsoft.Web.WebView2.Core import CoreWebView2CapturePreviewImageFormat
-                stream = MemoryStream()
-                task = browser.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream)
-                def collect_capture() -> None:
-                    try:
-                        task.Wait(6000)
-                        if task.IsCompleted and not task.IsFaulted and not task.IsCanceled:
-                            result["data"] = base64.b64encode(bytearray(stream.ToArray())).decode("ascii")
-                    except Exception as exc:
-                        _map_log(f"Не удалось получить кадр 2ГИС: {type(exc).__name__}: {exc}", level="err")
-                    finally:
-                        try:
-                            stream.Dispose()
-                        except Exception:
-                            pass
-                        completed.set()
-                threading.Thread(target=collect_capture, daemon=True).start()
-            except Exception as exc:
-                _map_log(f"Не удалось начать захват 2ГИС: {type(exc).__name__}: {exc}", level="err")
-                completed.set()
-
-        try:
-            from webview.platforms import edgechromium
-            if form.InvokeRequired:
-                form.BeginInvoke(edgechromium.Action(begin_capture))
-            else:
-                begin_capture()
-            if not completed.wait(7):
-                return ""
-            return result["data"]
-        except Exception as exc:
-            _map_log(f"Ошибка передачи кадра 2ГИС: {type(exc).__name__}: {exc}", level="err")
-            return ""
-    def map_input(self, event: dict[str, Any]) -> bool:
-        """Передаёт действия мыши и клавиатуры из области трансляции в WebView2."""
-        browser = MAP_WEBVIEW
-        form = MAP_FORM
-        if browser is None or form is None or not isinstance(event, dict):
-            return False
-
-        def send_input() -> None:
-            try:
-                from System.Drawing import Point
-                from Microsoft.Web.WebView2.Core import (
-                    CoreWebView2MouseEventKind,
-                    CoreWebView2MouseEventVirtualKeys,
-                    CoreWebView2KeyEventKind,
-                )
-                controller = browser.CoreWebView2Controller
-                kind = str(event.get("kind") or "")
-                if kind in ("move", "left_down", "left_up", "right_down", "right_up", "middle_down", "middle_up", "wheel"):
-                    mouse_kinds = {
-                        "move": CoreWebView2MouseEventKind.Move,
-                        "left_down": CoreWebView2MouseEventKind.LeftButtonDown,
-                        "left_up": CoreWebView2MouseEventKind.LeftButtonUp,
-                        "right_down": CoreWebView2MouseEventKind.RightButtonDown,
-                        "right_up": CoreWebView2MouseEventKind.RightButtonUp,
-                        "middle_down": CoreWebView2MouseEventKind.MiddleButtonDown,
-                        "middle_up": CoreWebView2MouseEventKind.MiddleButtonUp,
-                        "wheel": CoreWebView2MouseEventKind.Wheel,
-                    }
-                    width = max(1, int(browser.ClientSize.Width))
-                    height = max(1, int(browser.ClientSize.Height))
-                    x = max(0, min(width - 1, int(float(event.get("x", 0)) * width)))
-                    y = max(0, min(height - 1, int(float(event.get("y", 0)) * height)))
-                    virtual_keys = CoreWebView2MouseEventVirtualKeys(int(event.get("buttons", 0)))
-                    mouse_data = int(event.get("delta", 0)) & 0xFFFFFFFF
-                    controller.SendMouseInput(mouse_kinds[kind], virtual_keys, mouse_data, Point(x, y))
-                elif kind in ("key_down", "key_up"):
-                    key_kind = CoreWebView2KeyEventKind.KeyDown if kind == "key_down" else CoreWebView2KeyEventKind.KeyUp
-                    controller.SendKeyEvent(key_kind, int(event.get("key", 0)), 0)
-            except Exception as exc:
-                _map_log(f"Не удалось передать управление 2ГИС: {type(exc).__name__}: {exc}", level="err")
-
-        try:
-            from webview.platforms import edgechromium
-            if form.InvokeRequired:
-                form.BeginInvoke(edgechromium.Action(send_input))
-            else:
-                send_input()
-            return True
-        except Exception as exc:
-            _map_log(f"Ошибка передачи управления 2ГИС: {type(exc).__name__}: {exc}", level="err")
-            return False
-
     def map_navigate(self, url: str) -> bool:
         browser = MAP_WEBVIEW
         form = MAP_FORM
@@ -251,7 +154,7 @@ class DesktopBridge:
         panel_width: float = 0,
         panel_height: float = 0,
     ) -> bool:
-        """Размещает WebView2 поверх HTML-фрейма карты и скрывает его вне вкладки."""
+        """Подгоняет отдельное интерактивное окно 2ГИС точно под HTML-область карты."""
         global MAP_BOUNDS
         MAP_BOUNDS = (
             float(left), float(top), float(width), float(height), bool(visible),
@@ -266,10 +169,12 @@ class DesktopBridge:
             try:
                 if form.IsDisposed:
                     return
-                from System.Drawing import Rectangle, Region
+                from System.Drawing import Rectangle, Region, Point
                 from System.Drawing.Drawing2D import GraphicsPath
 
                 native = getattr(WINDOW, "native", None) if WINDOW is not None else None
+                if native is None:
+                    return
                 dpi = float(getattr(native, "DeviceDpi", 96) or 96)
                 scale = max(1.0, dpi / 96.0)
                 x = int(round(float(left) / scale))
@@ -281,6 +186,10 @@ class DesktopBridge:
                 cut_w = int(round(float(panel_width) / scale))
                 cut_h = int(round(float(panel_height) / scale))
 
+                # getBoundingClientRect() даёт координаты относительно клиентской
+                # области WebView. Для отдельного нативного окна переводим их
+                # в экранные координаты через основное окно.
+                screen_origin = native.PointToScreen(Point(x, y))
                 radius = min(18, w // 2, h // 2)
                 path = GraphicsPath()
                 if radius > 0:
@@ -298,7 +207,7 @@ class DesktopBridge:
                 if cut_w > 0 and cut_h > 0:
                     region.Exclude(Rectangle(cut_x, cut_y, cut_w, cut_h))
 
-                form.Bounds = Rectangle(x, y, w, h)
+                form.Bounds = Rectangle(screen_origin.X, screen_origin.Y, w, h)
                 previous = MAP_REGION
                 MAP_REGION = region
                 form.Region = region
@@ -308,11 +217,16 @@ class DesktopBridge:
                     except Exception:
                         pass
 
-                form.Visible = bool(visible and width > 0 and height > 0)
-                if form.Visible:
+                should_show = bool(visible and width > 0 and height > 0)
+                if should_show:
+                    if not form.Visible:
+                        form.Show(native)
+                    form.Bounds = Rectangle(screen_origin.X, screen_origin.Y, w, h)
                     form.BringToFront()
+                else:
+                    form.Hide()
             except Exception as exc:
-                _map_log(f"Не удалось встроить 2ГИС в область карты: {type(exc).__name__}: {exc}", level="err")
+                _map_log(f"Не удалось синхронизировать размеры окна 2ГИС с блоком карты: {type(exc).__name__}: {exc}", level="err")
 
         try:
             if form.InvokeRequired:
@@ -3796,7 +3710,7 @@ def main(splash=None) -> None:
             form = None
 
             def show_error(message: str) -> None:
-                """Оставляет тестовое окно открытым и показывает причину сбоя."""
+                """Показывает причину сбоя в окне карты."""
                 try:
                     from System.Windows.Forms import Label, Padding
                     from System.Drawing import Color, Font, ContentAlignment
@@ -3876,10 +3790,11 @@ def main(splash=None) -> None:
 
                 form.FormClosed += on_form_closed
                 # Окно 2ГИС остаётся вне экрана; кадры передаются через CapturePreviewAsync.
-                form.Show()
+                form.Show(native)
+                form.Hide()
                 try:
                     initialization = browser.EnsureCoreWebView2Async(None)
-                    _map_log("Дочерний WebView2 создан; ожидается завершение инициализации 2ГИС.")
+                    _map_log("Интерактивное окно WebView2 для 2ГИС создано; ожидается завершение инициализации.")
                 except Exception as exc:
                     show_error(f"{type(exc).__name__}: {exc}")
             except Exception as exc:
