@@ -148,7 +148,6 @@ class DesktopBridge:
             try:
                 if not form.Visible:
                     form.Show()
-                form.BringToFront()
             except Exception as exc:
                 try:
                     applog.write(f"Не удалось показать отдельное окно 2ГИС: {exc}")
@@ -3759,6 +3758,16 @@ def main(splash=None) -> None:
         persist_window_state()
         # Never call evaluate_js on this stack: WebView2 deadlocks the window.
         if FORCE_CLOSE or not (DIRTY or DICT_DIRTY):
+            map_form = MAP_FORM
+            if map_form is not None:
+                try:
+                    if map_form.InvokeRequired:
+                        from webview.platforms import edgechromium
+                        map_form.BeginInvoke(edgechromium.Action(map_form.Close))
+                    else:
+                        map_form.Close()
+                except Exception:
+                    pass
             TUNNEL.stop()
             threading.Timer(0.05, _close_guide_window).start()
             return True
