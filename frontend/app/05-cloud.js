@@ -1554,13 +1554,288 @@
     mapRoutes().push({id:uid(),name,description:"Сохранённая ссылка 2ГИС",url,from_order_id:f?.order_id||"",to_order_id:t?.order_id||""});
     markDirty();historySchedule("Карта: сохранение маршрута");renderMap();toast("Маршрут сохранён в отчёте");
   }
+
+  // Финальный интерфейс карты: адресные заказы, маршруты и собственные диалоги.
+  function mapOrderTitle(order) {
+    return String(order?.number || "Без номера") + (order?.name ? " · " + order.name : order?.customer ? " · " + order.customer : "");
+  }
+
+  function mapPanelState() {
+    const panel = $("map-side-panel");
+    if (!panel) return;
+    let collapsed = false;
+    try { collapsed = localStorage.getItem(MAP_PANEL_PREF) === "1"; } catch {}
+    panel.classList.toggle("is-collapsed", collapsed);
+    const btn = $("map-side-toggle");
+    if (btn) {
+      btn.textContent = collapsed ? "⌖" : "‹";
+      btn.title = collapsed ? "Развернуть панель" : "Свернуть панель";
+      btn.setAttribute("aria-label", btn.title);
+    }
+    requestAnimationFrame(updateMapBrowserBounds);
+  }
+
+  function mapOpenTextDialog({ title, label, value = "", placeholder = "", confirm = "Сохранить", onSubmit }) {
+    const backdrop = document.createElement("div");
+    backdrop.className = "map-dialog-backdrop";
+    backdrop.innerHTML = '<section class="map-dialog" role="dialog" aria-modal="true"><h3></h3><label class="map-dialog-label"><span></span><input type="text" maxlength="100"></label><div class="map-dialog-actions"><button type="button" class="btn map-dialog-cancel">Отмена</button><button type="button" class="btn primary map-dialog-submit"></button></div></section>';
+    backdrop.querySelector("h3").textContent = title;
+    backdrop.querySelector(".map-dialog-label span").textContent = label;
+    const input = backdrop.querySelector("input");
+    input.value = value;
+    input.placeholder = placeholder;
+    backdrop.querySelector(".map-dialog-submit").textContent = confirm;
+    const close = () => { backdrop.remove(); document.removeEventListener("keydown", onKey); };
+    const submit = () => {
+      const result = input.value.trim();
+      if (!result) { input.focus(); return; }
+      close();
+      onSubmit?.(result);
+    };
+    const onKey = (event) => {
+      if (event.key === "Escape") close();
+      if (event.key === "Enter") submit();
+    };
+    backdrop.querySelector(".map-dialog-cancel").addEventListener("click", close);
+    backdrop.querySelector(".map-dialog-submit").addEventListener("click", submit);
+    backdrop.addEventListener("mousedown", event => { if (event.target === backdrop) close(); });
+    document.addEventListener("keydown", onKey);
+    document.body.append(backdrop);
+    input.focus();
+    input.select();
+  }
+
+  function mapOpenAssignDialog() {
+    const unassigned = (state.doc?.orders || []).filter(order => !mapAddress(order.id));
+    if (!unassigned.length) return toast("Все заказы уже имеют адреса");
+    const backdrop = document.createElement("div");
+    backdrop.className = "map-dialog-backdrop";
+    backdrop.innerHTML = '<section class="map-dialog map-assign-dialog" role="dialog" aria-modal="true"><h3>Назначить адрес заказам</h3><p class="map-dialog-note">Сначала выберите метку на карте 2ГИС, затем отметьте заказы для назначения.</p><input class="map-dialog-search" type="search" placeholder="Поиск по номеру или названию…"><div class="map-dialog-order-list"></div><div class="map-dialog-actions"><button type="button" class="btn map-dialog-cancel">Отмена</button><button type="button" class="btn primary map-dialog-submit">Назначить выбранным</button></div></section>';
+    const list = backdrop.querySelector(".map-dialog-order-list");
+    const render = (query = "") => {
+      const q = query.trim().toLocaleLowerCase("ru");
+      const rows = unassigned.filter(order => !q || mapOrderTitle(order).toLocaleLowerCase("ru").includes(q));
+      list.innerHTML = rows.length ? rows.map(order => '<label class="map-dialog-order"><input type="checkbox" value="' + mapEscape(order.id) + '"><span>' + mapEscape(mapOrderTitle(order)) + '</span></label>').join("") : '<div class="empty">Ничего не найдено</div>';
+    };
+    render();
+    const close = () => { backdrop.remove(); document.removeEventListener("keydown", onKey); };
+    const onKey = event => { if (event.key === "Escape") close(); };
+    backdrop.querySelector(".map-dialog-search").addEventListener("input", event => render(event.target.value));
+    backdrop.querySelector(".map-dialog-cancel").addEventListener("click", close);
+    backdrop.querySelector(".map-dialog-submit").addEventListener("click", () => {
+      const ids = [...list.querySelectorAll("input:checked")].map(input => input.value);
+      if (!ids.length) return toast("Выберите хотя бы один заказ");
+      if (mapParseUrl(mapCurrentUrl)?.type !== "address") return toast("Сначала выберите метку на карте 2ГИС");
+      close();
+      mapAssignMany(ids);
+    });
+    backdrop.addEventListener("mousedown", event => { if (event.target === backdrop) close(); });
+    document.addEventListener("keydown", onKey);
+    document.body.append(backdrop);
+  }
+
+  function mapSaveCustomAddress() {
+    const point = mapParseUrl(mapCurrentUrl);
+    if (point?.type !== "address") return toast("Сохранить можно только выбранную метку 2ГИС");
+    mapOpenTextDialog({
+      title: "Сохранить адрес",
+      label: "Название адреса",
+      value: "Новый адрес",
+      onSubmit: name => {
+        mapCustom().push({
+          id: uid(), name, ...point,
+          folder_id: $("map-custom-folder-filter")?.value && $("map-custom-folder-filter").value !== "all"
+            ? $("map-custom-folder-filter").value : "default"
+        });
+        markDirty(); historySchedule("Карта: добавлен пользовательский адрес"); renderMap();
+      }
+    });
+  }
+
+  function renderMap() {
+    if (!$("map-orders-list") || !state.doc) return;
+    const orders = state.doc.orders || [];
+    const query = ($("map-order-search")?.value || "").trim().toLocaleLowerCase("ru");
+    const addressed = orders.filter(order => mapAddress(order.id))
+      .filter(order => !query || mapOrderTitle(order).toLocaleLowerCase("ru").includes(query));
+    const groups = new Map();
+    addressed.forEach(order => {
+      const key = String(order.number || "Без номера");
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(order);
+    });
+    $("map-order-count").textContent = addressed.length + " с адресом";
+    $("map-orders-list").innerHTML = groups.size ? [...groups.entries()].map(([number, items]) =>
+      '<details class="map-order-group" open><summary><span>' + mapEscape(number) + '</span><small>' + items.length + '</small></summary>' +
+      items.map(order => {
+        const address = mapAddress(order.id);
+        const detail = mapCoord(address) + (address.geo_id ? " · ID " + address.geo_id : "");
+        return '<article class="map-order-row has-address"><div class="map-order-info"><strong>' + mapEscape(mapOrderTitle(order)) +
+          '</strong><small>' + mapEscape(detail) + '</small></div>' +
+          '<button class="btn icon map-route-point" data-map-route-point="from" data-map-order="' + mapEscape(order.id) + '" title="Поставить адрес в «Откуда»">А</button>' +
+          '<button class="btn icon map-route-point" data-map-route-point="to" data-map-order="' + mapEscape(order.id) + '" title="Поставить адрес в «Куда»">Б</button>' +
+          '<button class="btn icon" data-map-show="' + mapEscape(order.id) + '" title="Показать адрес">⌖</button>' +
+          '<button class="btn icon" data-map-replace="' + mapEscape(order.id) + '" title="Заменить адрес выбранной точкой">↻</button>' +
+          '<button class="btn icon danger" data-map-remove="' + mapEscape(order.id) + '" title="Удалить адрес">×</button></article>';
+      }).join("") + '</details>'
+    ).join("") : '<div class="empty">Нет заказов с назначенными адресами</div>';
+
+    const folders = mapFolders();
+    if (!folders.some(folder => folder.id === "default")) folders.unshift({ id: "default", name: "Без папки" });
+    const folderFilter = $("map-custom-folder-filter");
+    const previousFolder = folderFilter?.value || "all";
+    if (folderFilter) {
+      folderFilter.innerHTML = '<option value="all">Все папки</option>' +
+        folders.map(folder => '<option value="' + mapEscape(folder.id) + '">' + mapEscape(folder.name) + '</option>').join("");
+      folderFilter.value = folders.some(folder => folder.id === previousFolder) ? previousFolder : "all";
+    }
+    const custom = mapCustom().filter(item => folderFilter?.value === "all" || item.folder_id === folderFilter?.value);
+    $("map-custom-addresses").innerHTML = custom.length ? custom.map(item =>
+      '<article class="map-custom-row"><button class="map-custom-open" data-map-custom-open="' + mapEscape(item.id) + '">' +
+      '<strong>' + mapEscape(item.name) + '</strong><small>' + mapEscape(mapCoord(item)) + '</small></button>' +
+      '<select data-map-move="' + mapEscape(item.id) + '">' +
+      folders.map(folder => '<option value="' + mapEscape(folder.id) + '" ' + (folder.id === item.folder_id ? "selected" : "") + '>' + mapEscape(folder.name) + '</option>').join("") +
+      '</select><button class="btn icon danger" data-map-custom-delete="' + mapEscape(item.id) + '" title="Удалить">×</button></article>'
+    ).join("") : '<div class="empty">В этой папке пока нет адресов</div>';
+
+    const options = [
+      ...orders.filter(order => mapAddress(order.id)).map(order => ({ id: String(order.id), label: mapOrderTitle(order) })),
+      ...mapCustom().map(item => ({ id: "custom:" + item.id, label: "★ " + item.name }))
+    ];
+    const makeOptions = () => '<option value="">Выберите адрес</option>' +
+      options.map(item => '<option value="' + mapEscape(item.id) + '">' + mapEscape(item.label) + '</option>').join("");
+    const from = $("map-route-from"), to = $("map-route-to");
+    const fromValue = from?.value || "", toValue = to?.value || "";
+    if (from) from.innerHTML = makeOptions();
+    if (to) to.innerHTML = makeOptions();
+    if (from && options.some(item => item.id === fromValue)) from.value = fromValue;
+    if (to && options.some(item => item.id === toValue)) to.value = toValue;
+    mapFilterRouteSelect("from"); mapFilterRouteSelect("to");
+
+    $("map-routes-count").textContent = mapRoutes().length;
+    $("map-saved-routes").innerHTML = mapRoutes().length ? mapRoutes().map((route, index) =>
+      '<article class="map-saved-route"><button class="map-saved-route-open" data-map-open="' + mapEscape(route.id) + '">' +
+      '<strong>' + mapEscape(route.name || ("Маршрут " + (index + 1))) + '</strong><small>' +
+      mapEscape(route.description || "Сохранённая ссылка 2ГИС") + '</small></button>' +
+      '<button class="btn icon" data-map-rename="' + mapEscape(route.id) + '" title="Переименовать">✎</button>' +
+      '<button class="btn icon danger" data-map-delete-route="' + mapEscape(route.id) + '" title="Удалить">×</button></article>'
+    ).join("") : '<div class="empty">Пока нет сохранённых маршрутов</div>';
+    mapUpdateButtons(); mapPanelState();
+  }
+
+  function mapUpdateButtons() {
+    const marker = mapParseUrl(mapCurrentUrl)?.type === "address";
+    const from = $("map-route-from")?.value || "", to = $("map-route-to")?.value || "";
+    if ($("map-assign-unaddressed")) $("map-assign-unaddressed").disabled = !(state.doc?.orders || []).some(order => !mapAddress(order.id));
+    if ($("map-save-custom")) $("map-save-custom").disabled = !marker;
+    document.querySelectorAll("#map-orders-list [data-map-replace]").forEach(button => button.disabled = !marker);
+    if ($("map-route-build")) $("map-route-build").disabled = !(mapRouteAddress(from) && mapRouteAddress(to) && from !== to);
+    if ($("map-route-save")) $("map-route-save").disabled = mapParseUrl(mapCurrentUrl)?.type !== "route" && !mapBuiltRoute;
+  }
+
+  function mapSaveRoute() {
+    const url = mapParseUrl(mapCurrentUrl)?.type === "route" ? mapCurrentUrl : mapBuiltRoute;
+    if (!url) return toast("Сначала постройте маршрут в 2ГИС");
+    mapOpenTextDialog({
+      title: "Сохранить маршрут",
+      label: "Название маршрута",
+      value: "Маршрут " + (mapRoutes().length + 1),
+      onSubmit: name => {
+        const from = mapRouteAddress($("map-route-from")?.value);
+        const to = mapRouteAddress($("map-route-to")?.value);
+        mapRoutes().push({
+          id: uid(), name, description: "Сохранённая ссылка 2ГИС", url,
+          from_order_id: from?.order_id || "", to_order_id: to?.order_id || ""
+        });
+        markDirty(); historySchedule("Карта: сохранение маршрута"); renderMap(); toast("Маршрут сохранён в отчёте");
+      }
+    });
+  }
+
+  function bindMapUi() {
+    const panel = $("map-side-panel");
+    if (!panel || panel.dataset.bound) return;
+    panel.dataset.bound = "1";
+    $("map-side-toggle").addEventListener("click", () => {
+      const collapsed = panel.classList.toggle("is-collapsed");
+      try { localStorage.setItem(MAP_PANEL_PREF, collapsed ? "1" : "0"); } catch {}
+      mapPanelState();
+    });
+    $("map-order-search").addEventListener("input", renderMap);
+    $("map-assign-unaddressed").addEventListener("click", mapOpenAssignDialog);
+    $("map-orders-list").addEventListener("click", event => {
+      const show = event.target.closest("[data-map-show]");
+      const replace = event.target.closest("[data-map-replace]");
+      const remove = event.target.closest("[data-map-remove]");
+      const routePoint = event.target.closest("[data-map-route-point]");
+      if (show) { const address = mapAddress(show.dataset.mapShow); if (address) mapNavigate(address.url); }
+      if (replace) mapAssign(replace.dataset.mapReplace);
+      if (remove) mapRemoveAddress(remove.dataset.mapRemove);
+      if (routePoint) {
+        const address = mapAddress(routePoint.dataset.mapOrder);
+        const select = $("map-route-" + routePoint.dataset.mapRoutePoint);
+        if (address && select) { select.value = routePoint.dataset.mapOrder; mapUpdateButtons(); }
+      }
+    });
+    $("map-custom-folder-filter").addEventListener("change", renderMap);
+    $("map-save-custom").addEventListener("click", mapSaveCustomAddress);
+    $("map-folder-add").addEventListener("click", () => mapOpenTextDialog({
+      title: "Создать папку", label: "Название папки", value: "Новая папка",
+      onSubmit: name => { mapFolders().push({ id: uid(), name }); markDirty(); historySchedule("Карта: создана папка адресов"); renderMap(); }
+    }));
+    $("map-custom-addresses").addEventListener("click", event => {
+      const open = event.target.closest("[data-map-custom-open]");
+      const remove = event.target.closest("[data-map-custom-delete]");
+      if (open) { const item = mapCustom().find(address => address.id === open.dataset.mapCustomOpen); if (item) mapNavigate(item.url); }
+      if (remove) {
+        const list = mapCustom(), index = list.findIndex(item => item.id === remove.dataset.mapCustomDelete);
+        if (index >= 0) { list.splice(index, 1); markDirty(); historySchedule("Карта: удаление адреса"); renderMap(); }
+      }
+    });
+    $("map-custom-addresses").addEventListener("change", event => {
+      const select = event.target.closest("[data-map-move]");
+      if (select) { const item = mapCustom().find(address => address.id === select.dataset.mapMove); if (item) { item.folder_id = select.value; markDirty(); renderMap(); } }
+    });
+    $("map-route-from").addEventListener("change", mapUpdateButtons);
+    $("map-route-to").addEventListener("change", mapUpdateButtons);
+    $("map-route-from-search").addEventListener("input", () => mapFilterRouteSelect("from"));
+    $("map-route-to-search").addEventListener("input", () => mapFilterRouteSelect("to"));
+    $("map-route-build").addEventListener("click", mapBuild);
+    $("map-route-reverse").addEventListener("click", () => {
+      const from = $("map-route-from"), to = $("map-route-to"), value = from.value;
+      from.value = to.value; to.value = value; mapBuild();
+    });
+    $("map-route-save").addEventListener("click", mapSaveRoute);
+    $("map-saved-routes").addEventListener("click", event => {
+      const open = event.target.closest("[data-map-open]");
+      const rename = event.target.closest("[data-map-rename]");
+      const remove = event.target.closest("[data-map-delete-route]");
+      if (open) {
+        const route = mapRoutes().find(item => item.id === open.dataset.mapOpen);
+        if (route) { mapBuiltRoute = route.url; mapCurrentUrl = route.url; mapNavigate(route.url); mapUpdateButtons(); }
+      }
+      if (rename) {
+        const route = mapRoutes().find(item => item.id === rename.dataset.mapRename);
+        if (route) mapOpenTextDialog({
+          title: "Переименовать маршрут", label: "Название маршрута", value: route.name || "",
+          onSubmit: name => { route.name = name; markDirty(); historySchedule("Карта: переименование маршрута"); renderMap(); }
+        });
+      }
+      if (remove) {
+        const list = mapRoutes(), index = list.findIndex(item => item.id === remove.dataset.mapDeleteRoute);
+        if (index >= 0) { list.splice(index, 1); markDirty(); historySchedule("Карта: удаление маршрута"); renderMap(); }
+      }
+    });
+  }
+
   function updateMapBrowserBounds() {
     const host = $("map-site-host");
     if (!host || !window.pywebview || !window.pywebview.api || !window.pywebview.api.map_set_bounds) return;
     const rect = host.getBoundingClientRect();
     const panel = $("map-side-panel");
     const panelRect = panel ? panel.getBoundingClientRect() : null;
-    const visible = state.view === "map" && rect.width > 0 && rect.height > 0;
+    const blockingDialog = !!document.querySelector("#close-modal.open, #confirm-modal.open, #update-modal.open, .map-dialog-backdrop");
+    const visible = state.view === "map" && !blockingDialog && rect.width > 0 && rect.height > 0;
     const scale = window.devicePixelRatio || 1;
     const cutout = panelRect && visible ? {
       left: Math.max(0, panelRect.left - rect.left),
@@ -1574,6 +1849,14 @@
       Math.round(cutout.left * scale), Math.round(cutout.top * scale),
       Math.round(cutout.width * scale), Math.round(cutout.height * scale)
     ).catch(function(){});
+  }
+
+  let mapDialogBoundsObserver = false;
+  function bindMapDialogBoundsObserver() {
+    if (mapDialogBoundsObserver) return;
+    mapDialogBoundsObserver = true;
+    const observer = new MutationObserver(() => updateMapBrowserBounds());
+    observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class", "hidden"] });
   }
 
   let mapBoundsObserverReady = false;
@@ -1620,7 +1903,7 @@
     if (name === "calculator") requestAnimationFrame(() => renderCalculator());
     if (name === "presentation") requestAnimationFrame(() => renderPresentation());
     if (name === "map") {
-      bindMapBrowserBounds(); bindMapUi(); renderMap(); mapStartPolling();
+      bindMapBrowserBounds(); bindMapDialogBoundsObserver(); bindMapUi(); renderMap(); mapStartPolling();
       requestAnimationFrame(updateMapBrowserBounds);
     } else { mapStopPolling(); updateMapBrowserBounds(); }
   }
