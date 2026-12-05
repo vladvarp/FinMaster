@@ -1558,11 +1558,21 @@
     const host = $("map-site-host");
     if (!host || !window.pywebview || !window.pywebview.api || !window.pywebview.api.map_set_bounds) return;
     const rect = host.getBoundingClientRect();
+    const panel = $("map-side-panel");
+    const panelRect = panel ? panel.getBoundingClientRect() : null;
     const visible = state.view === "map" && rect.width > 0 && rect.height > 0;
     const scale = window.devicePixelRatio || 1;
+    const cutout = panelRect && visible ? {
+      left: Math.max(0, panelRect.left - rect.left),
+      top: Math.max(0, panelRect.top - rect.top),
+      width: Math.min(rect.width, panelRect.width),
+      height: Math.min(rect.height, panelRect.height)
+    } : { left: 0, top: 0, width: 0, height: 0 };
     window.pywebview.api.map_set_bounds(
       Math.round(rect.left * scale), Math.round(rect.top * scale),
-      Math.round(rect.width * scale), Math.round(rect.height * scale), visible
+      Math.round(rect.width * scale), Math.round(rect.height * scale), visible,
+      Math.round(cutout.left * scale), Math.round(cutout.top * scale),
+      Math.round(cutout.width * scale), Math.round(cutout.height * scale)
     ).catch(function(){});
   }
 
