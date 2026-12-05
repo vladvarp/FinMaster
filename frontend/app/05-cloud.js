@@ -1362,6 +1362,105 @@
       toast("Не удалось запустить 2ГИС.");
     });
   }
+  let mapCaptureTimer = null, mapCaptureBusy = false, mapCaptureLast = "";
+  function mapCaptureStart() {
+    if (mapCaptureTimer) return;
+    const host = $("map-site-host");
+    if (!host) return;
+    let image = $("map-stream");
+    if (!image) {
+      image = document.createElement("img");
+      image.id = "map-stream";
+      image.alt = "Интерактивная карта 2ГИС";
+      image.tabIndex = 0;
+      image.draggable = false;
+      image.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block;touch-action:none;outline:none;cursor:grab";
+      host.style.position = "relative";
+      host.style.overflow = "hidden";
+      host.append(image);
+    }
+    const sendMapInput = (payload) => {
+      const api = window.pywebview?.api;
+      if (!api?.map_input) return;
+      api.map_input(payload).catch(() => {});
+    };
+    const mapPoint = (event) => {
+      const rect = image.getBoundingClientRect();
+      return {
+        x: Math.max(0, Math.min(1, (event.clientX - rect.left) / Math.max(1, rect.width))),
+        y: Math.max(0, Math.min(1, (event.clientY - rect.top) / Math.max(1, rect.height)))
+      };
+    };
+    const mapButtons = (event) => {
+      let value = 0;
+      if (event.buttons & 1) value |= 1;
+      if (event.buttons & 2) value |= 2;
+      if (event.buttons & 4) value |= 16;
+      if (event.shiftKey) value |= 4;
+      if (event.ctrlKey) value |= 8;
+      if (event.altKey) value |= 32;
+      return value;
+    };
+    let mapMoveFrame = 0, mapLastMove = null;
+    image.addEventListener("pointerdown", (event) => {
+      image.focus({ preventScroll: true });
+      image.setPointerCapture?.(event.pointerId);
+      image.style.cursor = "grabbing";
+      const p = mapPoint(event);
+      const kind = event.button === 2 ? "right_down" : event.button === 1 ? "middle_down" : "left_down";
+      sendMapInput({ kind, ...p, buttons: mapButtons(event) });
+      event.preventDefault();
+    });
+    image.addEventListener("pointerup", (event) => {
+      const p = mapPoint(event);
+      const kind = event.button === 2 ? "right_up" : event.button === 1 ? "middle_up" : "left_up";
+      sendMapInput({ kind, ...p, buttons: mapButtons(event) });
+      image.style.cursor = "grab";
+      event.preventDefault();
+    });
+    image.addEventListener("pointermove", (event) => {
+      mapLastMove = { kind: "move", ...mapPoint(event), buttons: mapButtons(event) };
+      if (!mapMoveFrame) mapMoveFrame = requestAnimationFrame(() => {
+        mapMoveFrame = 0;
+        if (mapLastMove) sendMapInput(mapLastMove);
+      });
+    });
+    image.addEventListener("wheel", (event) => {
+      const p = mapPoint(event);
+      sendMapInput({ kind: "wheel", ...p, buttons: mapButtons(event), delta: Math.round(-event.deltaY) });
+      event.preventDefault();
+    }, { passive: false });
+    image.addEventListener("contextmenu", (event) => event.preventDefault());
+    image.addEventListener("keydown", (event) => {
+      sendMapInput({ kind: "key_down", key: event.keyCode });
+      event.preventDefault();
+    });
+    image.addEventListener("keyup", (event) => {
+      sendMapInput({ kind: "key_up", key: event.keyCode });
+      event.preventDefault();
+    });
+    const capture = async () => {
+      if (mapCaptureBusy || state.view !== "map" || document.hidden) return;
+      const api = window.pywebview?.api;
+      if (!api?.map_capture) return;
+      mapCaptureBusy = true;
+      try {
+        const frame = await api.map_capture();
+        if (frame && frame !== mapCaptureLast) {
+          mapCaptureLast = frame;
+          image.src = "data:image/png;base64," + frame;
+          const loading = host.querySelector(".map-site-loading");
+          if (loading) loading.remove();
+        }
+      } catch {} finally { mapCaptureBusy = false; }
+    };
+    capture();
+    mapCaptureTimer = setInterval(capture, 250);
+  }
+  function mapCaptureStop() {
+    if (mapCaptureTimer) clearInterval(mapCaptureTimer);
+    mapCaptureTimer = null;
+  }
   const MAP_PANEL_PREF = "fm-map-panel-collapsed";
   const mapEscape = v => String(v == null ? "" : v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   function mapAddresses(){ if(!state.doc)return []; if(!Array.isArray(state.doc.map_addresses))state.doc.map_addresses=[]; return state.doc.map_addresses; }
@@ -1926,16 +2025,10 @@
     if (name === "calculator") requestAnimationFrame(() => renderCalculator());
     if (name === "presentation") requestAnimationFrame(() => renderPresentation());
     if (name === "map") {
-      bindMapUi();
-      bindMapBrowserBounds();
-      bindMapDialogBoundsObserver();
-      renderMap();
-      mapStartPolling();
-      mapEnsureStarted();
-      requestAnimationFrame(updateMapBrowserBounds);
+      bindMapUi(); renderMap(); mapStartPolling(); mapCaptureStart(); mapEnsureStarted();
     } else {
       mapStopPolling();
-      updateMapBrowserBounds();
+      mapCaptureStop();
     }
   }
 
