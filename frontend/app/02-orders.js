@@ -4468,7 +4468,7 @@
   }
 
   function cmpHtml(s) {
-    return `<div class="kpis" style="grid-template-columns:1fr 1fr;margin:0">
+    return `<div class="kpis" style="grid-template-columns:1fr 1fr;margin:12px 0 0">
       <div class="kpi"><div class="label">Выручка</div><div class="value" style="font-size:18px">${money(s.after)}</div></div>
       <div class="kpi"><div class="label">Оплачено</div><div class="value" style="font-size:18px">${money(s.paid)}</div></div>
       <div class="kpi warn"><div class="label">Долг</div><div class="value" style="font-size:18px">${money(s.unpaid)}</div></div>
