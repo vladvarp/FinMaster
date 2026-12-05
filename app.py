@@ -80,7 +80,7 @@ class DesktopBridge:
             return True
         except Exception as exc:
             try:
-                applog.write(f"Не удалось запустить тестовую карту: {type(exc).__name__}: {exc}")
+                _map_log(f"Не удалось запустить тестовую карту: {type(exc).__name__}: {exc}", level="err")
             except Exception:
                 pass
             return False
@@ -165,7 +165,7 @@ class DesktopBridge:
                     form.Show()
             except Exception as exc:
                 try:
-                    applog.write(f"Не удалось показать отдельное окно 2ГИС: {exc}")
+                    _map_log(f"Не удалось показать отдельное окно 2ГИС: {exc}", level="err")
                 except Exception:
                     pass
 
@@ -185,6 +185,14 @@ GUIDE_WINDOW = None
 MAP_WEBVIEW = None
 MAP_FORM = None
 MAP_START = None
+
+def _map_log(message: str, level: str = "info") -> None:
+    """Безопасная запись диагностики WebView2 в сетевой журнал консоли."""
+    try:
+        netlog.add("webview", str(message), level=level, source="2ГИС")
+    except Exception:
+        pass
+
 WINDOW_FULLSCREEN = False
 FORCE_CLOSE = False
 DIRTY = False
@@ -3620,7 +3628,7 @@ def main(splash=None) -> None:
 
         native = getattr(WINDOW, "native", None) if WINDOW is not None else None
         if native is None:
-            applog.write("Не удалось запустить 2ГИС: нативное окно FinMaster ещё не создано.")
+            _map_log("Не удалось запустить 2ГИС: нативное окно FinMaster ещё не создано.", level="err")
             return
 
         def create_browser() -> None:
@@ -3646,7 +3654,7 @@ def main(splash=None) -> None:
                     from System.Windows.Forms import Label, Padding
                     from System.Drawing import Color, Font, ContentAlignment
                     label = Label()
-                    label.Text = "Не удалось запустить карту 2ГИС\\r\\n\\r\\n" + str(message)
+                    label.Text = "Не удалось запустить карту 2ГИС\r\n\r\n" + str(message)
                     label.TextAlign = ContentAlignment.MiddleCenter
                     label.Dock = DockStyle.Fill
                     label.Padding = Padding(24)
@@ -3660,8 +3668,8 @@ def main(splash=None) -> None:
                         form.Show()
                     form.Activate()
                 except Exception as display_exc:
-                    applog.write(f"Не удалось показать ошибку в окне 2ГИС: {display_exc}")
-                applog.write("Ошибка запуска 2ГИС: " + str(message))
+                    _map_log(f"Не удалось показать ошибку в окне 2ГИС: {display_exc}", level="err")
+                _map_log("Ошибка запуска 2ГИС: " + str(message), level="err")
 
             try:
                 from webview.platforms import edgechromium
@@ -3690,13 +3698,14 @@ def main(splash=None) -> None:
                         return
                     try:
                         sender.CoreWebView2.NavigationCompleted += (
-                            lambda s, e: applog.write(
+                            lambda s, e: _map_log(
                                 "2ГИС загружен" if e.IsSuccess
-                                else "Ошибка загрузки 2ГИС: " + str(e.WebErrorStatus)
+                                else "Ошибка загрузки 2ГИС: " + str(e.WebErrorStatus),
+                                level="info" if e.IsSuccess else "err",
                             )
                         )
                         sender.CoreWebView2.Navigate("https://2gis.ru/")
-                        applog.write("WebView2 для 2ГИС инициализирован; начата загрузка сайта.")
+                        _map_log("WebView2 для 2ГИС инициализирован; начата загрузка сайта.")
                     except Exception as exc:
                         show_error(f"{type(exc).__name__}: {exc}")
 
@@ -3716,7 +3725,7 @@ def main(splash=None) -> None:
                 form.Show()
                 try:
                     initialization = browser.EnsureCoreWebView2Async(None)
-                    applog.write("Отдельное окно 2ГИС открыто; ожидается завершение инициализации WebView2.")
+                    _map_log("Отдельное окно 2ГИС открыто; ожидается завершение инициализации WebView2.")
                 except Exception as exc:
                     show_error(f"{type(exc).__name__}: {exc}")
             except Exception as exc:
@@ -3728,7 +3737,7 @@ def main(splash=None) -> None:
                 else:
                     MAP_FORM = None
                     MAP_WEBVIEW = None
-                    applog.write("Не удалось создать окно 2ГИС: " + message)
+                    _map_log("Не удалось создать окно 2ГИС: " + message, level="err")
 
         try:
             from webview.platforms import edgechromium
@@ -3737,7 +3746,7 @@ def main(splash=None) -> None:
             else:
                 create_browser()
         except Exception as exc:
-            applog.write(f"Не удалось передать запуск 2ГИС в UI-поток: {type(exc).__name__}: {exc}")
+            _map_log(f"Не удалось передать запуск 2ГИС в UI-поток: {type(exc).__name__}: {exc}", level="err")
 
 
     MAP_START = setup_embedded_2gis
