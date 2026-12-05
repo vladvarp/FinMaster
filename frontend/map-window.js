@@ -90,7 +90,7 @@
   $("map-route-from-search").addEventListener("input",render);
   $("map-route-to-search").addEventListener("input",render);
   $("map-assign-unaddressed").addEventListener("click",()=>{
-    const first=$("map-orders-list").querySelector('[data-assign]');
+    const first=$("map-orders-list").querySelector('.map-order-row:not(.has-address) [data-assign]');
     if(!first){alert("Нет заказов без адреса.");return;}
     first.scrollIntoView({behavior:"smooth",block:"center"});first.focus();
     if(parse(selectedUrl)?.type!=="address")alert("Сначала выберите точку на карте 2ГИС.");
