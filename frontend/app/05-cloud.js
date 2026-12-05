@@ -1362,6 +1362,43 @@
       toast("Не удалось запустить 2ГИС.");
     });
   }
+  let mapCaptureTimer = null, mapCaptureBusy = false, mapCaptureLast = "";
+  function mapCaptureStart() {
+    if (mapCaptureTimer) return;
+    const host = $("map-site-host");
+    if (!host) return;
+    let image = $("map-stream");
+    if (!image) {
+      image = document.createElement("img");
+      image.id = "map-stream";
+      image.alt = "Карта 2ГИС";
+      image.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block";
+      host.style.position = "relative";
+      host.style.overflow = "hidden";
+      host.append(image);
+    }
+    const capture = async () => {
+      if (mapCaptureBusy || state.view !== "map" || document.hidden) return;
+      const api = window.pywebview?.api;
+      if (!api?.map_capture) return;
+      mapCaptureBusy = true;
+      try {
+        const frame = await api.map_capture();
+        if (frame && frame !== mapCaptureLast) {
+          mapCaptureLast = frame;
+          image.src = "data:image/png;base64," + frame;
+          const loading = host.querySelector(".map-site-loading");
+          if (loading) loading.remove();
+        }
+      } catch {} finally { mapCaptureBusy = false; }
+    };
+    capture();
+    mapCaptureTimer = setInterval(capture, 250);
+  }
+  function mapCaptureStop() {
+    if (mapCaptureTimer) clearInterval(mapCaptureTimer);
+    mapCaptureTimer = null;
+  }
   const MAP_PANEL_PREF = "fm-map-panel-collapsed";
   const mapEscape = v => String(v == null ? "" : v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   function mapAddresses(){ if(!state.doc)return []; if(!Array.isArray(state.doc.map_addresses))state.doc.map_addresses=[]; return state.doc.map_addresses; }
@@ -1586,7 +1623,6 @@
       btn.title = collapsed ? "Развернуть панель" : "Свернуть панель";
       btn.setAttribute("aria-label", btn.title);
     }
-    requestAnimationFrame(updateMapBrowserBounds);
   }
 
   function mapOpenTextDialog({ title, label, value = "", placeholder = "", confirm = "Сохранить", onSubmit }) {
@@ -1928,10 +1964,11 @@
     if (name === "calculator") requestAnimationFrame(() => renderCalculator());
     if (name === "presentation") requestAnimationFrame(() => renderPresentation());
     if (name === "map") {
-      bindMapBrowserBounds(); bindMapDialogBoundsObserver(); bindMapUi(); renderMap(); mapStartPolling();
-      mapEnsureStarted();
-      requestAnimationFrame(updateMapBrowserBounds);
-    } else { mapStopPolling(); updateMapBrowserBounds(); }
+      bindMapUi(); renderMap(); mapStartPolling(); mapCaptureStart(); mapEnsureStarted();
+    } else {
+      mapStopPolling();
+      mapCaptureStop();
+    }
   }
 
   function createNew() {
