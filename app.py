@@ -903,7 +903,7 @@ def api_guide_open():
 @app.get("/<path:filename>")
 def static_files(filename: str):
     response = send_from_directory(FRONTEND, filename)
-    if filename in {"mobile.js", "mobile.css", "mobile.html", "bank.js", "bank.css", "bank.html", "app.js", "cloud.js", "calc.js", "presentation.js", "prespdf.js", "pdf.js", "vault.js", "datepicker.js", "styles.css", "charts.js"}:
+    if filename in {"mobile.js", "mobile.css", "mobile.html", "bank.js", "bank.css", "bank.html", "app.js", "cloud.js", "calc.js", "presentation.js", "prespdf.js", "pdf.js", "vault.js", "datepicker.js", "styles.css", "charts.js", "map-window.html", "map-window.js"}:
         return _no_cache(response)
     return response
 
