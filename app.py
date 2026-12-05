@@ -3676,7 +3676,7 @@ def main(splash=None) -> None:
                     except Exception:
                         pass
                     try:
-                        main_browser.Controls.Remove(sender)
+                        native.Controls.Remove(sender)
                         sender.Dispose()
                     except Exception:
                         pass
@@ -3691,10 +3691,10 @@ def main(splash=None) -> None:
                         pass
 
             browser.CoreWebView2InitializationCompleted += on_initialized
-            # Делаем карту дочерним элементом основного WebView2, а не
-            # отдельным дочерним окном формы. Так её область физически
-            # ограничена содержимым вкладки и не может выходить за его границы.
-            main_browser.Controls.Add(browser)
+            # Размещаем WebView2 в клиентской области главного окна.
+            # Его размер и видимость ограничиваются прямоугольником блока карты
+            # из map_set_bounds; вложение одного WebView2 в другой не поддерживается.
+            native.Controls.Add(browser)
             MAP_WEBVIEW = browser
             browser.EnsureCoreWebView2Async(None)
         except Exception as exc:
