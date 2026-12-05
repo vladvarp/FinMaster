@@ -70,6 +70,21 @@ class DesktopBridge:
     def ngrok_process_running(self) -> bool:
         return ngrok_process_running()
 
+    def map_start(self) -> bool:
+        """Запускает тестовую карту по явному нажатию в интерфейсе."""
+        starter = MAP_START
+        if not callable(starter):
+            return False
+        try:
+            starter()
+            return True
+        except Exception as exc:
+            try:
+                applog.write(f"Не удалось запустить тестовую карту: {type(exc).__name__}: {exc}")
+            except Exception:
+                pass
+            return False
+
     def map_get_url(self) -> str:
         browser = MAP_WEBVIEW
         form = MAP_FORM
@@ -169,6 +184,7 @@ WINDOW = None
 GUIDE_WINDOW = None
 MAP_WEBVIEW = None
 MAP_FORM = None
+MAP_START = None
 WINDOW_FULLSCREEN = False
 FORCE_CLOSE = False
 DIRTY = False
@@ -3493,7 +3509,7 @@ def run_server(port: int) -> None:
 
 
 def main(splash=None) -> None:
-    global WINDOW, WINDOW_FULLSCREEN, FORCE_CLOSE, DIRTY, SERVER_PORT
+    global WINDOW, WINDOW_FULLSCREEN, FORCE_CLOSE, DIRTY, SERVER_PORT, MAP_START
 
     if sys.platform == "win32" and not owns_instance() and claim_or_handoff(requested_handoff()):
         if splash is not None:
@@ -3708,6 +3724,8 @@ def main(splash=None) -> None:
                 pass
 
 
+    MAP_START = setup_embedded_2gis
+
     def remember_maximized(value: bool) -> None:
         try:
             storage.set_window_maximized(value)
@@ -3802,10 +3820,6 @@ def main(splash=None) -> None:
         else:
             time.sleep(0.1)
             splash.close()
-    # shown срабатывает после создания и показа нативного окна WinForms.
-    # Обработчик pywebview запускается в отдельном потоке, а setup_embedded_2gis
-    # передаёт создание формы 2ГИС в UI-поток через native.BeginInvoke.
-    WINDOW.events.shown += setup_embedded_2gis
     webview.start(**start_opts)
 
 
