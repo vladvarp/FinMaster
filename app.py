@@ -122,32 +122,11 @@ def map_window_state():
         if WINDOW is None:
             return jsonify({"error": "Главное окно FinMaster не готово"}), 503
         raw = WINDOW.evaluate_js("JSON.stringify(window.__fmMapWindowGetState ? window.__fmMapWindowGetState() : null)")
-        if raw is None or raw == "":
+        if not raw:
             return jsonify({"error": "Интерфейс отчёта ещё загружается"}), 503
-
-        # В разных версиях pywebview/WebView2 evaluate_js может вернуть JSON
-        # как обычную строку или как JSON-строку, содержащую JSON. Разбираем
-        # оба варианта, иначе отдельное окно получает строку вместо объекта.
-        data = raw
-        for _ in range(3):
-            if not isinstance(data, str):
-                break
-            try:
-                data = json.loads(data)
-            except (TypeError, ValueError):
-                break
-
+        data = json.loads(raw) if isinstance(raw, str) else raw
         if not isinstance(data, dict) or not isinstance(data.get("orders"), list):
             return jsonify({"error": "Данные отчёта ещё не готовы"}), 503
-        for key, default in (
-            ("map_addresses", []),
-            ("map_custom_addresses", []),
-            ("map_address_folders", [{"id": "default", "name": "Без папки"}]),
-            ("map_routes", []),
-            ("map_route_folders", [{"id": "default", "name": "Без папки"}]),
-        ):
-            if not isinstance(data.get(key), list):
-                data[key] = default
         return jsonify(data)
     except Exception as exc:
         return jsonify({"error": str(exc)}), 500

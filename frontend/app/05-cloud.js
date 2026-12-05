@@ -1491,15 +1491,24 @@
     state.focusOrderId = null;
     state.focusLineId = null;
     cloudState().catalog = false;
-    adoptCloudFromDocument();
-    adoptChartsFromDocument();
     if (res.history?.meta) {
       adoptHistory(res.history, res.history_limit);
     } else if (res.history && Array.isArray(res.history.items) && res.history.items.length) {
       adoptHistory(res.history, res.history_limit);
+      // Восстанавливаем выбранный снимок истории так же, как Ctrl+Z/Ctrl+Y.
+      const currentSnapshot = history.stack[history.index]?.json;
+      if (currentSnapshot) {
+        try {
+          state.doc = JSON.parse(currentSnapshot);
+        } catch {
+          /* оставляем документ, прочитанный из файла */
+        }
+      }
     } else {
       historyReset("Открыт отчёт", { persist: !res.history?.folder });
     }
+    adoptCloudFromDocument();
+    adoptChartsFromDocument();
     if (res.recent) renderRecent(res.recent);
     else if (res.path) pushLocalRecent(res.path, res.document.title);
     setClean({ keepHistoryPin: true });
