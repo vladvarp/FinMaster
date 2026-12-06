@@ -1346,9 +1346,45 @@
   const viewScroll = {};
   let mapResizeObserver = null;
   let mapUrlTimer = null;
+  let mapOverlayObserver = null;
+  let mapBrowserActive = false;
+  let mapOverlayBlocked = false;
+
+  function mapHasBlockingOverlay() {
+    const selectors = [
+      ".modal.open",
+      '[role="dialog"]:not([hidden])',
+      '[role="menu"]:not([hidden])',
+      '[role="listbox"]:not([hidden])',
+      '[role="tooltip"]:not([hidden])',
+      "#history-panel:not([hidden])",
+      ".file-menu:not([hidden])",
+    ];
+    return selectors.some((selector) => [...document.querySelectorAll(selector)].some((element) => {
+      if (!element.getClientRects().length) return false;
+      const style = window.getComputedStyle(element);
+      return style.display !== "none" && style.visibility !== "hidden" && Number(style.opacity) !== 0;
+    }));
+  }
+
+  function syncMapBrowserVisibility() {
+    if (state.view !== "map" || !mapBrowserActive) return;
+    const blocked = mapHasBlockingOverlay();
+    if (blocked === mapOverlayBlocked) return;
+    mapOverlayBlocked = blocked;
+    const api = window.pywebview?.api;
+    if (blocked) {
+      try { api?.map_hide?.(); } catch (_) {}
+      return;
+    }
+    if (!api?.map_open) return;
+    Promise.resolve(api.map_open())
+      .then(() => requestAnimationFrame(updateMapBrowserBounds))
+      .catch(() => {});
+  }
 
   function updateMapBrowserBounds() {
-    if (state.view !== "map") return;
+    if (state.view !== "map" || mapOverlayBlocked) return;
     const api = window.pywebview?.api;
     const host = document.getElementById("map-browser-host");
     if (!api?.map_bounds || !host) return;
@@ -1381,16 +1417,16 @@
   }
 
   function showMapBrowser() {
-    const api = window.pywebview?.api;
-    if (!api?.map_open) return;
-    Promise.resolve(api.map_open())
-      .then(() => requestAnimationFrame(updateMapBrowserBounds))
-      .then(refreshMapUrl)
-      .catch(() => {});
+    mapBrowserActive = true;
+    mapOverlayBlocked = false;
+    syncMapBrowserVisibility();
+    refreshMapUrl();
     if (!mapUrlTimer) mapUrlTimer = window.setInterval(refreshMapUrl, 700);
   }
 
   function hideMapBrowser() {
+    mapBrowserActive = false;
+    mapOverlayBlocked = false;
     try { window.pywebview?.api?.map_hide?.(); } catch (_) {}
     if (mapUrlTimer) {
       window.clearInterval(mapUrlTimer);
@@ -1406,6 +1442,17 @@
       mapResizeObserver.observe(view);
     }
     window.addEventListener("resize", () => requestAnimationFrame(updateMapBrowserBounds));
+    if (typeof MutationObserver === "function" && !mapOverlayObserver) {
+      mapOverlayObserver = new MutationObserver(() => {
+        if (state.view === "map" && mapBrowserActive) syncMapBrowserVisibility();
+      });
+      mapOverlayObserver.observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ["class", "hidden", "style", "aria-expanded", "aria-hidden"],
+      });
+    }
     const input = document.getElementById("map-url");
     document.getElementById("map-go")?.addEventListener("click", navigateMap);
     input?.addEventListener("keydown", (event) => {
