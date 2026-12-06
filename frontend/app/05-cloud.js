@@ -1351,10 +1351,15 @@
   let mapOverlayBlocked = null;
 
   function mapHasBlockingOverlay() {
+    const host = document.getElementById("map-browser-host");
+    if (!host) return false;
+    const mapRect = host.getBoundingClientRect();
+    if (mapRect.width <= 0 || mapRect.height <= 0) return false;
+
     const selectors = [
       ".modal.open",
       "#palette.open:not(.is-min):not(.is-dock)",
-      ".net-console:not([hidden])",
+      "#net-console:not([hidden])",
       '[role="dialog"]:not([hidden])',
       '[role="menu"]:not([hidden])',
       '[role="listbox"]:not([hidden])',
@@ -1362,10 +1367,25 @@
       "#history-panel:not([hidden])",
       ".file-menu:not([hidden])",
     ];
+
     return selectors.some((selector) => [...document.querySelectorAll(selector)].some((element) => {
+      if (element === host || host.contains(element) || element.closest("#map-side-panel")) return false;
       if (!element.getClientRects().length) return false;
-      const style = window.getComputedStyle(element);
-      return style.display !== "none" && style.visibility !== "hidden" && Number(style.opacity) !== 0;
+
+      let current = element;
+      while (current && current !== document.documentElement) {
+        const style = window.getComputedStyle(current);
+        if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) <= 0.01) return false;
+        current = current.parentElement;
+      }
+
+      const rect = element.getBoundingClientRect();
+      return rect.width > 0
+        && rect.height > 0
+        && rect.left < mapRect.right
+        && rect.right > mapRect.left
+        && rect.top < mapRect.bottom
+        && rect.bottom > mapRect.top;
     }));
   }
 
@@ -1437,7 +1457,14 @@
       mapResizeObserver = new ResizeObserver(() => requestAnimationFrame(updateMapBrowserBounds));
       mapResizeObserver.observe(host);
     }
-    window.addEventListener("resize", () => requestAnimationFrame(updateMapBrowserBounds));
+    const refreshMapOverlayState = () => {
+      requestAnimationFrame(() => {
+        if (state.view === "map" && mapBrowserActive) syncMapBrowserVisibility();
+        updateMapBrowserBounds();
+      });
+    };
+    window.addEventListener("resize", refreshMapOverlayState);
+    window.addEventListener("scroll", refreshMapOverlayState, true);
 
     if (typeof MutationObserver === "function" && !mapOverlayObserver) {
       mapOverlayObserver = new MutationObserver(() => {
