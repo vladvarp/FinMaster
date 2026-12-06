@@ -1359,6 +1359,7 @@
     if (mapRect.width <= 0 || mapRect.height <= 0) return false;
     // Подписи пунктов свёрнутого главного меню рисуются поверх области карты.
     if (mapSidebarNavHovered && document.querySelector(".app.sidebar-collapsed")) return true;
+    if (document.body.classList.contains("map-panel-tooltip-open")) return true;
 
     const selectors = [
       ".ui-tip.is-on",
@@ -1561,6 +1562,16 @@
     }
 
     const panel = document.getElementById("map-side-panel");
+    panel?.addEventListener("pointerover", (event) => {
+      if (!event.target.closest?.("[data-tip]")) return;
+      document.body.classList.add("map-panel-tooltip-open");
+      syncMapBrowserVisibility();
+    });
+    panel?.addEventListener("pointerout", (event) => {
+      if (!event.target.closest?.("[data-tip]") || event.relatedTarget?.closest?.("[data-tip]")) return;
+      document.body.classList.remove("map-panel-tooltip-open");
+      syncMapBrowserVisibility();
+    });
     const toggle = document.getElementById("map-side-toggle");
     toggle?.addEventListener("click", () => {
       mapSideCollapsed = !mapSideCollapsed;

@@ -3,7 +3,8 @@
 {
   const $ = id => document.getElementById(id);
   let data={orders:[],map_addresses:[],map_custom_addresses:[],map_customer_addresses:[],map_address_folders:[{id:"default",name:"Без папки"}],map_routes:[],map_route_folders:[{id:"default",name:"Без папки"}]};
-  let selectedUrl="",builtRoute="",busy=false,addressFolderFilter="all",routeFolderFilter="all",lastDataSignature="",activeTab="orders";
+  let selectedUrl="",builtRoute="",busy=false,addressFolderFilter="all",routeFolderFilter="all",lastDataSignature="";
+  let assignSelectedIds=new Set();
   const dialog=({title="FinMaster",message="",value="",placeholder="",confirm="Понятно",cancel="Отмена",input=false,showCancel=true}={})=>new Promise(resolve=>{
     const root=$("map-dialog-backdrop"),field=$("map-dialog-input"),ok=$("map-dialog-ok"),no=$("map-dialog-cancel");
     $("map-dialog-title").textContent=title;$("map-dialog-message").textContent=message;
@@ -149,8 +150,6 @@
     $("map-saved-routes").innerHTML=routes.length?routes.map((r,i)=>'<article class="map-saved-route"><button class="map-saved-route-open" data-route-open="'+esc(r.id)+'" type="button"><strong>'+esc(r.name||("Маршрут "+(i+1)))+'</strong><small>'+esc(r.description||"Сохранённая ссылка 2ГИС")+'</small></button><div class="map-saved-route-actions"><button class="btn icon" data-route-edit="'+esc(r.id)+'" type="button" data-tip="Переименовать">✎</button>'+folderPickerMarkup("route-move",r.id,r.folder_id||"default",rfolders)+'<button class="btn icon" data-route-overwrite="'+esc(r.id)+'" type="button" data-tip="Перезаписать данные текущим маршрутом">↻</button><button class="btn icon danger" data-route-delete="'+esc(r.id)+'" type="button" data-tip="Удалить">×</button></div></article>').join(""):'<div class="empty">В этой папке пока нет маршрутов</div>';
     document.querySelectorAll(".map-group").forEach(x=>{x.open=openGroups.has(x.dataset.groupId)});
     document.querySelectorAll(".map-folder-picker").forEach(x=>{if(openFolders.has(x.dataset.folderKind+"|"+(x.dataset.itemId||"")))x.querySelector(".map-folder-menu").hidden=false});
-    document.querySelectorAll("[data-map-tab]").forEach(b=>b.classList.toggle("is-active",b.dataset.mapTab===activeTab));
-    document.querySelectorAll("[data-map-panel]").forEach(p=>p.hidden=p.dataset.mapPanel!==activeTab);
     lastDataSignature=JSON.stringify(data);
     updateSelected();$("map-route-build").disabled=!$("map-route-from").value||!$("map-route-to").value||$("map-route-from").value===$("map-route-to").value;
   }
@@ -272,17 +271,17 @@
   document.addEventListener("click",e=>{if(!e.target.closest(".map-combo"))document.querySelectorAll(".map-combo-menu").forEach(x=>x.hidden=true)});
   function renderAssignList(){
     const q=$("map-assign-search").value.trim().toLocaleLowerCase("ru");
-    const marker=JSON.parse($("map-assign-backdrop").dataset.marker||"null");
-    const target=marker?data.map_addresses.find(x=>markerKey(x)===markerKey(marker)):null;
-    const currentIds=new Set(target?orderIds(target):[]);
-    const selected=new Set([...$("map-assign-list").querySelectorAll('input[type="checkbox"]:checked')].map(x=>String(x.value)));
     const rows=data.orders.filter(o=>!q||title(o).toLocaleLowerCase("ru").includes(q));
-    $("map-assign-list").innerHTML=rows.length?rows.map(o=>'<label class="map-assign-row"><input type="checkbox" value="'+esc(o.id)+'" '+(selected.has(String(o.id))||currentIds.has(String(o.id))?'checked':'')+'><span><strong>'+esc(title(o))+'</strong></span></label>').join(""):'<div class="empty">Нет заказов в отчёте</div>';
+    $("map-assign-list").innerHTML=rows.length?rows.map(o=>'<label class="map-assign-row"><input type="checkbox" value="'+esc(o.id)+'" '+(assignSelectedIds.has(String(o.id))?'checked':'')+'><span><strong>'+esc(title(o))+'</strong></span></label>').join(""):'<div class="empty">Нет заказов в отчёте</div>';
   }
   function closeAssignModal(){$("map-assign-backdrop").hidden=true}
   function openAssignModal(marker){
     const p=marker||parse(selectedUrl);if(p?.type!=="address")return notify("Сначала выберите точку на карте 2ГИС.");
-    $("map-assign-backdrop").dataset.marker=JSON.stringify(p);$("map-assign-search").value="";renderAssignList();$("map-assign-backdrop").hidden=false;$("map-assign-search").focus();
+    $("map-assign-backdrop").dataset.marker=JSON.stringify(p);
+    const target=data.map_addresses.find(x=>markerKey(x)===markerKey(p));
+    assignSelectedIds=new Set(target?orderIds(target):[]);
+    $("map-assign-search").value="";$("map-assign-list").innerHTML="";
+    renderAssignList();$("map-assign-backdrop").hidden=false;$("map-assign-search").focus();
   }
   $("map-assign-unaddressed").addEventListener("click",()=>openAssignModal());
   $("map-assign-confirm").addEventListener("click",async()=>{
@@ -317,7 +316,12 @@
   $("map-assign-search").addEventListener("input",renderAssignList);
   $("map-assign-cancel").addEventListener("click",closeAssignModal);
   $("map-assign-backdrop").addEventListener("click",e=>{if(e.target===$("map-assign-backdrop"))closeAssignModal()});
-  $("map-assign-list").addEventListener("change",renderAssignList);
+  $("map-assign-list").addEventListener("change",e=>{
+    const checkbox=e.target.closest('input[type="checkbox"]');if(!checkbox)return;
+    const id=String(checkbox.value);
+    if(checkbox.checked)assignSelectedIds.add(id);else assignSelectedIds.delete(id);
+    renderAssignList();
+  });
   $("map-orders-list").addEventListener("click",async e=>{
     const point=e.target.closest("[data-route-marker]"),show=e.target.closest("[data-show-marker]"),assign=e.target.closest("[data-assign-marker]"),remove=e.target.closest("[data-remove-marker]"),unlink=e.target.closest("[data-unlink-order]"),rename=e.target.closest("[data-group-rename]"),replace=e.target.closest("[data-group-replace]");
     if(point){e.preventDefault();e.stopPropagation();const which=point.dataset.point==="A"?"from":"to";$("map-route-"+which).value=point.dataset.routeMarker;renderCombo(which);return}
