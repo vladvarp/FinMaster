@@ -3853,7 +3853,7 @@ html[data-theme="dark"] #view-orders > .toolbar { box-shadow: 0 10px 24px rgba(0
 
 
 /* Встроенная карта и правая боковая панель */
-.map-view.active {
+.view.map-view.active {
   position: relative;
   display: flex;
   flex-direction: row;
