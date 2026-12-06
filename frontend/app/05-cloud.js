@@ -1358,6 +1358,7 @@
     if (mapRect.width <= 0 || mapRect.height <= 0) return false;
 
     const selectors = [
+      ".ui-tip.is-on",
       ".modal.open",
       "#palette.open:not(.is-min):not(.is-dock)",
       "#net-console:not([hidden])",
@@ -1376,7 +1377,10 @@
       let current = element;
       while (current && current !== document.documentElement) {
         const style = window.getComputedStyle(current);
-        if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) <= 0.01) return false;
+        if (style.display === "none" || style.visibility === "hidden") return false;
+        // У глобальной подсказки есть короткий fade-in: не пропускаем её
+        // в первые кадры появления, иначе нативная карта успевает остаться сверху.
+        if (!element.matches(".ui-tip.is-on") && Number(style.opacity) <= 0.01) return false;
         current = current.parentElement;
       }
 
