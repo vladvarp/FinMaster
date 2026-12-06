@@ -3697,6 +3697,7 @@ def main(splash=None) -> None:
         return False
 
     WINDOW.events.closing += on_closing
+    WINDOW.events.closed += _destroy_map_window
     start_opts = {}
     if os.path.exists(ICON_PATH):
         start_opts["icon"] = ICON_PATH
