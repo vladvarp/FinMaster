@@ -398,29 +398,42 @@
   });
   refresh();setInterval(refresh,900);
   const mapPanelElement=$("map-side-panel"),mapPanelResize=$("map-side-resize");
+  const mapPanelWidthKey="finmaster.mapPanelWidth";
+  const clampMapPanelWidth=value=>Math.max(300,Math.min(560,Math.round(Number(value)||358)));
+  const applyMapPanelWidth=value=>{
+    const width=clampMapPanelWidth(value);
+    mapPanelElement?.style.setProperty("--map-side-width",width+"px");
+    return width;
+  };
   try{
-    const stored=Number(localStorage.getItem("finmaster.mapPanelWidth"));
-    if(Number.isFinite(stored)&&stored>=300&&stored<=560)mapPanelElement.style.setProperty("--map-side-width",stored+"px");
+    const stored=localStorage.getItem(mapPanelWidthKey);
+    if(stored!==null&&Number.isFinite(Number(stored)))applyMapPanelWidth(stored);
   }catch{}
   let mapPanelDrag=null;
   mapPanelResize?.addEventListener("pointerdown",e=>{
     if(mapPanelElement?.classList.contains("is-collapsed"))return;
-    e.preventDefault();mapPanelDrag={x:e.clientX,width:mapPanelElement.getBoundingClientRect().width};
-    mapPanelElement.style.transition="none";document.body.classList.add("map-panel-resizing");
+    e.preventDefault();
+    mapPanelDrag={pointerId:e.pointerId,x:e.clientX,width:mapPanelElement.getBoundingClientRect().width};
+    mapPanelElement.style.transition="none";
+    document.body.classList.add("map-panel-resizing");
     try{mapPanelResize.setPointerCapture(e.pointerId)}catch{}
   });
-  mapPanelResize?.addEventListener("pointermove",e=>{
-    if(!mapPanelDrag)return;
-    const width=Math.max(300,Math.min(560,Math.round(mapPanelDrag.width-(e.clientX-mapPanelDrag.x))));
-    mapPanelElement.style.setProperty("--map-side-width",width+"px");
+  window.addEventListener("pointermove",e=>{
+    if(!mapPanelDrag||e.pointerId!==mapPanelDrag.pointerId)return;
+    applyMapPanelWidth(mapPanelDrag.width-(e.clientX-mapPanelDrag.x));
   });
-  const finishMapPanelResize=()=>{
-    if(!mapPanelDrag)return;
-    try{localStorage.setItem("finmaster.mapPanelWidth",String(Math.round(mapPanelElement.getBoundingClientRect().width)))}catch{}
-    mapPanelDrag=null;mapPanelElement.style.transition="";document.body.classList.remove("map-panel-resizing");
+  const finishMapPanelResize=e=>{
+    if(!mapPanelDrag||(e&&e.pointerId!==mapPanelDrag.pointerId))return;
+    const width=clampMapPanelWidth(mapPanelElement.getBoundingClientRect().width);
+    applyMapPanelWidth(width);
+    try{localStorage.setItem(mapPanelWidthKey,String(width))}catch{}
+    mapPanelDrag=null;
+    mapPanelElement.style.transition="";
+    document.body.classList.remove("map-panel-resizing");
   };
-  mapPanelResize?.addEventListener("pointerup",finishMapPanelResize);
-  mapPanelResize?.addEventListener("pointercancel",finishMapPanelResize);
+  window.addEventListener("pointerup",finishMapPanelResize);
+  window.addEventListener("pointercancel",finishMapPanelResize);
+  mapPanelResize?.addEventListener("lostpointercapture",finishMapPanelResize);
   window.__fmMapPanelRefresh = refresh;
   refresh();
 }
