@@ -926,16 +926,17 @@
           <div class="map-browser-frame" id="map-browser-frame">
             <div class="map-browser-host" id="map-browser-host"></div>
           </div>
-          <button class="map-side-rail" id="map-side-toggle" type="button" title="Развернуть панель" aria-label="Развернуть панель">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 3v4M12 10v4M12 17v4" />
-            </svg>
-          </button>
-          <aside class="map-side-panel is-collapsed" id="map-side-panel">
-            <div class="map-side-head">
-              <div class="map-side-heading"><strong>Карта и адреса</strong></div>
-            </div>
-            <div class="map-side-content" id="map-side-content">
+          <aside class="map-side-panel" id="map-side-panel">
+            <button class="map-side-rail" id="map-side-toggle" type="button" title="Свернуть панель" aria-label="Свернуть панель">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v4M12 10v4M12 17v4" />
+              </svg>
+            </button>
+            <div class="map-side-body">
+              <div class="map-side-head">
+                <div class="map-side-heading"><strong>Карта и адреса</strong></div>
+              </div>
+              <div class="map-side-content" id="map-side-content">
               <div class="map-data-tabs" role="tablist" aria-label="Разделы боковой панели">
                 <button type="button" data-map-tab="orders" class="is-active" role="tab" aria-selected="true">Заказы</button>
                 <button type="button" data-map-tab="customers" role="tab" aria-selected="false">Заказчики</button>
@@ -953,6 +954,7 @@
                 <strong>Мои адреса</strong>
                 <div class="map-side-empty">Сохранённые адреса будут отображаться здесь.</div>
               </section>
+              </div>
             </div>
           </aside>
         </div>

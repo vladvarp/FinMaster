@@ -1346,7 +1346,7 @@
   const viewScroll = {};
   let mapResizeObserver = null;
   let mapOverlayObserver = null;
-  let mapSideCollapsed = true;
+  let mapSideCollapsed = false;
   let mapBrowserActive = false;
   let mapOverlayBlocked = null;
   let mapVisibilityRevision = 0;

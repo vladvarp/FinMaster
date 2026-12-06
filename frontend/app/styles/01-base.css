@@ -3905,18 +3905,39 @@ html[data-theme="dark"] #view-orders > .toolbar { box-shadow: 0 10px 24px rgba(0
   opacity: .82;
 }
 
-.map-side-rail {
+.map-side-panel {
   order: 1;
+  display: flex;
+  flex: 0 0 358px;
+  flex-direction: row;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: linear-gradient(180deg, var(--side) 0%, var(--side-end) 100%);
+  color: var(--side-ink);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
+  transition: flex-basis .2s ease;
+}
+.map-side-panel.is-collapsed {
+  flex-basis: 30px;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.map-side-rail {
+  order: 0;
   display: flex;
   flex: 0 0 28px;
   align-items: center;
   justify-content: center;
   min-width: 28px;
-  margin: 8px 0;
+  margin: 0;
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--side);
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
   color: var(--side-ink);
   cursor: pointer;
   transition: background .15s ease;
@@ -3930,26 +3951,15 @@ html[data-theme="dark"] #view-orders > .toolbar { box-shadow: 0 10px 24px rgba(0
   stroke-width: 1.8;
   stroke-linecap: round;
 }
-.map-side-panel {
-  order: 2;
+.map-side-body {
   display: flex;
-  flex: 0 0 330px;
+  flex: 1 1 auto;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: linear-gradient(180deg, var(--side) 0%, var(--side-end) 100%);
-  color: var(--side-ink);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
-  transition: flex-basis .2s ease;
 }
-.map-side-panel.is-collapsed {
-  flex-basis: 0;
-  border: 0;
-  box-shadow: none;
-}
+.map-side-panel.is-collapsed .map-side-body { display: none; }
 .map-side-head {
   display: flex;
   align-items: center;
@@ -3976,8 +3986,6 @@ html[data-theme="dark"] #view-orders > .toolbar { box-shadow: 0 10px 24px rgba(0
   scrollbar-gutter: stable;
   padding: 12px 0;
 }
-.map-side-panel.is-collapsed .map-side-head,
-.map-side-panel.is-collapsed .map-side-content { display: none; }
 .map-data-tabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -4011,6 +4019,7 @@ html[data-theme="dark"] #view-orders > .toolbar { box-shadow: 0 10px 24px rgba(0
   text-align: center;
 }
 @media (max-width: 760px) {
-  .map-side-panel { flex-basis: 280px; }
+  .map-side-panel { flex-basis: 308px; }
+  .map-side-panel.is-collapsed { flex-basis: 30px; }
   .map-side-rail { flex-basis: 28px; min-width: 28px; }
 }
