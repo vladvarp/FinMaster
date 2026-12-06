@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import ctypes
 import json
 import os
 import re
@@ -70,9 +71,132 @@ class DesktopBridge:
     def ngrok_process_running(self) -> bool:
         return ngrok_process_running()
 
+    def map_open(self) -> bool:
+        return _show_map_window()
+
+    def map_hide(self) -> None:
+        _hide_map_window()
+
+    def map_bounds(self, left: float, top: float, width: float, height: float, scale: float = 1.0) -> bool:
+        return _set_map_window_bounds(left, top, width, height, scale)
+
+
 WINDOW = None
 GUIDE_WINDOW = None
+MAP_WINDOW = None
+MAP_ATTACHED = False
+MAP_BOUNDS = (0.0, 0.0, 1.0, 1.0, 1.0)
 WINDOW_FULLSCREEN = False
+
+def _native_window_handle(window) -> int:
+    handle = window.native.Handle
+    return int(handle.ToInt64()) if hasattr(handle, "ToInt64") else int(handle)
+
+
+def _position_map_window() -> bool:
+    if sys.platform != "win32" or MAP_WINDOW is None or not MAP_ATTACHED:
+        return False
+    try:
+        hwnd = _native_window_handle(MAP_WINDOW)
+        left, top, width, height, scale = MAP_BOUNDS
+        user32 = ctypes.windll.user32
+        flags = 0x0004 | 0x0010
+        return bool(user32.SetWindowPos(
+            ctypes.c_void_p(hwnd), ctypes.c_void_p(0),
+            round(left * scale), round(top * scale),
+            max(1, round(width * scale)), max(1, round(height * scale)),
+            flags,
+        ))
+    except Exception:
+        return False
+
+
+def _attach_map_window(window) -> None:
+    global MAP_ATTACHED
+    if sys.platform != "win32" or WINDOW is None:
+        return
+    try:
+        parent = _native_window_handle(WINDOW)
+        child = _native_window_handle(window)
+        user32 = ctypes.windll.user32
+        get_long = getattr(user32, "GetWindowLongPtrW", user32.GetWindowLongW)
+        set_long = getattr(user32, "SetWindowLongPtrW", user32.SetWindowLongW)
+        get_long.restype = ctypes.c_ssize_t
+        get_long.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        set_long.restype = ctypes.c_ssize_t
+        set_long.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_ssize_t]
+        user32.SetParent.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        user32.SetParent.restype = ctypes.c_void_p
+        user32.SetParent(ctypes.c_void_p(child), ctypes.c_void_p(parent))
+        style = get_long(ctypes.c_void_p(child), -16)
+        style = (style & ~0x80000000) | 0x40000000 | 0x04000000
+        set_long(ctypes.c_void_p(child), -16, style)
+        MAP_ATTACHED = True
+        _position_map_window()
+    except Exception:
+        MAP_ATTACHED = False
+
+
+def _show_map_window() -> bool:
+    global MAP_WINDOW
+    if sys.platform != "win32" or WINDOW is None:
+        return False
+    try:
+        if MAP_WINDOW is None:
+            import webview
+            child = webview.create_window(
+                "2ГИС", "https://2gis.ru",
+                width=900, height=650, hidden=True,
+                frameless=True, easy_drag=False, focus=True,
+                shadow=False, background_color="#ffffff",
+            )
+            MAP_WINDOW = child
+            child.events.before_show += lambda: _attach_map_window(child)
+            child.events.closed += lambda: _reset_map_window()
+            child.show()
+        else:
+            MAP_WINDOW.show()
+            _position_map_window()
+        return MAP_ATTACHED
+    except Exception:
+        return False
+
+
+def _hide_map_window() -> None:
+    if MAP_WINDOW is not None:
+        try:
+            MAP_WINDOW.hide()
+        except Exception:
+            pass
+
+
+def _set_map_window_bounds(left: float, top: float, width: float, height: float, scale: float = 1.0) -> bool:
+    global MAP_BOUNDS
+    try:
+        MAP_BOUNDS = (
+            float(left), float(top), max(1.0, float(width)),
+            max(1.0, float(height)), max(0.5, min(4.0, float(scale))),
+        )
+        return _position_map_window()
+    except (TypeError, ValueError):
+        return False
+
+
+def _reset_map_window() -> None:
+    global MAP_WINDOW, MAP_ATTACHED
+    MAP_WINDOW = None
+    MAP_ATTACHED = False
+
+
+def _destroy_map_window() -> None:
+    global MAP_WINDOW
+    window = MAP_WINDOW
+    MAP_WINDOW = None
+    if window is not None:
+        try:
+            window.destroy()
+        except Exception:
+            pass
 FORCE_CLOSE = False
 DIRTY = False
 DICT_DIRTY = False

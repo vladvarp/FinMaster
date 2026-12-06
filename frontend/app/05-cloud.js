@@ -1344,6 +1344,38 @@
 
   const VIEW_SCROLL = new Set(["dashboard", "orders", "analytics", "cashflow", "forecast", "vault", "customers", "map", "catalogs"]);
   const viewScroll = {};
+  let mapResizeObserver = null;
+
+  function updateMapBrowserBounds() {
+    if (state.view !== "map") return;
+    const api = window.pywebview?.api;
+    const view = document.getElementById("view-map");
+    if (!api?.map_bounds || !view) return;
+    const rect = view.getBoundingClientRect();
+    api.map_bounds(rect.left, rect.top, rect.width, rect.height, window.devicePixelRatio || 1);
+  }
+
+  function showMapBrowser() {
+    const api = window.pywebview?.api;
+    if (!api?.map_open) return;
+    Promise.resolve(api.map_open())
+      .then(() => requestAnimationFrame(updateMapBrowserBounds))
+      .catch(() => {});
+  }
+
+  function hideMapBrowser() {
+    try { window.pywebview?.api?.map_hide?.(); } catch (_) {}
+  }
+
+  function bindMapBrowser() {
+    const view = document.getElementById("view-map");
+    if (!view || mapResizeObserver) return;
+    if (typeof ResizeObserver === "function") {
+      mapResizeObserver = new ResizeObserver(() => updateMapBrowserBounds());
+      mapResizeObserver.observe(view);
+    }
+    window.addEventListener("resize", () => requestAnimationFrame(updateMapBrowserBounds));
+  }
 
   function setView(name) {
     const content = document.querySelector(".content");
@@ -1359,6 +1391,8 @@
     rememberReportView(state.path, name);
     document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
     document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${name}`));
+    if (name === "map") showMapBrowser();
+    else hideMapBrowser();
     if (name === "analytics" && !$("c-a-from").value && !$("c-b-from").value) {
       const now = new Date();
       const monthStart = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0);
@@ -3094,6 +3128,7 @@
   }
 
   function bind() {
+    bindMapBrowser();
     applyTheme(localStorage.getItem(LS_THEME) || currentTheme(), false);
     bindGlobalTooltips();
     $("nav").addEventListener("click", (e) => {
