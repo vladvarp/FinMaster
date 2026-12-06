@@ -4242,3 +4242,17 @@ body.map-panel-resizing { cursor:col-resize!important; user-select:none!importan
 }
 .map-side-panel .map-group summary {grid-template-columns:minmax(0,1fr)}
 .map-side-panel .map-saved-route-open small {display:none!important}
+
+.map-side-panel .map-side-head { gap: 10px; }
+.map-side-panel .map-side-status {
+  min-width: 0;
+  max-width: 65%;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-size: 11px;
+  flex: 0 1 auto;
+}
