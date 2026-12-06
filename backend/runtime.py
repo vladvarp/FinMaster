@@ -311,6 +311,9 @@ def _powershell() -> str:
 
 _SKIP_SCAN = {".git", ".kilo", "build", "dist", "__pycache__", "node_modules", ".venv", "venv", "env", "python"}
 # Имя в import не всегда совпадает с именем пакета в pip.
+# Пространства имён .NET, доступные через CLR внутри pywebview, а не пакеты pip.
+_CLR_NAMESPACES = {"system", "microsoft"}
+
 _IMPORT_TO_PACKAGE = {
     "pil": "pillow",
     "cv2": "opencv-python",
@@ -410,7 +413,7 @@ def required_packages(project_root: str) -> list[str]:
     ordered: list[str] = []
     for module in _imported_modules(project_root):
         key = module.lower()
-        if key in stdlib or key in local:
+        if key in stdlib or key in local or key in _CLR_NAMESPACES:
             continue
         package = _IMPORT_TO_PACKAGE.get(key) or _package_name(key)
         if package and package not in ordered:
