@@ -157,6 +157,20 @@ window.FAQ_TOC = [
     ],
   },
   {
+    title: "Карта",
+    items: [
+      { id: "map", title: "Работа с картой", keys: "2гис адрес геолокация метка координаты заказ маршрут группа заказчик папка точка карта браузер", subs: [
+        { id: "obzor", title: "Обзор карты и панели" },
+        { id: "adresy-zakazov", title: "Адреса заказов и группы" },
+        { id: "adresy-zakazchikov", title: "Адреса заказчиков" },
+        { id: "lichnye-adresy", title: "Личные адреса и папки" },
+        { id: "postroenie-marshruta", title: "Построение маршрута" },
+        { id: "sohranennye-marshruty", title: "Сохранённые маршруты" },
+        { id: "sohranenie-i-dannye", title: "Сохранение данных и решение проблем" },
+      ] },
+    ],
+  },
+  {
     title: "Для заказчика",
     items: [
       { id: "snapshot", title: "Снимок", keys: "png pdf текст поля тема", subs: [
