@@ -923,14 +923,32 @@
         </div>
 
         <div class="view map-view" id="view-map">
-          <div class="map-browser-toolbar">
-            <button class="btn small" type="button" id="map-back" title="Назад" aria-label="Назад">←</button>
-            <button class="btn small" type="button" id="map-forward" title="Вперёд" aria-label="Вперёд">→</button>
-            <button class="btn small" type="button" id="map-reload" title="Обновить" aria-label="Обновить">↻</button>
-            <input id="map-url" type="text" inputmode="url" autocomplete="off" spellcheck="false" value="https://2gis.ru" aria-label="Адрес страницы" />
-            <button class="btn small primary" type="button" id="map-go">Открыть</button>
-          </div>
           <div class="map-browser-host" id="map-browser-host"></div>
+          <aside class="map-side-panel is-collapsed" id="map-side-panel">
+            <div class="map-side-head">
+              <div class="map-side-heading"><strong>Карта и адреса</strong></div>
+              <button class="btn icon map-side-toggle" id="map-side-toggle" type="button" title="Развернуть панель" aria-label="Развернуть панель">‹</button>
+            </div>
+            <div class="map-side-content" id="map-side-content">
+              <div class="map-data-tabs" role="tablist" aria-label="Разделы боковой панели">
+                <button type="button" data-map-tab="orders" class="is-active" role="tab" aria-selected="true">Заказы</button>
+                <button type="button" data-map-tab="customers" role="tab" aria-selected="false">Заказчики</button>
+                <button type="button" data-map-tab="addresses" role="tab" aria-selected="false">Мои адреса</button>
+              </div>
+              <section class="map-side-section" data-map-panel="orders">
+                <strong>Заказы</strong>
+                <div class="map-side-empty">Список заказов будет отображаться здесь.</div>
+              </section>
+              <section class="map-side-section" data-map-panel="customers" hidden>
+                <strong>Заказчики</strong>
+                <div class="map-side-empty">Список заказчиков будет отображаться здесь.</div>
+              </section>
+              <section class="map-side-section" data-map-panel="addresses" hidden>
+                <strong>Мои адреса</strong>
+                <div class="map-side-empty">Сохранённые адреса будут отображаться здесь.</div>
+              </section>
+            </div>
+          </aside>
         </div>
       </section>
     </main>
