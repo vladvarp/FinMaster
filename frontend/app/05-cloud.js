@@ -1469,7 +1469,9 @@
     document.querySelectorAll(".modal.open").forEach((modal) => modal.click());
 
     const palette = document.getElementById("palette");
-    palette?.classList.remove("open", "is-min", "is-dock", "is-idle", "is-drag");
+    if (palette?.classList.contains("open") && !palette.classList.contains("is-min") && !palette.classList.contains("is-dock")) {
+      document.getElementById("palette-min")?.click();
+    }
 
     const consolePanel = document.getElementById("net-console");
     if (consolePanel && !consolePanel.hidden) {
