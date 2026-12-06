@@ -1342,7 +1342,7 @@
     return state.doc.orders.find((o) => o.id === id);
   }
 
-  const VIEW_SCROLL = new Set(["dashboard", "orders", "analytics", "cashflow", "forecast", "vault", "customers", "catalogs"]);
+  const VIEW_SCROLL = new Set(["dashboard", "orders", "analytics", "cashflow", "forecast", "vault", "customers", "map", "catalogs"]);
   const viewScroll = {};
 
   function setView(name) {

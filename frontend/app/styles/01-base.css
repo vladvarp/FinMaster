@@ -570,7 +570,8 @@ input[type="search"]::-webkit-search-decoration {
 .content:has(#view-calendar.active),
 .content:has(#view-calculator.active),
 .content:has(#view-cloud.active),
-.content:has(#view-presentation.active) {
+.content:has(#view-presentation.active),
+.content:has(#view-map.active) {
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -580,7 +581,8 @@ input[type="search"]::-webkit-search-decoration {
 .view.active { display: block; }
 .view.cal-view.active,
 .view.calc-view.active,
-.view.cloud-view.active {
+.view.cloud-view.active,
+.view.map-view.active {
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -3848,3 +3850,18 @@ html[data-theme="dark"] #view-orders > .toolbar { box-shadow: 0 10px 24px rgba(0
 }
 .forecast-zero-toggle.on { border-color: var(--accent-2); color: var(--accent); }
 .forecast-zero-toggle[hidden] { display: none; }
+
+
+/* Встроенная страница 2ГИС */
+.map-view.active {
+  overflow: hidden;
+}
+.map-frame {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  background: #fff;
+}

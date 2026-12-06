@@ -129,6 +129,7 @@
           <button data-view="cloud" data-no-tip="1"><span class="nav-ico">✣</span><span class="nav-label">Облако</span></button>
           <button data-view="vault" data-no-tip="1"><span class="nav-ico">◈</span><span class="nav-label">Хранилище</span></button>
           <button data-view="customers" data-no-tip="1"><span class="nav-ico">◉</span><span class="nav-label">Заказчики</span></button>
+          <button data-view="map" data-no-tip="1"><span class="nav-ico">⌖</span><span class="nav-label">Карта</span></button>
           <button data-view="catalogs" data-no-tip="1"><span class="nav-ico">⚙</span><span class="nav-label">Справочники</span></button>
         
         </nav>
@@ -919,6 +920,16 @@
           <div class="card">
             <div class="table-wrap" id="customers-panel"></div>
           </div>
+        </div>
+
+        <div class="view map-view" id="view-map">
+          <iframe
+            class="map-frame"
+            src="https://2gis.ru/"
+            title="2ГИС"
+            allow="geolocation; fullscreen"
+            referrerpolicy="strict-origin-when-cross-origin">
+          </iframe>
         </div>
       </section>
     </main>
