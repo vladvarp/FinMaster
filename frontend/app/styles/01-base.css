@@ -4204,3 +4204,37 @@ body.map-panel-resizing { cursor:col-resize!important; user-select:none!importan
   touch-action:none;
 }
 .map-side-panel .map-side-rail {margin-left:8px}
+
+/* Согласованная ширина и выравнивание элементов панели */
+.map-side-panel .map-route-builder {
+  display:grid;
+  box-sizing:border-box;
+  width:calc(100% - 26px);
+  max-width:none;
+  margin:8px 15px 14px 11px;
+  padding:10px;
+}
+.map-side-panel .map-group-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  width:100%;
+  min-width:0;
+}
+.map-side-panel .map-group-title {
+  flex:1 1 auto;
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+.map-side-panel .map-group-count {
+  flex:0 0 auto;
+  margin-left:auto;
+  color:var(--muted);
+  font-size:11px;
+  font-weight:500;
+  white-space:nowrap;
+  text-align:right;
+}
+.map-side-panel .map-group summary {grid-template-columns:minmax(0,1fr)}
+.map-side-panel .map-saved-route-open small {display:none!important}
