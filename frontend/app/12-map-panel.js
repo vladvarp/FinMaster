@@ -337,14 +337,12 @@
     }
     data.map_addresses.forEach(x=>{
       x.order_ids=orderIds(x).filter(id=>!ids.includes(id));
-      if(x.order_ids.length<=1)delete x.group_name;
     });
     data.map_addresses=data.map_addresses.filter(x=>orderIds(x).length);
     let target=data.map_addresses.find(x=>markerKey(x)===key);
     if(!target){target=targetSnapshot||{...p,id:crypto.randomUUID(),order_ids:[]};data.map_addresses.push(target)}
     ids.forEach(id=>{if(!target.order_ids.includes(id))target.order_ids.push(id)});
     if(groupName.trim())target.group_name=groupName.trim();
-    else if(target.order_ids.length<=1)delete target.group_name;
     busy=true;try{await save();closeAssignModal();render()}catch(err){notify(err.message)}finally{busy=false}
   });
   $("map-assign-search").addEventListener("input",renderAssignList);
