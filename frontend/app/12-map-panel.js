@@ -111,6 +111,24 @@
     const x=(Number(a.lon)+Number(b.lon))/2,y=(Number(a.lat)+Number(b.lat))/2;
     return "https://2gis.ru/"+city+"/directions/points/"+encodeURIComponent(point(a)+"|"+point(b))+"?m="+encodeURIComponent(x+","+y+"/15.8");
   }
+  function routeCoordinates(url){
+    try{
+      const u=new URL(url),parts=u.pathname.split("/"),index=parts.indexOf("points");
+      if(index<0||!parts[index+1])return null;
+      const points=decodeURIComponent(parts[index+1]).split("|");
+      if(points.length<2)return null;
+      return points.slice(0,2).map(value=>{
+        const match=value.match(/^\s*(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+        return match?{lon:Number(match[1]),lat:Number(match[2])}:null;
+      });
+    }catch{return null}
+  }
+  function routeMatchesBuilder(url,a,b){
+    const points=routeCoordinates(url);
+    if(!points||!points[0]||!points[1]||!a||!b)return false;
+    const same=(point,source)=>Math.abs(point.lon-Number(source.lon))<0.000001&&Math.abs(point.lat-Number(source.lat))<0.000001;
+    return same(points[0],a)&&same(points[1],b);
+  }
   function render(){
     const openGroups=new Set([...document.querySelectorAll(".map-group[open]")].map(x=>x.dataset.groupId));
     const openFolders=new Set([...document.querySelectorAll(".map-folder-picker")].filter(x=>!x.querySelector(".map-folder-menu")?.hidden).map(x=>x.dataset.folderKind+"|"+(x.dataset.itemId||"")));
@@ -385,8 +403,11 @@
   });
   $("map-route-save").addEventListener("click",async()=>{
     const url=parse(selectedUrl)?.type==="route"?selectedUrl:builtRoute;if(!url)return;
-    const a=resolve($("map-route-from").value),b=resolve($("map-route-to").value);
-    const suggested=a&&b?(a.title||a.name||"Адрес")+" → "+(b.title||b.name||"Адрес"):"Маршрут "+(data.map_routes.length+1);
+    const fromId=$("map-route-from").value,toId=$("map-route-to").value;
+    const a=resolve(fromId),b=resolve(toId);
+    const fromLabel=comboOptions().find(x=>x.id===fromId)?.label||"Адрес А";
+    const toLabel=comboOptions().find(x=>x.id===toId)?.label||"Адрес Б";
+    const suggested=routeMatchesBuilder(url,a,b)?fromLabel+" → "+toLabel:"Адрес А - Адрес Б";
     const name=await dialog({title:"Сохранение маршрута",message:"Укажите название для сохранённого маршрута.",value:suggested,input:true,confirm:"Сохранить"});
     if(!name?.trim())return;
     data.map_routes.push({id:crypto.randomUUID(),name:name.trim(),description:"Сохранённый маршрут 2ГИС",url,from_order_id:a?.order_id||"",to_order_id:b?.order_id||"",folder_id:routeFolderFilter==="all"?"default":routeFolderFilter});
