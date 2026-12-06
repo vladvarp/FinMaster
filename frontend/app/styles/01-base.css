@@ -3910,7 +3910,7 @@ html[data-theme="dark"] #view-orders > .toolbar { box-shadow: 0 10px 24px rgba(0
 .map-side-panel {
   order: 1;
   display: flex;
-  flex: 0 0 358px;
+  flex: 0 0 var(--map-side-width, 358px);
   flex-direction: row;
   min-width: 0;
   min-height: 0;

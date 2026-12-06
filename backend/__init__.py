@@ -1,1 +1,0 @@
-# FinMaster backend
