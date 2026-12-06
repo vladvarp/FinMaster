@@ -4177,7 +4177,7 @@ body.map-panel-resizing { cursor:col-resize!important; user-select:none!importan
   margin:8px 18px 14px;
   padding:10px;
   justify-self:stretch;
-  overflow:hidden;
+  overflow:visible;
 }
 .map-side-panel .map-route-builder > * {min-width:0;max-width:100%;box-sizing:border-box}
 .map-side-panel .map-route-builder .map-combo,

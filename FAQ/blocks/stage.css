@@ -90,7 +90,17 @@ body {
   max-width: 100%;
 }
 
-.stage .sidebar-core { overflow: visible !important; }
+.stage .sidebar-core {
+  flex: 0 0 auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+}
+.stage .sidebar-core > .nav {
+  flex: 0 0 auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+}
 
 .stage .topbar {
   display: flex !important;
