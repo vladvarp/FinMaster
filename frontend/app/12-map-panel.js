@@ -397,9 +397,6 @@
     if(d){data.map_routes=data.map_routes.filter(x=>x.id!==d.dataset.routeDelete);busy=true;try{await save();render()}catch(err){notify(err.message)}finally{busy=false}}
   });
   refresh();setInterval(refresh,900);
-  document.querySelectorAll("[title]").forEach(el=>{const t=el.getAttribute("title");if(t){el.dataset.tip=t;el.removeAttribute("title")}});
-  const tipObserver=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType!==1)return;const all=[...(node.matches?.("[title]")?[node]:[]),...(node.querySelectorAll?.("[title]")||[])];all.forEach(el=>{const t=el.getAttribute("title");if(t){el.dataset.tip=t;el.removeAttribute("title")}})})));
-  tipObserver.observe(document.body,{childList:true,subtree:true});
   const mapPanelElement=$("map-side-panel"),mapPanelResize=$("map-side-resize");
   try{
     const stored=Number(localStorage.getItem("finmaster.mapPanelWidth"));

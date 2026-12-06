@@ -1673,6 +1673,11 @@ def normalize_document(raw: Any) -> dict[str, Any]:
         raise ValueError("Файл отчёта повреждён: ожидался объект JSON.")
 
     base = empty_document(str(raw.get("title") or "Отчёт"))
+    # Данные карты являются частью документа отчёта и должны переживать нормализацию при сохранении.
+    for key in ("map_addresses", "map_custom_addresses", "map_customer_addresses", "map_address_folders", "map_routes", "map_route_folders"):
+        value = raw.get(key)
+        if isinstance(value, list):
+            base[key] = [item for item in value if isinstance(item, dict)]
     base["version"] = SCHEMA_VERSION
     base["created_at"] = str(raw.get("created_at") or base["created_at"])
     base["modified_at"] = str(raw.get("modified_at") or now_iso())
