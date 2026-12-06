@@ -933,30 +933,60 @@
               </svg>
             </button>
             <div class="map-side-body">
-              <div class="map-side-head">
-                <div class="map-side-heading"><strong>Карта и адреса</strong></div>
-              </div>
-              <div class="map-side-content" id="map-side-content">
-              <div class="map-data-tabs" role="tablist" aria-label="Разделы боковой панели">
-                <button type="button" data-map-tab="orders" class="is-active" role="tab" aria-selected="true">Заказы</button>
-                <button type="button" data-map-tab="customers" role="tab" aria-selected="false">Заказчики</button>
-                <button type="button" data-map-tab="addresses" role="tab" aria-selected="false">Мои адреса</button>
-              </div>
-              <section class="map-side-section" data-map-panel="orders">
-                <strong>Заказы</strong>
-                <div class="map-side-empty">Список заказов будет отображаться здесь.</div>
-              </section>
-              <section class="map-side-section" data-map-panel="customers" hidden>
-                <strong>Заказчики</strong>
-                <div class="map-side-empty">Список заказчиков будет отображаться здесь.</div>
-              </section>
-              <section class="map-side-section" data-map-panel="addresses" hidden>
-                <strong>Мои адреса</strong>
-                <div class="map-side-empty">Сохранённые адреса будут отображаться здесь.</div>
-              </section>
-              </div>
+            <div class="map-side-head">
+              <div class="map-side-heading"><strong>Карта и адреса</strong><span id="map-order-count">Загрузка…</span></div>
             </div>
+            <div class="map-side-content" id="map-side-content">
+                  <div class="map-data-tabs" role="tablist" aria-label="Данные карты"><button type="button" data-map-tab="orders" class="is-active">Заказы</button><button type="button" data-map-tab="customers">Заказчики</button><button type="button" data-map-tab="addresses">Мои адреса</button></div>
+                  <section class="map-side-section" data-map-panel="orders">
+                    <div class="map-side-section-head"><strong>Заказы</strong><button class="btn small primary" id="map-assign-unaddressed">＋ Назначить адрес</button></div>
+                    <input class="map-search" id="map-order-search" type="search" placeholder="Поиск по номеру или названию…">
+                    <div class="map-current-link" id="map-current-link">Выберите метку на карте 2ГИС</div>
+                    <div class="map-orders-list" id="map-orders-list"></div>
+                  </section>
+                  <section class="map-side-section" data-map-panel="customers" hidden>
+                    <div class="map-side-section-head"><strong>Заказчики</strong></div>
+                    <div class="map-customers-list" id="map-customers-list"></div>
+                  </section>
+                  <section class="map-side-section" data-map-panel="addresses" hidden>
+                    <div class="map-side-section-head"><strong>Мои адреса</strong><button class="btn small primary" id="map-save-custom" disabled>＋ Сохранить метку</button></div>
+                    <div class="map-folder-tools"><div id="map-custom-folder-filter" class="map-folder-filter"></div><button class="btn small" id="map-folder-add">＋ Папка</button></div>
+                    <div class="map-custom-addresses" id="map-custom-addresses"></div>
+                  </section>
+                  <section class="map-side-section map-route-builder">
+                    <strong>Построить маршрут</strong>
+                    <label class="field"><span>Откуда</span><div class="map-combo" id="map-route-from-picker"><input id="map-route-from" type="hidden"><button class="map-combo-trigger" type="button" aria-expanded="false">Выберите адрес</button><div class="map-combo-menu" hidden><input class="map-combo-search" type="search" placeholder="Поиск адреса…"><div class="map-combo-options"></div></div></div></label>
+                    <label class="field"><span>Куда</span><div class="map-combo" id="map-route-to-picker"><input id="map-route-to" type="hidden"><button class="map-combo-trigger" type="button" aria-expanded="false">Выберите адрес</button><div class="map-combo-menu" hidden><input class="map-combo-search" type="search" placeholder="Поиск адреса…"><div class="map-combo-options"></div></div></div></label>
+                    <div class="map-route-actions"><button class="btn icon" id="map-route-reverse" title="Поменять местами">⇄</button><button class="btn primary" id="map-route-build" disabled>Построить</button></div>
+                    <button class="btn map-route-save" id="map-route-save" disabled>Сохранить текущий путь</button>
+                  </section>
+                  <section class="map-side-section">
+                    <div class="map-side-section-head"><strong>Сохранённые маршруты</strong><span class="hint" id="map-routes-count">0</span></div>
+                    <div class="map-folder-tools"><div id="map-route-folder-filter" class="map-folder-filter"></div><button class="btn small" id="map-route-folder-add" type="button">＋ Папка</button></div>
+                    <div class="map-saved-routes" id="map-saved-routes"><div class="empty">Пока нет сохранённых маршрутов</div></div>
+                  </section>
+            </div>
+            <div class="map-window-status" id="map-window-status">Связь с текущим отчётом</div>
+          </div>
+          <div class="map-side-resize" id="map-side-resize" title="Потяните, чтобы изменить ширину панели"></div>
           </aside>
+<div class="map-dialog-backdrop" id="map-assign-backdrop" hidden>
+  <section class="map-dialog map-assign-dialog" role="dialog" aria-modal="true" aria-labelledby="map-assign-title">
+    <h3 id="map-assign-title">Назначить адрес заказу</h3>
+    <p id="map-assign-lead">Выберите заказ, которому назначить выбранную точку на карте.</p>
+    <input id="map-assign-search" type="search" placeholder="Поиск по номеру или названию…">
+    <div class="map-assign-list" id="map-assign-list"></div>
+    <div class="map-dialog-actions"><button class="btn" id="map-assign-cancel" type="button">Отмена</button><button class="btn primary" id="map-assign-confirm" type="button">Назначить выбранные</button></div>
+  </section>
+</div>
+<div class="map-dialog-backdrop" id="map-dialog-backdrop" hidden>
+  <section class="map-dialog" role="dialog" aria-modal="true" aria-labelledby="map-dialog-title">
+    <h3 id="map-dialog-title">FinMaster</h3><p id="map-dialog-message"></p>
+    <input id="map-dialog-input" type="text" autocomplete="off" hidden>
+    <div class="map-dialog-actions"><button class="btn" id="map-dialog-cancel" type="button">Отмена</button><button class="btn primary" id="map-dialog-ok" type="button">Понятно</button></div>
+  </section>
+</div>
+
         </div>
       </section>
     </main>
