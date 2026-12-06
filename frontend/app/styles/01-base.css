@@ -4118,7 +4118,7 @@ body.map-panel-resizing { cursor:col-resize!important; user-select:none!importan
 .map-side-panel .map-orders-list, .map-side-panel .map-customers-list, .map-side-panel .map-custom-addresses, .map-side-panel .map-saved-routes { display:grid; gap:7px; min-width:0; }
 .map-side-panel .map-side-content > .map-side-section { margin:0; }
 @media (max-width:760px) {
-  .map-side-panel { flex-basis: min(var(--map-side-width, 358px), 48vw); }
+  .map-side-panel { flex-basis: var(--map-side-width, 358px); }
   .map-side-panel.is-collapsed { flex-basis:30px; }
 }
 
@@ -4166,3 +4166,41 @@ body.map-panel-resizing { cursor:col-resize!important; user-select:none!importan
 .map-side-panel {position:relative}
 .map-side-panel .map-side-rail {margin-left:6px}
 .order-card.map-order-focus {outline:2px solid var(--accent-2);outline-offset:3px;transition:outline-color .3s ease}
+
+/* Финальная геометрия боковой панели карты */
+.map-side-panel .map-side-heading #map-order-count {display:none!important}
+.map-side-panel .map-route-builder {
+  box-sizing:border-box;
+  width:auto;
+  min-width:0;
+  max-width:calc(100% - 36px);
+  margin:8px 18px 14px;
+  padding:10px;
+  justify-self:stretch;
+  overflow:hidden;
+}
+.map-side-panel .map-route-builder > * {min-width:0;max-width:100%;box-sizing:border-box}
+.map-side-panel .map-route-builder .map-combo,
+.map-side-panel .map-route-builder .map-combo-trigger {width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.map-side-panel .map-folder-option-actions button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 27px;
+  width:27px;
+  height:27px;
+  padding:0;
+  line-height:1;
+  text-align:center;
+  vertical-align:middle;
+  font-family:var(--sans);
+  font-size:14px;
+}
+.map-side-panel .map-side-resize {
+  left:0;
+  width:9px;
+  z-index:40;
+  cursor:col-resize;
+  touch-action:none;
+}
+.map-side-panel .map-side-rail {margin-left:8px}

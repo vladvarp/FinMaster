@@ -117,7 +117,7 @@
     normalizeAddresses();
     const q=$("map-order-search").value.trim().toLocaleLowerCase("ru");
     const groups=data.map_addresses.map(x=>({...x,_orders:orderIds(x).map(id=>data.orders.find(o=>String(o.id)===id)).filter(Boolean)})).filter(x=>x._orders.length&&(!q||x._orders.some(o=>title(o).toLocaleLowerCase("ru").includes(q))));
-    $("map-order-count").textContent=groups.reduce((n,g)=>n+g._orders.length,0)+" с адресами";
+    if($("map-order-count"))$("map-order-count").textContent=groups.reduce((n,g)=>n+g._orders.length,0)+" с адресами";
     $("map-orders-list").innerHTML=groups.length?groups.map(g=>{
       const first=g._orders[0],groupTitle=g.group_name||title(first),d=coord(g)+(g.geo_id?" · ID "+g.geo_id:"");
       return '<details class="map-group" data-group-id="'+esc(g.id)+'"><summary><span class="map-group-heading"><strong class="map-group-title">'+esc(groupTitle)+'</strong></span><div class="map-group-meta"><span class="hint">'+g._orders.length+' заказ(а)</span><div class="map-order-route-actions"><button class="btn icon map-route-point" data-route-marker="marker:'+esc(g.id)+'" data-point="A" type="button" data-tip="Поставить адрес в «Откуда»">А</button><button class="btn icon map-route-point" data-route-marker="marker:'+esc(g.id)+'" data-point="B" type="button" data-tip="Поставить адрес в «Куда»">Б</button></div><button class="btn icon" data-group-rename="'+esc(g.id)+'" type="button" data-tip="Переименовать группу">✎</button><button class="btn icon" data-group-replace="'+esc(g.id)+'" type="button" data-tip="Заменить адрес группы">↻</button><button class="btn icon" data-show-marker="'+esc(g.id)+'" type="button" data-tip="Открыть заказ">◇</button><button class="btn icon" data-assign-marker="'+esc(g.id)+'" type="button" data-tip="Добавить заказы к адресу">＋</button><button class="btn icon danger" data-remove-marker="'+esc(g.id)+'" type="button" data-tip="Удалить адрес">×</button></div></summary><div class="map-group-orders">'+g._orders.map(o=>'<div class="map-group-order"><strong>'+esc(title(o))+'</strong><button class="btn icon" data-unlink-order="'+esc(o.id)+'" type="button" data-tip="Отвязать заказ">×</button></div>').join("")+'</div></details>';
@@ -373,7 +373,16 @@
     const a=resolve($("map-route-from").value),b=resolve($("map-route-to").value);if(!a||!b)return;
     builtRoute=routeUrl(a,b);await navigate(builtRoute);
   });
-  $("map-route-reverse").addEventListener("click",()=>{const a=$("map-route-from"),b=$("map-route-to"),v=a.value;a.value=b.value;b.value=v;$("map-route-build").click()});
+  $("map-route-reverse").addEventListener("click",async()=>{
+    const from=$("map-route-from"),to=$("map-route-to");
+    const value=from.value;from.value=to.value;to.value=value;
+    renderCombo("from");renderCombo("to");
+    const a=resolve(from.value),b=resolve(to.value),build=$("map-route-build");
+    build.disabled=!a||!b||from.value===to.value;
+    if(!a||!b||from.value===to.value)return;
+    try{builtRoute=routeUrl(a,b);await navigate(builtRoute)}
+    catch(error){notify(error.message)}
+  });
   $("map-route-save").addEventListener("click",async()=>{
     const url=parse(selectedUrl)?.type==="route"?selectedUrl:builtRoute;if(!url)return;
     const a=resolve($("map-route-from").value),b=resolve($("map-route-to").value);
@@ -413,8 +422,11 @@
     }catch(error){console.warn("FinMaster: map panel preference",error)}
   };
   fetch("/api/bootstrap").then(response=>response.ok?response.json():null).then(payload=>{
-    const stored=payload?.ui_prefs?.[mapPanelWidthKey];
-    if(Number.isFinite(Number(stored))&&Number(stored)>=300&&Number(stored)<=560)applyMapPanelWidth(stored);
+    const stored=Number(payload?.ui_prefs?.[mapPanelWidthKey]);
+    if(Number.isFinite(stored)&&stored>=300&&stored<=560){
+      applyMapPanelWidth(stored);
+      requestAnimationFrame(()=>window.updateMapBrowserBounds?.());
+    }
   }).catch(()=>{});
   let mapPanelDrag=null;
   mapPanelResize?.addEventListener("pointerdown",e=>{
