@@ -1350,12 +1350,15 @@
   let mapBrowserActive = false;
   let mapOverlayBlocked = null;
   let mapVisibilityRevision = 0;
+  let mapSidebarNavHovered = false;
 
   function mapHasBlockingOverlay() {
     const host = document.getElementById("map-browser-host");
     if (!host) return false;
     const mapRect = host.getBoundingClientRect();
     if (mapRect.width <= 0 || mapRect.height <= 0) return false;
+    // Подписи пунктов свёрнутого главного меню рисуются поверх области карты.
+    if (mapSidebarNavHovered && document.querySelector(".app.sidebar-collapsed")) return true;
 
     const selectors = [
       ".ui-tip.is-on",
@@ -1516,6 +1519,21 @@
     view.dataset.mapBound = "1";
 
     document.addEventListener("click", activateMapFromSnapshot, true);
+
+    const mainNav = document.getElementById("nav");
+    mainNav?.addEventListener("pointerover", (event) => {
+      if (event.pointerType === "touch" || !document.querySelector(".app.sidebar-collapsed")) return;
+      if (!event.target.closest("button[data-view]")) return;
+      if (mapSidebarNavHovered) return;
+      mapSidebarNavHovered = true;
+      syncMapBrowserVisibility();
+    });
+    mainNav?.addEventListener("pointerout", (event) => {
+      if (event.relatedTarget && mainNav.contains(event.relatedTarget)) return;
+      if (!mapSidebarNavHovered) return;
+      mapSidebarNavHovered = false;
+      syncMapBrowserVisibility();
+    });
 
     if (typeof ResizeObserver === "function") {
       mapResizeObserver = new ResizeObserver(() => requestAnimationFrame(updateMapBrowserBounds));
