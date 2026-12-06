@@ -17,6 +17,7 @@
       { group: "Разделы", ico: "✣", title: "Облако заказов", sub: "живая карта заказов и позиций", run: () => setView("cloud") },
       { group: "Разделы", ico: "◈", title: "Хранилище", sub: "личный учёт денег и копилки", run: () => setView("vault") },
       { group: "Разделы", ico: "◉", title: "Заказчики", sub: "контакты и рейтинг", run: () => setView("customers") },
+      { group: "Разделы", ico: "⌖", title: "Карта", sub: "адреса заказов и заказчиков, личные метки и маршруты", keys: "карта адреса метки маршрут 2гис", run: () => setView("map") },
       { group: "Разделы", ico: "⚙", title: "Справочники", sub: "статусы, единицы, продукты", run: () => setView("catalogs") },
 
       {
@@ -33,6 +34,12 @@
           requestAnimationFrame(() => flashOrder(last.id));
         },
       },
+      { group: "Карта", ico: "▤", title: "Адреса заказов", sub: "группы адресов заказов", keys: "карта адреса заказов", run: () => { setView("map"); document.querySelector('[data-map-tab="orders"]')?.click(); } },
+      { group: "Карта", ico: "♙", title: "Адреса заказчиков", sub: "сохранённые адреса клиентов", keys: "карта адреса заказчиков", run: () => { setView("map"); document.querySelector('[data-map-tab="customers"]')?.click(); } },
+      { group: "Карта", ico: "⌖", title: "Мои адреса", sub: "личные метки и папки", keys: "карта мои адреса метки папки", run: () => { setView("map"); document.querySelector('[data-map-tab="addresses"]')?.click(); } },
+      { group: "Карта", ico: "⇄", title: "Построение маршрута", sub: "выбор начальной и конечной точки", keys: "карта маршрут построить путь", run: () => { setView("map"); requestAnimationFrame(() => $("map-route-from-picker")?.querySelector(".map-combo-trigger")?.focus()); } },
+      { group: "Карта", ico: "↗", title: "Сохранённые маршруты", sub: "список маршрутов и папки", keys: "карта сохранённые маршруты путь", run: () => { setView("map"); requestAnimationFrame(() => $("map-saved-routes")?.scrollIntoView({ block: "nearest" })); } },
+
       { group: "Действия", ico: "⤓", title: "Сохранить отчёт", right: "Ctrl+S", run: () => save() },
       {
         group: "Действия",
