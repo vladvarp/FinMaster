@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.env
+*.fmaster
+.idea/
+.vscode/
+*.log
+build/*
+!build/FinMaster.spec
+python/
+*.exe
+FinMaster.exe
+/.agents

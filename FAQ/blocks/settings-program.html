@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("finmaster.theme")==="dark"?"dark":"light"}catch(e){}</script>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="stage.css">
+  <link rel="stylesheet" href="stand.css">
+</head>
+<body class="stage">
+  <div class="modal-card app-settings-modal">
+    <div class="modal-title-row">
+      <h3>Настройки</h3>
+      <button class="btn ghost" type="button" tabindex="-1">Закрыть</button>
+    </div>
+    <div class="app-settings-tabs" role="tablist">
+      <button type="button" class="app-settings-tab is-on" tabindex="-1">Программа</button>
+      <button type="button" class="app-settings-tab" tabindex="-1">Отчёт</button>
+      <button type="button" class="app-settings-tab" tabindex="-1">Голос</button>
+      <button type="button" class="app-settings-tab" tabindex="-1">Среда</button>
+    </div>
+    <div class="app-settings-body">
+      <div class="app-settings-pane">
+        <label class="file-menu-login app-settings-login">
+          <span>Автозагрузка</span>
+          <input type="checkbox" tabindex="-1">
+        </label>
+        <p class="report-settings-hint">При входе в Windows откроется эта копия программы.</p>
+        <div class="app-settings-actions">
+          <button type="button" class="btn" tabindex="-1">Экспорт настроек</button>
+          <button type="button" class="btn" tabindex="-1">Импорт настроек</button>
+        </div>
+        <p class="report-settings-hint">Архив .fms. Python из папки отчётов и модели Vosk выключены, пока галочка не стоит. В подписи видны версия Python, библиотеки и описание модели.</p>
+        <div class="app-settings-actions">
+          <button type="button" class="btn" tabindex="-1">Экспорт токенов</button>
+          <button type="button" class="btn" tabindex="-1">Импорт токенов</button>
+        </div>
+        <p class="report-settings-hint">Отдельный файл .fmt: токен ngrok и Telegram вместе с пользователями. В файле токены не читаются как текст, импорт открывается на другом компьютере.</p>
+      </div>
+    </div>
+  </div>
+  <script src="chrome.js"></script>
+  <script src="fit.js"></script>
+</body>
+</html>

@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("finmaster.theme")==="dark"?"dark":"light"}catch(e){}</script>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="stage.css">
+  <style>
+    .kind {
+      display: grid;
+      grid-template-columns: minmax(280px, 400px) minmax(0, 1fr);
+      gap: 8px 18px;
+      align-items: start;
+      margin: 0 0 18px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--line);
+    }
+    .kind h2 {
+      grid-column: 1 / -1;
+      margin: 0;
+      font-size: 18px;
+    }
+    .kind p { margin: 0; font-size: 14px; line-height: 1.45; }
+    .kind .calc-node {
+      position: relative !important;
+      left: auto !important;
+      top: auto !important;
+    }
+    .kind .calc-node.is-formula { width: 100% !important; }
+    .kind .calc-node.is-result { min-width: 0; width: 280px; }
+    .kind .calc-node.is-filter,
+    .kind .calc-node.is-dashboard,
+    .kind .calc-node.is-planner { width: 100%; }
+    .group-box { position: relative; height: 168px; }
+    .group-box .calc-node.is-group,
+    .group-box .calc-group-chrome {
+      position: absolute !important;
+      left: 0 !important;
+      top: 0 !important;
+      width: 280px;
+      height: 150px;
+    }
+  </style>
+</head>
+<body>
+  <section class="kind" data-kind="order">
+    <h2>Заказ</h2>
+    <article class="calc-node is-order">
+      <header class="calc-node-h">
+        <span>1042</span>
+        <button type="button" class="calc-mini calc-order-types" title="Суммы по типам">Σ</button>
+      </header>
+      <div class="calc-node-sub">Кухня</div>
+      <div class="calc-ports">
+        <div class="calc-row out is-income">
+          <span class="calc-row-name">Фасады</span>
+          <b>18 000</b>
+          <i class="calc-port out" title="Фасады"></i>
+        </div>
+        <div class="calc-row out is-income">
+          <span class="calc-row-name">Сборка</span>
+          <b>9 000</b>
+          <i class="calc-port out" title="Сборка"></i>
+        </div>
+        <div class="calc-row out is-total">
+          <span class="calc-row-name">Итого</span>
+          <b>27 000</b>
+          <i class="calc-port out" title="Итого"></i>
+        </div>
+      </div>
+    </article>
+    <p>Карточка заказа из отчёта. У каждой позиции свой выход: доход бирюзовый, налог янтарный, затрата розовый, замороженная строка серая. «Итого» — сумма позиций, здесь 18 000 + 9 000 = 27 000. Кнопка Σ добавляет выход на сумму всех позиций одного типа. Правый клик по выходу открывает доп. поля этой строки. С заказа можно провести сколько угодно линий.</p>
+  </section>
+
+  <section class="kind" data-kind="const">
+    <h2>Константа</h2>
+    <article class="calc-node is-const">
+      <header class="calc-node-h"><span>Константа</span></header>
+      <input class="calc-const-val" value="1500" readonly tabindex="-1" title="Число" />
+      <textarea class="calc-const-note" rows="1" readonly tabindex="-1" title="Комментарий: что это за число и откуда оно">Монтаж</textarea>
+      <div class="calc-ports">
+        <div class="calc-row out">
+          <span>1 500</span>
+          <i class="calc-port out" title="Выход"></i>
+        </div>
+      </div>
+    </article>
+    <p>Своё число, которого нет в заказе. На стенде это монтаж, 1 500. Под числом комментарий до 500 символов: в сумму он не входит, только подпись. Выход один и равен числу.</p>
+  </section>
+
+  <section class="kind" data-kind="math">
+    <h2>Оператор</h2>
+    <article class="calc-node is-math">
+      <header class="calc-node-h"><span>Оператор</span></header>
+      <div class="calc-ops">
+        <button type="button" class="calc-op on" tabindex="-1">+</button>
+        <button type="button" class="calc-op" tabindex="-1">−</button>
+        <button type="button" class="calc-op" tabindex="-1">×</button>
+        <button type="button" class="calc-op" tabindex="-1">÷</button>
+      </div>
+      <div class="calc-screen" title="Выход"><span class="calc-screen-val">28 500</span></div>
+      <div class="calc-ports">
+        <div class="calc-row in">
+          <i class="calc-port in"></i>
+          <span>вход 1</span>
+          <button type="button" class="calc-mini" title="Удалить связь" tabindex="-1">×</button>
+        </div>
+        <div class="calc-row in">
+          <i class="calc-port in"></i>
+          <span>вход 2</span>
+          <button type="button" class="calc-mini" title="Удалить связь" tabindex="-1">×</button>
+        </div>
+        <div class="calc-row in">
+          <i class="calc-port in"></i>
+          <span>вход 3</span>
+        </div>
+        <div class="calc-row out">
+          <span>28 500</span>
+          <i class="calc-port out" title="Выход"></i>
+        </div>
+      </div>
+    </article>
+    <p>Четыре действия: + − × ÷. Входов сначала два, максимум двадцать: следующий пустой появляется, когда занят последний. Пустой вход в расчёт не берётся, поэтому третья строка здесь ничего не прибавляет: 27 000 + 1 500 = 28 500. Если пусты все входы, на экране ноль. Деление на ноль оставляет прочерк.</p>
+  </section>
+
+  <section class="kind" data-kind="result">
+    <h2>Результат</h2>
+    <article class="calc-node is-result">
+      <header class="calc-node-h">
+        <input class="calc-result-prio" type="number" value="1" readonly tabindex="-1" title="Приоритет на схеме (меньше — выше)" />
+        <input class="calc-pname calc-result-name" value="Смета" readonly tabindex="-1" title="Имя результата" />
+        <button type="button" class="calc-eye" title="Скрыть из ноды схемы" aria-label="Скрыть из ноды схемы" tabindex="-1">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/></svg>
+        </button>
+      </header>
+      <div class="calc-screen" title="Значение связи"><span class="calc-screen-val">28 500</span></div>
+      <div class="calc-ports">
+        <div class="calc-row in">
+          <i class="calc-port in"></i>
+          <span>вход</span>
+          <button type="button" class="calc-mini" title="Удалить связь" tabindex="-1">×</button>
+        </div>
+        <div class="calc-row out">
+          <span>выход</span>
+          <i class="calc-port out" title="Выход"></i>
+        </div>
+      </div>
+    </article>
+    <p>Ничего не считает: показывает то, что пришло по линии, и отдаёт дальше. Число остаётся на экране. Чертёж превращает экран в ленту миниатюр: пол, потолок и стены. Пустой вход принимает и число, и чертёж. Имя и приоритет задают, как этот выход встанет на ноде «Схема» в другом блюпринте. Меньшее число приоритета — выше. Если пришёл чертёж, на той ноде вместо числа стоит миниатюра пола, а порт отдаёт чертёж. Глаз прячет результат из той ноды, сама карточка на поле остаётся.</p>
+  </section>
+
+  <section class="kind" data-kind="formula">
+    <h2>Формула</h2>
+    <article class="calc-node is-formula">
+      <header class="calc-node-h"><span>Формула</span></header>
+      <div class="calc-fprof">
+        <select disabled aria-label="Профили формулы" title="Профилей пока нет. Создайте новый кнопкой +"><option>Создайте профиль</option></select>
+        <button type="button" class="calc-mini" tabindex="-1" title="Сохранить текущую формулу как профиль">+</button>
+        <button type="button" class="calc-mini" tabindex="-1" title="Удалить профили">×</button>
+      </div>
+      <div class="calc-ports">
+        <div class="calc-sec">Входы</div>
+        <div class="calc-row in">
+          <i class="calc-port in"></i>
+          <input class="calc-pname" value="A" readonly tabindex="-1" title="Буква входа" />
+        </div>
+        <div class="calc-row in">
+          <i class="calc-port in"></i>
+          <input class="calc-pname" value="B" readonly tabindex="-1" title="Буква входа" />
+        </div>
+        <div class="calc-sec">Выходы</div>
+        <div class="calc-row out formula">
+          <input class="calc-expr" value="A+B" readonly tabindex="-1" title="Выражение" />
+          <span class="calc-eq">=</span>
+          <input class="calc-pname" value="C" readonly tabindex="-1" />
+          <b class="calc-out-val">28 500</b>
+          <i class="calc-port out" title="Выход"></i>
+        </div>
+        <div class="calc-row out formula">
+          <input class="calc-expr" value="C*2" readonly tabindex="-1" title="Выражение" />
+          <span class="calc-eq">=</span>
+          <input class="calc-pname" value="D" readonly tabindex="-1" />
+          <b class="calc-out-val">57 000</b>
+          <i class="calc-port out" title="Выход"></i>
+        </div>
+      </div>
+    </article>
+    <p>Буквы только A…Z, без повторов. Сюда пришли те же числа, что на первом стенде: A = 27 000, B = 1 500. Выходы считаются сверху вниз, поэтому нижняя строка уже видит C и удваивает её: 57 000. Пока профиль не сохранён, список сверху неактивен. Ошибка в букве или в выражении красит ноду и обводит это поле.</p>
+  </section>
+
+  <section class="kind" data-kind="percent">
+    <h2>Процент</h2>
+    <article class="calc-node is-percent">
+      <header class="calc-node-h"><span>Процент</span></header>
+      <div class="calc-screen" title="Число × % / 100"><span class="calc-screen-val">2 700</span></div>
+      <div class="calc-ports">
+        <div class="calc-row in">
+          <i class="calc-port in" title="Вход"></i>
+          <span>число</span>
+        </div>
+        <div class="calc-row in">
+          <i class="calc-port in" title="Вход"></i>
+          <span>%</span>
+        </div>
+        <div class="calc-row out">
+          <span>выход</span>
+          <i class="calc-port out" title="Выход"></i>
+        </div>
+      </div>
+    </article>
+    <p>Два входа и ничего больше. Выход всегда число × % / 100. Итог кухни 27 000 и константа 10 дают 2 700. Пустой вход считается нулём, поэтому без линии на экране будет 0. Смету эта нода не меняет: у неё своя линия.</p>
+  </section>
+
+  <section class="kind" data-kind="filter">
+    <h2>Фильтр</h2>
+    <article class="calc-node is-filter">
+      <header class="calc-node-h"><span>Фильтр</span></header>
+      <div class="calc-filter-fields">
+        <div class="calc-filter-row">
+          <span>Заказчик</span>
+          <div class="calc-multi-wrap"><details class="calc-multi" title="Несколько заказчиков"><summary class="calc-multi-sum calc-filter-input">Все</summary><div class="calc-multi-list"><label class="calc-multi-opt"><input type="checkbox" tabindex="-1" /><span>Иванов</span></label><label class="calc-multi-opt"><input type="checkbox" tabindex="-1" /><span>Петров</span></label></div></details></div>
+        </div>
+        <div class="calc-filter-row">
+          <span>Заказ</span>
+          <div class="calc-multi-wrap"><details class="calc-multi" title="Несколько заказов"><summary class="calc-multi-sum calc-filter-input">Все</summary><div class="calc-multi-list"><label class="calc-multi-opt"><input type="checkbox" tabindex="-1" /><span>1042 — Кухня</span></label></div></details></div>
+        </div>
+        <label class="calc-filter-row">
+          <span>Период</span>
+          <select class="calc-filter-input" aria-label="Период">
+            <option value="all">Весь период</option>
+            <option value="today">Сегодня</option>
+            <option value="week">7 дней</option>
+            <option value="month" selected>Этот месяц</option>
+            <option value="year">Этот год</option>
+            <option value="range">Диапазон</option>
+          </select>
+        </label>
+        <div class="calc-filter-row">
+          <span>Оплата заказа</span>
+          <div class="calc-multi-wrap"><details class="calc-multi" title="Несколько фильтров оплаты"><summary class="calc-multi-sum calc-filter-input">Все</summary><div class="calc-multi-list"><label class="calc-multi-opt"><input type="checkbox" tabindex="-1" /><span>С долгом</span></label><label class="calc-multi-opt"><input type="checkbox" tabindex="-1" /><span>Оплаченные</span></label><label class="calc-multi-opt"><input type="checkbox" tabindex="-1" /><span>Этот месяц</span></label><label class="calc-multi-opt"><input type="checkbox" tabindex="-1" /><span>Без цены</span></label></div></details></div>
+        </div>
+        <div class="calc-filter-row">
+          <span>Статус оплаты</span>
+          <div class="calc-multi-wrap"><details class="calc-multi" title="Оплаченные и неоплаченные единицы количества"><summary class="calc-multi-sum calc-filter-input">Все</summary><div class="calc-multi-list"><label class="calc-multi-opt"><input type="checkbox" tabindex="-1" /><span>Оплаченные</span></label><label class="calc-multi-opt"><input type="checkbox" tabindex="-1" /><span>Не оплаченные</span></label></div></details></div>
+        </div>
+        <div class="calc-filter-row">
+          <span>Тип</span>
+          <div class="calc-multi-wrap"><details class="calc-multi" title="Несколько типов"><summary class="calc-multi-sum calc-filter-input">Все</summary><div class="calc-multi-list"><label class="calc-multi-opt"><input type="checkbox" tabindex="-1" /><span>Мебель</span></label></div></details></div>
+        </div>
+        <div class="calc-filter-row">
+          <span>Продукт</span>
+          <div class="calc-multi-wrap"><details class="calc-multi" title="Несколько продуктов"><summary class="calc-multi-sum calc-filter-input">Все</summary><div class="calc-multi-list"><label class="calc-multi-opt"><input type="checkbox" tabindex="-1" /><span>Кухня</span></label></div></details></div>
+        </div>
+        <div class="calc-filter-row">
+          <span>Статус</span>
+          <div class="calc-multi-wrap"><details class="calc-multi" title="Несколько статусов"><summary class="calc-multi-sum calc-filter-input">Все</summary><div class="calc-multi-list"><label class="calc-multi-opt"><input type="checkbox" tabindex="-1" /><span>В работе</span></label></div></details></div>
+        </div>
+      </div>
+      <div class="calc-ports">
+        <div class="calc-row out"><span class="calc-row-name">Заказов</span><b>1</b><i class="calc-port out" title="Заказов"></i></div>
+        <div class="calc-row out"><span class="calc-row-name">Позиций</span><b>2</b><i class="calc-port out" title="Позиций"></i></div>
+        <div class="calc-row out"><span class="calc-row-name">Количество</span><b>2</b><i class="calc-port out" title="Количество"></i></div>
+        <div class="calc-row out"><span class="calc-row-name">К оплате</span><b>27 000</b><i class="calc-port out" title="К оплате"></i></div>
+        <div class="calc-row out"><span class="calc-row-name">Оплачено</span><b>10 000</b><i class="calc-port out" title="Оплачено"></i></div>
+        <div class="calc-row out"><span class="calc-row-name">Долг</span><b>17 000</b><i class="calc-port out" title="Долг"></i></div>
+        <div class="calc-row out"><span class="calc-row-name">Расходы</span><b>0</b><i class="calc-port out" title="Расходы"></i></div>
+        <div class="calc-row out"><span class="calc-row-name">Чистыми</span><b>27 000</b><i class="calc-port out" title="Чистыми"></i></div>
+      </div>
+    </article>
+    <p>Входов нет. Срез на самой карточке: заказчик, заказ, период, оплата заказа, статус оплаты, тип, продукт и статус. «С» и «По» появляются, когда период — «Диапазон». «Статус оплаты» делит количество позиции на оплаченные и неоплаченные единицы. На стенде период «Этот месяц» и одна кухня: две позиции, количество 2, к оплате 27 000, оплачено 10 000, долг 17 000, расходы 0, чистыми 27 000. Если пунктов выбрано больше одного, справа появляется × и сбрасывает выбор.</p>
+  </section>
+
+  <section class="kind" data-kind="dashboard">
+    <h2>Дашборд</h2>
+    <article class="calc-node is-dashboard">
+      <header class="calc-node-h">
+        <span>Дашборд</span>
+        <button type="button" class="calc-mini calc-dash-ports" tabindex="-1" title="Порты метрик">+</button>
+      </header>
+      <div class="calc-filter-fields">
+        <div class="calc-filter-row">
+          <span>Заказчик</span>
+          <div class="calc-multi-wrap"><details class="calc-multi" title="Несколько заказчиков"><summary class="calc-multi-sum calc-filter-input">Все</summary><div class="calc-multi-list"><label class="calc-multi-opt"><input type="checkbox" tabindex="-1" /><span>Иванов</span></label><label class="calc-multi-opt"><input type="checkbox" tabindex="-1" /><span>Петров</span></label></div></details></div>
+        </div>
+        <div class="calc-filter-row">
+          <span>Заказ</span>
+          <div class="calc-multi-wrap"><details class="calc-multi" title="Несколько заказов"><summary class="calc-multi-sum calc-filter-input">Все</summary><div class="calc-multi-list"><label class="calc-multi-opt"><input type="checkbox" tabindex="-1" /><span>1042 — Кухня</span></label></div></details></div>
+        </div>
+        <label class="calc-filter-row">
+          <span>Период</span>
+          <select class="calc-filter-input" aria-label="Период">
+            <option value="all" selected>Весь период</option>
+            <option value="today">Сегодня</option>
+            <option value="week">7 дней</option>
+            <option value="month">Этот месяц</option>
+            <option value="year">Этот год</option>
+            <option value="range">Диапазон</option>
+          </select>
+        </label>
+        <div class="calc-filter-row">
+          <span>Оплата заказа</span>
+          <div class="calc-multi-wrap"><details class="calc-multi" title="Несколько фильтров оплаты"><summary class="calc-multi-sum calc-filter-input">Все</summary><div class="calc-multi-list"><label class="calc-multi-opt"><input type="checkbox" tabindex="-1" /><span>С долгом</span></label><label class="calc-multi-opt"><input type="checkbox" tabindex="-1" /><span>Оплаченные</span></label><label class="calc-multi-opt"><input type="checkbox" tabindex="-1" /><span>Этот месяц</span></label><label class="calc-multi-opt"><input type="checkbox" tabindex="-1" /><span>Без цены</span></label></div></details></div>
+        </div>
+        <div class="calc-filter-row">
+          <span>Тип</span>
+          <div class="calc-multi-wrap"><details class="calc-multi" title="Несколько типов"><summary class="calc-multi-sum calc-filter-input">Все</summary><div class="calc-multi-list"><label class="calc-multi-opt"><input type="checkbox" tabindex="-1" /><span>Мебель</span></label></div></details></div>
+        </div>
+        <div class="calc-filter-row">
+          <span>Продукт</span>
+          <div class="calc-multi-wrap"><details class="calc-multi" title="Несколько продуктов"><summary class="calc-multi-sum calc-filter-input">Все</summary><div class="calc-multi-list"><label class="calc-multi-opt"><input type="checkbox" tabindex="-1" /><span>Кухня</span></label></div></details></div>
+        </div>
+        <div class="calc-filter-row">
+          <span>Статус</span>
+          <div class="calc-multi-wrap"><details class="calc-multi" title="Несколько статусов"><summary class="calc-multi-sum calc-filter-input">Все</summary><div class="calc-multi-list"><label class="calc-multi-opt"><input type="checkbox" tabindex="-1" /><span>В работе</span></label></div></details></div>
+        </div>
+      </div>
+      <div class="calc-ports">
+        <div class="calc-row out"><span class="calc-row-name">Заказов</span><b>1</b><i class="calc-port out" title="Заказов"></i></div>
+        <div class="calc-row out"><span class="calc-row-name">Количество</span><b>2</b><i class="calc-port out" title="Количество"></i></div>
+        <div class="calc-row out"><span class="calc-row-name">К оплате</span><b>27 000</b><i class="calc-port out" title="К оплате"></i></div>
+        <div class="calc-row out"><span class="calc-row-name">Оплачено</span><b>10 000</b><i class="calc-port out" title="Оплачено"></i></div>
+        <div class="calc-row out"><span class="calc-row-name">Долг</span><b>17 000</b><i class="calc-port out" title="Долг"></i></div>
+      </div>
+    </article>
+    <p>Те же срезы, кроме «Статус оплаты»: он есть только у фильтра. Сразу после создания пять выходов: заказы, количество, к оплате, оплачено и долг. Кнопка + или правый клик по выходу добавляет остальные метрики и снимает лишние, если выход не занят связью.</p>
+  </section>
+
+  <section class="kind" data-kind="planner">
+    <h2>Планировщик</h2>
+    <article class="calc-node is-planner">
+      <header class="calc-node-h">
+        <input class="calc-pname calc-planner-name" value="Санузел" maxlength="48" readonly tabindex="-1" title="Имя планировщика" aria-label="Имя планировщика" />
+        <input class="calc-planner-color" type="color" value="#0ea5e9" disabled tabindex="-1" title="Цвет текущей планировки" />
+        <button type="button" class="calc-text-btn" tabindex="-1">Редактор</button>
+      </header>
+      <div class="calc-film calc-film-top">
+        <button type="button" class="calc-film-card is-on" tabindex="-1"><span class="calc-film-name">Планировка 1</span><svg class="calc-film-thumb" style="--film-tone:#0ea5e9" viewBox="0 0 64 64" aria-hidden="true"><path d="M8 14H56V50H8Z"/></svg></button>
+        <button type="button" class="calc-film-card" tabindex="-1"><span class="calc-film-name">Планировка 2</span><svg class="calc-film-thumb" style="--film-tone:#f59e0b" viewBox="0 0 64 64" aria-hidden="true"><path d="M10 18H54V46H10Z"/></svg></button>
+      </div>
+      <div class="calc-node-sub">пол 12 м² · 4 стены · h 2,7 м</div>
+      <div class="calc-ports">
+        <div class="calc-plan-group" style="--planner-color:#0ea5e9">
+          <div class="calc-row out calc-plan-head"><span class="calc-row-name">Планировка 1</span><b class="calc-plan-tag">чертёж</b><i class="calc-port out" data-signal="plan" title="Планировка 1"></i></div>
+          <div class="calc-row out"><span class="calc-row-name">Пол</span><b>12 <small>м²</small></b><i class="calc-port out" title="Пол · 12 м²"></i></div>
+          <div class="calc-row out"><span class="calc-row-name">Стена 1</span><b>10,8 <small>м²</small></b><i class="calc-port out" title="Стена 1 · 10,8 м²"></i></div>
+          <div class="calc-row out"><span class="calc-row-name">3 стены</span><b>29,7 <small>м²</small></b><i class="calc-port out" title="3 стены · 29,7 м²"></i></div>
+        </div>
+        <div class="calc-plan-group" style="--planner-color:#f59e0b">
+          <div class="calc-row out calc-plan-head"><span class="calc-row-name">Планировка 2</span><b class="calc-plan-tag">чертёж</b><i class="calc-port out" data-signal="plan" title="Планировка 2"></i></div>
+          <div class="calc-row out"><span class="calc-row-name">Пол</span><b>12 <small>м²</small></b><i class="calc-port out" title="Пол · 12 м²"></i></div>
+        </div>
+      </div>
+    </article>
+    <p>В шапке ноды остаются имя самого планировщика и цвет текущей планировки. Переключение и создание планировок перенесены в редактор: выпадающий список расположен слева от названия открытой планировки. У каждой свой цвет и свой блок выходов: сверху чертёж, ниже числа этой планировки. Плёнка показывает чертежи подряд. Цвет берётся из палитры по числу планировок и меняется палитрой в шапке для текущей. Выход «Чертёж» уходит только в проёмы, электрику или плитку. Выход «Высота стен» отдаёт высоту в метрах. В примере комната 4×3 м, высота 2,7 м: пол 12 м², стены суммарно 37,8 м². Стена 1 — 4×2,7 = 10,8 м², её включили отдельно. Для каждой стены можно включить «Погонаж»: вместо площади будет выводиться высота стены в метрах; тумблер рядом переключает значение на длину стены. По умолчанию выбрана высота. «3 стены» — сумма трёх стен из четырёх: 29,7 м². Высота стен появляется среди выходов только при включённой галочке «На ноду» в разделе «Параметры». Входы высоты добавляются с самой ноды: первый клик по выходу чертежа создаёт индивидуальный вход для его высоты. Правый клик по выходу предлагает «Высота стены» для этого чертежа и «Глобальная высота стен» над группой «Общий вывод». Глобальная высота применяется ко всем чертежам, индивидуальная имеет приоритет только для своего чертежа. Ручное поле блокируется лишь для чертежей, которым фактически поступает внешнее значение. Развёртка в редакторе строится сама.</p>
+  </section>
+
+  <section class="kind" data-kind="openings">
+    <h2>Проёмы</h2>
+    <article class="calc-node is-openings" style="--planner-color:#0ea5e9;--mark-floor:#0ea5e9;--mark-ceiling:#e90ea5;--mark-wall:#a5e90e">
+      <header class="calc-node-h">
+        <input class="calc-pname calc-planner-name" value="Проёмы" maxlength="48" readonly tabindex="-1" aria-label="Имя проёмов" />
+        <button type="button" class="calc-films-toggle" tabindex="-1" title="Скрыть ленты" aria-label="Скрыть ленты" aria-pressed="true">
+          <svg class="is-show" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="6" width="6" height="12" rx="1.2" stroke="currentColor" stroke-width="1.8"/><rect x="9" y="6" width="6" height="12" rx="1.2" stroke="currentColor" stroke-width="1.8"/><rect x="16" y="6" width="6" height="12" rx="1.2" stroke="currentColor" stroke-width="1.8"/></svg>
+          <svg class="is-hide" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="6" width="6" height="12" rx="1.2" stroke="currentColor" stroke-width="1.8"/><rect x="9" y="6" width="6" height="12" rx="1.2" stroke="currentColor" stroke-width="1.8"/><rect x="16" y="6" width="6" height="12" rx="1.2" stroke="currentColor" stroke-width="1.8"/><path d="M4 20 20 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+        <button type="button" class="calc-text-btn" tabindex="-1">Редактор</button>
+      </header>
+      <div class="calc-node-sub">4 стены · 3 проёма</div>
+      <div class="calc-ports">
+        <div class="calc-plan-group" style="--planner-color:#0ea5e9">
+          <div class="calc-film-label">Кухня</div>
+          <div class="calc-film calc-film-top">
+            <button type="button" class="calc-film-card" tabindex="-1"><span class="calc-film-name">Пол</span><svg class="calc-film-thumb" style="--film-tone:#0ea5e9" viewBox="0 0 64 46" aria-hidden="true"><path d="M8 8H56V38H8Z"/></svg></button>
+            <button type="button" class="calc-film-card" tabindex="-1"><span class="calc-film-name">Потолок</span><svg class="calc-film-thumb is-ceiling" style="--film-tone:#e90ea5" viewBox="0 0 64 46" aria-hidden="true"><path d="M8 8H56V38H8Z"/></svg></button>
+            <button type="button" class="calc-film-card is-on" tabindex="-1"><span class="calc-film-name">Стена 1</span><svg class="calc-film-thumb is-wall" style="--film-tone:#a5e90e" viewBox="0 0 64 46" aria-hidden="true"><rect class="calc-film-wall" x="6" y="8" width="52" height="30"/><rect x="14" y="16" width="10" height="22"/></svg></button>
+          </div>
+          <div class="calc-row in"><i class="calc-port in" data-signal="plan" title="Чертёж"></i><span>Чертёж</span><b class="calc-plan-tag">Кухня</b></div>
+          <div class="calc-row in"><i class="calc-port in" title="Труба 1 · диаметр, мм"></i><span>Труба 1 · диаметр, мм</span><b>110</b></div>
+          <div class="calc-row out"><span class="calc-row-name">Чертёж</span><b class="calc-plan-tag">Кухня</b><i class="calc-port out" data-signal="plan" title="Чертёж"></i></div>
+          <div class="calc-row out"><span class="calc-row-name">Стена 1</span><b>6,4 <small>м²</small></b><i class="calc-port out" title="Стена 1"></i></div>
+        </div>
+        <div class="calc-sec">Общий вывод</div>
+        <div class="calc-row out"><span class="calc-row-name">Двери и окна</span><b>3 <small>шт</small></b><i class="calc-port out" title="Двери и окна"></i></div>
+        <div class="calc-common-rule"></div>
+        <div class="calc-row out"><span class="calc-row-name">Итог</span><b>7 <small>шт</small></b><i class="calc-port out" title="Итог"></i></div>
+      </div>
+    </article>
+    <p>Вход «Чертёж» принимает план. Занятый вход открывает снизу следующий. Над плёнкой — имя планировки, под ней вход и выходы этого чертежа. Кнопка в шапке прячет все ленты. Диаметр трубы пришёл с константы: 110 мм. Выход «Чертёж» — стены уже с вырезами. Внизу, под «Общий вывод», свои итоги, между ними линия из редактора. Встроенные счётчики на карточке выключены, пока их не включат. Цвет пола наследуется от подключённой планировки; потолок и стены получают оттенки со сдвигом по цветовому кругу на 120° и 240° соответственно.</p>
+  </section>
+
+  <section class="kind" data-kind="electrics">
+    <h2>Электрика</h2>
+    <article class="calc-node is-electrics" style="--planner-color:#a78bfa;--mark-floor:#a78bfa;--mark-ceiling:#0ee9a0;--mark-wall:#e90e58">
+      <header class="calc-node-h">
+        <input class="calc-pname calc-planner-name" value="Электрика" maxlength="48" readonly tabindex="-1" aria-label="Имя электрики" />
+        <button type="button" class="calc-films-toggle" tabindex="-1" title="Скрыть ленты" aria-label="Скрыть ленты" aria-pressed="true">
+          <svg class="is-show" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="6" width="6" height="12" rx="1.2" stroke="currentColor" stroke-width="1.8"/><rect x="9" y="6" width="6" height="12" rx="1.2" stroke="currentColor" stroke-width="1.8"/><rect x="16" y="6" width="6" height="12" rx="1.2" stroke="currentColor" stroke-width="1.8"/></svg>
+          <svg class="is-hide" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="6" width="6" height="12" rx="1.2" stroke="currentColor" stroke-width="1.8"/><rect x="9" y="6" width="6" height="12" rx="1.2" stroke="currentColor" stroke-width="1.8"/><rect x="16" y="6" width="6" height="12" rx="1.2" stroke="currentColor" stroke-width="1.8"/><path d="M4 20 20 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+        <button type="button" class="calc-text-btn" tabindex="-1">Редактор</button>
+      </header>
+      <div class="calc-node-sub">4 шт. · 2 рамки</div>
+      <div class="calc-ports">
+        <div class="calc-plan-group" style="--planner-color:#a78bfa">
+          <div class="calc-film-label">Кухня</div>
+          <div class="calc-film calc-film-top">
+            <button type="button" class="calc-film-card" tabindex="-1"><span class="calc-film-name">Пол</span><svg class="calc-film-thumb" style="--film-tone:#a78bfa" viewBox="0 0 64 46" aria-hidden="true"><path d="M8 8H56V38H8Z"/></svg></button>
+            <button type="button" class="calc-film-card is-on" tabindex="-1"><span class="calc-film-name">Потолок</span><svg class="calc-film-thumb is-ceiling" style="--film-tone:#0ee9a0" viewBox="0 0 64 46" aria-hidden="true"><path d="M8 8H56V38H8Z"/></svg></button>
+            <button type="button" class="calc-film-card" tabindex="-1"><span class="calc-film-name">Стена 1</span><svg class="calc-film-thumb is-wall" style="--film-tone:#e90e58" viewBox="0 0 64 46" aria-hidden="true"><rect class="calc-film-wall" x="6" y="8" width="52" height="30"/><rect x="22" y="20" width="16" height="8"/></svg></button>
+          </div>
+          <div class="calc-row in"><i class="calc-port in" data-signal="plan" title="Чертёж"></i><span>Чертёж</span><b class="calc-plan-tag">Кухня</b></div>
+          <div class="calc-row out"><span class="calc-row-name">Выключатель</span><b>1 <small>шт</small></b><i class="calc-port out" title="Выключатель"></i></div>
+          <div class="calc-row out"><span class="calc-row-name">Рамка · 3</span><b>1 <small>шт</small></b><i class="calc-port out" title="Рамка"></i></div>
+        </div>
+        <div class="calc-sec">Общий вывод</div>
+        <div class="calc-row out"><span class="calc-row-name">Итог</span><b>2 <small>шт</small></b><i class="calc-port out" title="Итог"></i></div>
+      </div>
+    </article>
+    <p>Чертёж можно взять у планировщика или у проёмов. Занятый вход открывает снизу следующий. Над плёнкой — имя планировки, под ней вход и счётчики этого чертежа. Кнопка в шапке прячет все ленты. Внизу — «Общий вывод». Цвета наследуются от планировщика: пол — исходный цвет, потолок — сдвиг оттенка на 120°, стены — на 240°.</p>
+  </section>
+
+  <section class="kind" data-kind="tiles">
+    <h2>Плитка</h2>
+    <article class="calc-node is-tiles" style="--planner-color:#d6c4a8;--mark-floor:#d6c4a8;--mark-ceiling:#a8d6c4;--mark-wall:#c4a8d6">
+      <header class="calc-node-h">
+        <input class="calc-pname calc-planner-name" value="Плитка" maxlength="48" readonly tabindex="-1" aria-label="Имя плитки" />
+        <button type="button" class="calc-films-toggle" tabindex="-1" title="Скрыть ленты" aria-label="Скрыть ленты" aria-pressed="true">
+          <svg class="is-show" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="6" width="6" height="12" rx="1.2" stroke="currentColor" stroke-width="1.8"/><rect x="9" y="6" width="6" height="12" rx="1.2" stroke="currentColor" stroke-width="1.8"/><rect x="16" y="6" width="6" height="12" rx="1.2" stroke="currentColor" stroke-width="1.8"/></svg>
+          <svg class="is-hide" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="6" width="6" height="12" rx="1.2" stroke="currentColor" stroke-width="1.8"/><rect x="9" y="6" width="6" height="12" rx="1.2" stroke="currentColor" stroke-width="1.8"/><rect x="16" y="6" width="6" height="12" rx="1.2" stroke="currentColor" stroke-width="1.8"/><path d="M4 20 20 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+        <button type="button" class="calc-text-btn" tabindex="-1">Редактор</button>
+      </header>
+      <div class="calc-node-sub">86 шт.</div>
+      <div class="calc-ports">
+        <div class="calc-plan-group" style="--planner-color:#d6c4a8">
+          <div class="calc-film-label">Кухня</div>
+          <div class="calc-film calc-film-top">
+            <button type="button" class="calc-film-card is-on" tabindex="-1"><span class="calc-film-name">Пол</span><svg class="calc-film-thumb" style="--film-tone:#d6c4a8" viewBox="0 0 64 46" aria-hidden="true"><path d="M8 8H56V38H8Z"/></svg></button>
+            <button type="button" class="calc-film-card" tabindex="-1"><span class="calc-film-name">Стена 1</span><svg class="calc-film-thumb is-wall" style="--film-tone:#c4a8d6" viewBox="0 0 64 46" aria-hidden="true"><rect class="calc-film-wall" x="6" y="8" width="52" height="30"/></svg></button>
+          </div>
+          <div class="calc-row in"><i class="calc-port in" data-signal="plan" title="Чертёж"></i><span>Чертёж</span><b class="calc-plan-tag">Кухня</b></div>
+          <div class="calc-row out"><span class="calc-row-name">Пол · Плитка 1</span><b>34 <small>шт</small></b><i class="calc-port out" title="Пол"></i></div>
+          <div class="calc-row out"><span class="calc-row-name">Плитка 1</span><b>86 <small>шт</small></b><i class="calc-port out" title="Плитка 1"></i></div>
+          <div class="calc-row out"><span class="calc-row-name">Плитка 1 · резка</span><b>14 <small>шт</small></b><i class="calc-port out" title="Резка"></i></div>
+        </div>
+      </div>
+    </article>
+    <p>Чертёж берётся у планировщика или у проёмов и дальше не передаётся. В редакторе задают типы плитки и раскладку каждой поверхности. У прямоугольной плитки есть параметры «Сдвиг» и «Сдвигаемых рядов»; флажок «Не объединять обрезки в пары» запрещает учитывать два подходящих обрезка как одну плитку. Число на ноде — сколько плиток купить, «Резка» — сколько из них придётся резать. Строка типа складывает поверхности и не суммируется с ними повторно.</p>
+  </section>
+
+  <section class="kind" data-kind="group">
+    <h2>Группа</h2>
+    <div class="group-box">
+      <article class="calc-node is-group" style="--group-color:#14b8a6"></article>
+      <div class="calc-group-chrome" style="--group-color:#14b8a6">
+        <header class="calc-node-h calc-group-h">
+          <input class="calc-pname calc-group-name" value="Смета" readonly tabindex="-1" title="Имя группы" />
+          <input class="calc-group-color" type="color" value="#14b8a6" disabled tabindex="-1" title="Цвет группы" />
+        </header>
+        <i class="calc-resize" title="Изменить размер"></i>
+      </div>
+    </div>
+    <p>Рамка, не расчёт. Портов нет, число сквозь неё не идёт. Имя и цвет только чтобы собрать кусок схемы глазами. Ноды внутри едут вместе с рамкой. Клик по «Группа» при выделенных нодах ставит рамку вокруг них. Кнопка ∅ группу не удаляет.</p>
+  </section>
+
+  <section class="kind" data-kind="comment">
+    <h2>Комментарий</h2>
+    <article class="calc-node is-comment">
+      <header class="calc-node-h"><span>Комментарий</span></header>
+      <textarea class="calc-comment" rows="4" readonly tabindex="-1">Монтаж не входит в позиции заказа, поэтому он константой.</textarea>
+    </article>
+    <p>Записка на поле. Портов нет, в сумму не входит. Кнопка ∅ её не удаляет: иначе текст без линий пропал бы при первой же чистке.</p>
+  </section>
+
+  <section class="kind" data-kind="joint">
+    <h2>Точка</h2>
+    <article class="calc-node is-joint">
+      <i class="calc-port in" title="Вход"></i>
+      <i class="calc-grip calc-joint-dot" title="Точка"></i>
+      <i class="calc-port out" title="Выход"></i>
+    </article>
+    <p>Перевалочный пункт линии. Число и чертёж проходят дальше без изменения. Пустая точка принимает любую линию. Пустую точку можно поставить на связь: линия рвётся на вход и выход. Удаление склеивает вход с выходом. Если выходов несколько, первое удаление их подсвечивает: клик оставляет выбранный, повторное удаление — первый.</p>
+  </section>
+
+  <section class="kind" data-kind="bus">
+    <h2>Канал</h2>
+    <article class="calc-node is-bus">
+      <header class="calc-node-h"><span>Канал</span></header>
+      <div class="calc-ports">
+        <div class="calc-row bus">
+          <i class="calc-port in" title="Вход"></i>
+          <span>1 500</span>
+          <i class="calc-port out" title="Выход"></i>
+        </div>
+        <div class="calc-row bus">
+          <i class="calc-port in" data-signal="plan" title="Вход"></i>
+          <span>Чертёж Кухня</span>
+          <i class="calc-port out" data-signal="plan" title="Выход"></i>
+        </div>
+      </div>
+    </article>
+    <p>Пары входа и выхода, до 30. Число и чертёж проходят в ту же пару. Занятая пара открывает следующую снизу. Посередине — число линии или «Чертёж» с названием.</p>
+  </section>
+
+  <section class="kind" data-kind="teleport">
+    <h2>Телепорт</h2>
+    <article class="calc-node is-teleport">
+      <header class="calc-node-h"><input class="calc-pname calc-tele-title" value="Телепорт" readonly tabindex="-1" /></header>
+      <div class="calc-ports">
+        <div class="calc-row tele">
+          <i class="calc-port in" title="Вход"></i>
+          <span class="calc-tele-name">Сумма</span>
+          <button type="button" class="calc-tele-pencil" tabindex="-1" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M9.1 2.9 13.1 6.9 5.6 14.4H1.6v-4z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 4 12 8" stroke="currentColor" stroke-width="1.4"/></svg></button>
+        </div>
+      </div>
+    </article>
+    <p>Один вход. Число и чертёж проходят на выходы. Заголовок правится в шапке, как имя у других нод. Название входа берётся у линии, пока его не изменили карандашом справа. Клик в другое место закрывает поле. Новое имя сразу видно в меню и на выходах. Вход можно перетащить за название и состыковать с другим входом.</p>
+  </section>
+
+  <section class="kind" data-kind="scheme">
+    <h2>Схема</h2>
+    <article class="calc-node is-scheme">
+      <header class="calc-node-h"><span>Смета кухни</span></header>
+      <div class="calc-ports">
+        <div class="calc-row">
+          <span class="calc-row-name">Смета</span>
+          <b>28 500</b>
+          <i class="calc-port out" title="Выход"></i>
+        </div>
+      </div>
+    </article>
+    <p>Это другая схема, поставленная сюда одной карточкой. Выходы — её видимые результаты, по приоритету: меньшее число выше. Число пишется рядом с портом. Чертёж приходит миниатюрой пола, и этот порт стыкуется только с чертежом. Глаз на результате прячет этот выход. Своих входов у ноды нет. Схема не может включить сама себя: такая карточка помечается ошибкой.</p>
+  </section>
+
+  <section class="kind" data-kind="present">
+    <h2>Презентация</h2>
+    <article class="calc-node is-present">
+      <header class="calc-node-h">
+        <span><span class="pres-tool-ico" aria-hidden="true">●</span><span class="pres-tool-name">Итог</span></span>
+      </header>
+      <div class="calc-node-sub">Лист · Метрика</div>
+      <div class="calc-ports">
+        <div class="calc-row in">
+          <i class="calc-port in" title="Значение"></i>
+          <span>Значение</span>
+          <b>28 500</b>
+        </div>
+      </div>
+    </article>
+    <p>Карточка блока со страницы презентации. Входы — порты этого блока: у метрики один, «Значение». Число по линии попадает на холст. Один и тот же вход блока во всём отчёте занимает только одна линия: чужой порт серый, правый клик его освобождает. Заголовок, заметка и отступ сюда не ставятся — у них нет портов.</p>
+  </section>
+  <script>
+    const part = new URLSearchParams(location.search).get("part");
+    if (part) {
+      document.querySelectorAll("section.kind").forEach((el) => {
+        if (el.dataset.kind !== part) el.remove();
+      });
+      document.querySelectorAll("section.kind h2").forEach((el) => el.remove());
+    }
+  </script>
+  <script src="chrome.js"></script>
+  <script src="fit.js"></script>
+</body>
+</html>
