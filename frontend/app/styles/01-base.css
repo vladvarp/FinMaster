@@ -2549,9 +2549,18 @@ html[data-theme="dark"] .line-menu { background: #1b2538; border-color: var(--li
   display: flex;
   flex-direction: column;
   gap: 10px;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-height: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sidebar-core > .file-box {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.sidebar-core > .nav {
+  flex: 0 0 auto;
 }
 .customers-pane {
   display: none;
