@@ -1367,6 +1367,16 @@
     }));
   }
 
+  async function captureMapSnapshot() {
+    const host = document.getElementById("map-browser-host");
+    const api = window.pywebview?.api;
+    if (!host || !api?.map_capture) return;
+    try {
+      const image = await api.map_capture();
+      if (image) host.style.setProperty("--map-snapshot", `url("${image}")`);
+    } catch (_) {}
+  }
+
   function syncMapBrowserVisibility() {
     if (state.view !== "map" || !mapBrowserActive) return;
     const blocked = mapHasBlockingOverlay();
@@ -1374,7 +1384,9 @@
     mapOverlayBlocked = blocked;
     const api = window.pywebview?.api;
     if (blocked) {
-      try { api?.map_hide?.(); } catch (_) {}
+      captureMapSnapshot().finally(() => {
+        try { api?.map_hide?.(); } catch (_) {}
+      });
       return;
     }
     if (!api?.map_open) return;
@@ -1401,7 +1413,9 @@
   function hideMapBrowser() {
     mapBrowserActive = false;
     mapOverlayBlocked = null;
-    try { window.pywebview?.api?.map_hide?.(); } catch (_) {}
+    captureMapSnapshot().finally(() => {
+      try { window.pywebview?.api?.map_hide?.(); } catch (_) {}
+    });
   }
 
   function bindMapBrowser() {
