@@ -1447,11 +1447,55 @@
     });
   }
 
+  function activateMapFromSnapshot(event) {
+    if (state.view !== "map" || !mapBrowserActive || !mapOverlayBlocked) return;
+    const host = document.getElementById("map-browser-host");
+    if (!host?.classList.contains("is-map-frozen")) return;
+    const rect = host.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+
+    document.querySelectorAll(".modal.open").forEach((modal) => modal.click());
+
+    const palette = document.getElementById("palette");
+    palette?.classList.remove("open", "is-min", "is-dock", "is-idle", "is-drag");
+
+    const consolePanel = document.getElementById("net-console");
+    if (consolePanel && !consolePanel.hidden) {
+      document.getElementById("net-console-close")?.click();
+      if (!consolePanel.hidden) consolePanel.hidden = true;
+    }
+
+    const historyPanel = document.getElementById("history-panel");
+    if (historyPanel && !historyPanel.hidden) {
+      historyPanel.hidden = true;
+      document.getElementById("btn-history")?.setAttribute("aria-expanded", "false");
+    }
+
+    document.querySelectorAll('[role="menu"], [role="listbox"], [role="tooltip"], .file-menu').forEach((element) => {
+      element.hidden = true;
+      element.classList.remove("open", "active", "show");
+      element.setAttribute("aria-hidden", "true");
+    });
+
+    mapOverlayBlocked = false;
+    const api = window.pywebview?.api;
+    Promise.resolve(api?.map_open?.()).then(() => {
+      host.classList.remove("is-map-frozen");
+      requestAnimationFrame(updateMapBrowserBounds);
+    }).catch(() => {});
+  }
+
   function bindMapBrowser() {
     const view = document.getElementById("view-map");
     const host = document.getElementById("map-browser-host");
     if (!view || !host || view.dataset.mapBound === "1") return;
     view.dataset.mapBound = "1";
+
+    document.addEventListener("click", activateMapFromSnapshot, true);
 
     if (typeof ResizeObserver === "function") {
       mapResizeObserver = new ResizeObserver(() => requestAnimationFrame(updateMapBrowserBounds));
