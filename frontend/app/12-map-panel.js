@@ -304,8 +304,9 @@
   document.addEventListener("click",e=>{if(!e.target.closest(".map-combo"))document.querySelectorAll(".map-combo-menu").forEach(x=>x.hidden=true)});
   function renderAssignList(){
     const q=$("map-assign-search").value.trim().toLocaleLowerCase("ru");
-    const rows=data.orders.filter(o=>!q||title(o).toLocaleLowerCase("ru").includes(q));
-    $("map-assign-list").innerHTML=rows.length?rows.map(o=>'<label class="map-assign-row"><input type="checkbox" value="'+esc(o.id)+'" '+(assignSelectedIds.has(String(o.id))?'checked':'')+'><span><strong>'+esc(title(o))+'</strong></span></label>').join(""):'<div class="empty">Нет заказов в отчёте</div>';
+    const addressedIds=new Set(data.map_addresses.flatMap(x=>orderIds(x)));
+    const rows=data.orders.filter(o=>!addressedIds.has(String(o.id))&&(!q||title(o).toLocaleLowerCase("ru").includes(q)));
+    $("map-assign-list").innerHTML=rows.length?rows.map(o=>'<label class="map-assign-row"><input type="checkbox" value="'+esc(o.id)+'" '+(assignSelectedIds.has(String(o.id))?'checked':'')+'><span><strong>'+esc(title(o))+'</strong></span></label>').join(""):'<div class="empty">Нет заказов без назначенного адреса</div>';
   }
   function closeAssignModal(){$("map-assign-backdrop").hidden=true}
   function openAssignModal(marker){
