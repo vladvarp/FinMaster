@@ -4121,3 +4121,48 @@ body.map-panel-resizing { cursor:col-resize!important; user-select:none!importan
   .map-side-panel { flex-basis: min(var(--map-side-width, 358px), 48vw); }
   .map-side-panel.is-collapsed { flex-basis:30px; }
 }
+
+/* Карточки адресов и маршрутов */
+.map-side-panel .map-custom-row,
+.map-side-panel .map-saved-route {
+  display:flex; flex-wrap:wrap; align-items:center; gap:6px;
+  box-sizing:border-box; width:100%; min-width:0; max-width:100%;
+  padding:9px; border:1px solid var(--line); border-radius:11px;
+  background:var(--card); box-shadow:0 2px 7px rgba(0,0,0,.07);
+}
+.map-side-panel .map-custom-row .map-custom-open,
+.map-side-panel .map-saved-route .map-saved-route-open {
+  display:flex; flex:1 1 100%; flex-direction:column; align-items:flex-start;
+  gap:4px; min-width:0; padding:8px 9px; border:1px solid var(--line);
+  border-radius:8px; background:var(--bg-2); color:var(--ink);
+  text-align:left; cursor:pointer;
+}
+.map-side-panel .map-custom-open strong,
+.map-side-panel .map-saved-route-open strong {font-size:12px;overflow-wrap:anywhere}
+.map-side-panel .map-custom-open small,
+.map-side-panel .map-saved-route-open small {font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.map-side-panel .map-custom-route-actions,
+.map-side-panel .map-saved-route-actions {display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-width:0}
+.map-side-panel .map-folder-tools {display:flex;flex-wrap:nowrap;align-items:center;gap:7px;min-width:0}
+.map-side-panel .map-folder-filter {flex:1 1 auto;min-width:0;width:auto}
+.map-side-panel .map-folder-add-btn {flex:0 0 34px;width:34px;height:34px;min-width:34px;padding:0;font-size:19px;line-height:1}
+.map-side-panel .map-folder-menu {z-index:500;max-width:min(270px,calc(100vw - 24px))}
+.map-side-panel .map-folder-option {display:flex;align-items:center;gap:5px;min-width:0}
+.map-side-panel .map-folder-choice {display:flex;flex:1;align-items:center;gap:7px;min-width:0;padding:8px;border:0;border-radius:7px;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.map-side-panel .map-folder-choice span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.map-side-panel .map-folder-choice:hover,.map-side-panel .map-folder-choice.is-selected {background:var(--bg-2)}
+.map-side-panel .map-folder-option-actions {display:flex;flex:0 0 auto;gap:3px}
+.map-side-panel .map-folder-option-actions button {width:27px;height:27px;padding:0;border:1px solid var(--line);border-radius:7px;background:var(--bg-2);color:var(--ink);cursor:pointer}
+.map-side-panel .map-route-builder {display:grid;gap:9px;margin:10px 12px 12px;padding:11px;border:1px solid var(--line);border-radius:11px;background:var(--bg-2)}
+.map-side-panel .map-route-builder>strong {font-size:13px;line-height:1.3}
+.map-side-panel .map-route-builder .field {gap:5px;margin:0}
+.map-side-panel .map-route-builder .map-combo-trigger {min-height:36px;padding:8px 10px}
+.map-side-panel .map-route-builder .map-route-actions {gap:6px}
+.map-side-panel .map-route-builder .map-route-actions .btn {min-height:34px}
+.map-side-panel .map-route-builder .map-route-save {min-height:34px;margin:0}
+.map-panel-resizing,.map-panel-resizing * {cursor:col-resize!important;user-select:none!important}
+.map-side-resize {position:absolute;z-index:30;top:0;bottom:0;left:0;width:6px;cursor:col-resize;touch-action:none}
+.map-side-resize:hover {background:var(--accent-2);opacity:.45}
+.map-side-panel {position:relative}
+.map-side-panel .map-side-rail {margin-left:6px}
+.order-card.map-order-focus {outline:2px solid var(--accent-2);outline-offset:3px;transition:outline-color .3s ease}

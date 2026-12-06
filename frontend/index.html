@@ -927,6 +927,7 @@
             <div class="map-browser-host" id="map-browser-host"></div>
           </div>
           <aside class="map-side-panel" id="map-side-panel">
+            <div class="map-side-resize" id="map-side-resize" role="separator" aria-orientation="vertical" aria-label="Изменить ширину панели"></div>
             <button class="map-side-rail" id="map-side-toggle" type="button" title="Свернуть панель" aria-label="Свернуть панель">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 3v4M12 10v4M12 17v4" />
@@ -950,7 +951,7 @@
                   </section>
                   <section class="map-side-section" data-map-panel="addresses" hidden>
                     <div class="map-side-section-head"><strong>Мои адреса</strong><button class="btn small primary" id="map-save-custom" disabled>＋ Сохранить метку</button></div>
-                    <div class="map-folder-tools"><div id="map-custom-folder-filter" class="map-folder-filter"></div><button class="btn small" id="map-folder-add">＋ Папка</button></div>
+                    <div class="map-folder-tools"><div id="map-custom-folder-filter" class="map-folder-filter"></div><button class="btn small map-folder-add-btn" id="map-folder-add" type="button" aria-label="Создать папку" title="Создать папку">＋</button></div>
                     <div class="map-custom-addresses" id="map-custom-addresses"></div>
                   </section>
                   <section class="map-side-section map-route-builder">
@@ -962,7 +963,7 @@
                   </section>
                   <section class="map-side-section">
                     <div class="map-side-section-head"><strong>Сохранённые маршруты</strong><span class="hint" id="map-routes-count">0</span></div>
-                    <div class="map-folder-tools"><div id="map-route-folder-filter" class="map-folder-filter"></div><button class="btn small" id="map-route-folder-add" type="button">＋ Папка</button></div>
+                    <div class="map-folder-tools"><div id="map-route-folder-filter" class="map-folder-filter"></div><button class="btn small map-folder-add-btn" id="map-route-folder-add" type="button" aria-label="Создать папку маршрутов" title="Создать папку маршрутов">＋</button></div>
                     <div class="map-saved-routes" id="map-saved-routes"><div class="empty">Пока нет сохранённых маршрутов</div></div>
                   </section>
             </div>

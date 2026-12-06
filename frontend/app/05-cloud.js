@@ -1363,6 +1363,7 @@
 
     const selectors = [
       ".ui-tip.is-on",
+      ".map-folder-menu:not([hidden])",
       ".modal.open",
       "#palette.open:not(.is-min):not(.is-dock)",
       "#net-console:not([hidden])",
@@ -1375,7 +1376,8 @@
     ];
 
     return selectors.some((selector) => [...document.querySelectorAll(selector)].some((element) => {
-      if (element === host || host.contains(element) || element.closest("#map-side-panel")) return false;
+      const isFolderMenu = element.matches(".map-folder-menu");
+      if (element === host || host.contains(element) || (element.closest("#map-side-panel") && !isFolderMenu)) return false;
       if (!element.getClientRects().length) return false;
 
       let current = element;
