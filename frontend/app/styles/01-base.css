@@ -3852,33 +3852,48 @@ html[data-theme="dark"] #view-orders > .toolbar { box-shadow: 0 10px 24px rgba(0
 .forecast-zero-toggle[hidden] { display: none; }
 
 
-/* Область нативного браузера 2ГИС */
+/* Встроенный WebView2 карты */
 .map-view.active {
   position: relative;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   background: #fff;
 }
-.map-browser-placeholder {
+.map-browser-toolbar {
   display: flex;
+  align-items: center;
+  flex: 0 0 42px;
+  gap: 6px;
+  min-width: 0;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+  z-index: 1;
+}
+.map-browser-toolbar .btn {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 30px;
+  padding: 0;
+  font-size: 15px;
+}
+.map-browser-toolbar input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
+.map-browser-toolbar #map-go { flex: 0 0 auto; width: auto; padding: 0 12px; }
+.map-browser-host {
   flex: 1 1 auto;
   min-height: 0;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  gap: 10px;
-  color: var(--muted);
-  text-align: center;
+  width: 100%;
   background: #fff;
-}
-.map-browser-placeholder-title {
-  color: var(--text);
-  font-size: 22px;
-  font-weight: 700;
-}
-.map-browser-placeholder a {
-  color: var(--accent);
-  text-decoration: none;
-}
-.map-browser-placeholder a:hover {
-  text-decoration: underline;
 }

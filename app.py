@@ -72,131 +72,205 @@ class DesktopBridge:
         return ngrok_process_running()
 
     def map_open(self) -> bool:
-        return _show_map_window()
+        return _show_map_control()
 
     def map_hide(self) -> None:
-        _hide_map_window()
+        _hide_map_control()
 
     def map_bounds(self, left: float, top: float, width: float, height: float, scale: float = 1.0) -> bool:
-        return _set_map_window_bounds(left, top, width, height, scale)
+        return _set_map_control_bounds(left, top, width, height, scale)
+
+    def map_navigate(self, url: str) -> bool:
+        return _navigate_map(url)
+
+    def map_get_url(self) -> str:
+        return _map_current_url()
+
+    def map_back(self) -> bool:
+        return _map_history("back")
+
+    def map_forward(self) -> bool:
+        return _map_history("forward")
+
+    def map_reload(self) -> bool:
+        return _map_history("reload")
 
 
 WINDOW = None
 GUIDE_WINDOW = None
-MAP_WINDOW = None
-MAP_ATTACHED = False
+MAP_CONTROL = None
+MAP_READY = False
+MAP_PENDING_URL = "https://2gis.ru"
 MAP_BOUNDS = (0.0, 0.0, 1.0, 1.0, 1.0)
 WINDOW_FULLSCREEN = False
 
-def _native_window_handle(window) -> int:
-    handle = window.native.Handle
-    return int(handle.ToInt64()) if hasattr(handle, "ToInt64") else int(handle)
+
+def _map_ui_call(callback):
+    """Выполняет операции WinForms на UI-потоке главного окна."""
+    if WINDOW is None:
+        return None
+    try:
+        from System import Action
+        form = WINDOW.native
+        result = []
+        def run():
+            result.append(callback())
+        form.Invoke(Action(run))
+        return result[0] if result else None
+    except Exception:
+        return None
 
 
-def _position_map_window() -> bool:
-    if sys.platform != "win32" or MAP_WINDOW is None or not MAP_ATTACHED:
+def _create_map_control() -> bool:
+    global MAP_CONTROL, MAP_READY
+    if sys.platform != "win32" or WINDOW is None:
+        return False
+    if MAP_CONTROL is not None:
+        return True
+
+    def create():
+        global MAP_CONTROL, MAP_READY
+        import webview.platforms.edgechromium
+        from Microsoft.Web.WebView2.WinForms import WebView2
+        from System.Drawing import Rectangle
+        form = WINDOW.native
+        control = WebView2()
+        control.Visible = False
+        control.Bounds = Rectangle(0, 0, 1, 1)
+        form.Controls.Add(control)
+        control.BringToFront()
+        MAP_CONTROL = control
+        MAP_READY = False
+
+        def initialized(sender, args):
+            global MAP_READY
+            if not args.IsSuccess:
+                MAP_READY = False
+                return
+            MAP_READY = True
+            try:
+                sender.CoreWebView2.Navigate(MAP_PENDING_URL)
+            except Exception:
+                pass
+
+        control.CoreWebView2InitializationCompleted += initialized
+        control.EnsureCoreWebView2Async(None)
+        return True
+
+    return bool(_map_ui_call(create))
+
+
+def _position_map_control_ui() -> bool:
+    if MAP_CONTROL is None:
         return False
     try:
-        hwnd = _native_window_handle(MAP_WINDOW)
+        from System.Drawing import Rectangle
         left, top, width, height, scale = MAP_BOUNDS
-        user32 = ctypes.windll.user32
-        flags = 0x0004 | 0x0010
-        return bool(user32.SetWindowPos(
-            ctypes.c_void_p(hwnd), ctypes.c_void_p(0),
+        MAP_CONTROL.Bounds = Rectangle(
             round(left * scale), round(top * scale),
             max(1, round(width * scale)), max(1, round(height * scale)),
-            flags,
-        ))
+        )
+        return True
     except Exception:
         return False
 
 
-def _attach_map_window(window) -> None:
-    global MAP_ATTACHED
-    if sys.platform != "win32" or WINDOW is None:
-        return
-    try:
-        parent = _native_window_handle(WINDOW)
-        child = _native_window_handle(window)
-        user32 = ctypes.windll.user32
-        get_long = getattr(user32, "GetWindowLongPtrW", user32.GetWindowLongW)
-        set_long = getattr(user32, "SetWindowLongPtrW", user32.SetWindowLongW)
-        get_long.restype = ctypes.c_ssize_t
-        get_long.argtypes = [ctypes.c_void_p, ctypes.c_int]
-        set_long.restype = ctypes.c_ssize_t
-        set_long.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_ssize_t]
-        user32.SetParent.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
-        user32.SetParent.restype = ctypes.c_void_p
-        user32.SetParent(ctypes.c_void_p(child), ctypes.c_void_p(parent))
-        style = get_long(ctypes.c_void_p(child), -16)
-        style = (style & ~0x80000000) | 0x40000000 | 0x04000000
-        set_long(ctypes.c_void_p(child), -16, style)
-        MAP_ATTACHED = True
-        _position_map_window()
-    except Exception:
-        MAP_ATTACHED = False
-
-
-def _show_map_window() -> bool:
-    global MAP_WINDOW
-    if sys.platform != "win32" or WINDOW is None:
+def _show_map_control() -> bool:
+    if not _create_map_control():
         return False
-    try:
-        if MAP_WINDOW is None:
-            import webview
-            child = webview.create_window(
-                "2ГИС", "https://2gis.ru",
-                width=900, height=650, hidden=True,
-                frameless=True, easy_drag=False, focus=True,
-                shadow=False, background_color="#ffffff",
-            )
-            MAP_WINDOW = child
-            child.events.before_show += lambda: _attach_map_window(child)
-            child.events.closed += lambda: _reset_map_window()
-            child.show()
-        else:
-            MAP_WINDOW.show()
-            _position_map_window()
-        return MAP_ATTACHED
-    except Exception:
-        return False
+    def show():
+        if MAP_CONTROL is None:
+            return False
+        MAP_CONTROL.Visible = True
+        MAP_CONTROL.BringToFront()
+        _position_map_control_ui()
+        return True
+    return bool(_map_ui_call(show))
 
 
-def _hide_map_window() -> None:
-    if MAP_WINDOW is not None:
-        try:
-            MAP_WINDOW.hide()
-        except Exception:
-            pass
+def _hide_map_control() -> None:
+    _map_ui_call(lambda: setattr(MAP_CONTROL, "Visible", False) if MAP_CONTROL is not None else None)
 
 
-def _set_map_window_bounds(left: float, top: float, width: float, height: float, scale: float = 1.0) -> bool:
+def _set_map_control_bounds(left: float, top: float, width: float, height: float, scale: float = 1.0) -> bool:
     global MAP_BOUNDS
     try:
         MAP_BOUNDS = (
             float(left), float(top), max(1.0, float(width)),
             max(1.0, float(height)), max(0.5, min(4.0, float(scale))),
         )
-        return _position_map_window()
     except (TypeError, ValueError):
         return False
+    return bool(_map_ui_call(_position_map_control_ui))
 
 
-def _reset_map_window() -> None:
-    global MAP_WINDOW, MAP_ATTACHED
-    MAP_WINDOW = None
-    MAP_ATTACHED = False
+def _normalize_map_url(value: str) -> str:
+    raw = str(value or "").strip()
+    if not raw:
+        raise ValueError("Введите URL-адрес.")
+    if "://" not in raw:
+        raw = "https://" + raw
+    parsed = urllib.parse.urlsplit(raw)
+    if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
+        raise ValueError("Поддерживаются только HTTP- и HTTPS-адреса.")
+    return raw
+
+
+def _navigate_map(url: str) -> bool:
+    global MAP_PENDING_URL
+    try:
+        MAP_PENDING_URL = _normalize_map_url(url)
+    except ValueError:
+        return False
+    if not _create_map_control():
+        return False
+    def navigate():
+        if MAP_CONTROL is None:
+            return False
+        if MAP_READY and MAP_CONTROL.CoreWebView2:
+            MAP_CONTROL.CoreWebView2.Navigate(MAP_PENDING_URL)
+        return True
+    return bool(_map_ui_call(navigate))
+
+
+def _map_current_url() -> str:
+    def read():
+        if MAP_CONTROL is None or not MAP_READY:
+            return MAP_PENDING_URL
+        try:
+            return str(MAP_CONTROL.Source.AbsoluteUri)
+        except Exception:
+            return MAP_PENDING_URL
+    return str(_map_ui_call(read) or MAP_PENDING_URL)
+
+
+def _map_history(action: str) -> bool:
+    def run():
+        if MAP_CONTROL is None or not MAP_READY or MAP_CONTROL.CoreWebView2 is None:
+            return False
+        core = MAP_CONTROL.CoreWebView2
+        if action == "back" and core.CanGoBack:
+            core.GoBack()
+        elif action == "forward" and core.CanGoForward:
+            core.GoForward()
+        elif action == "reload":
+            core.Reload()
+        return True
+    return bool(_map_ui_call(run))
 
 
 def _destroy_map_window() -> None:
-    global MAP_WINDOW
-    window = MAP_WINDOW
-    MAP_WINDOW = None
-    if window is not None:
+    global MAP_CONTROL, MAP_READY
+    control = MAP_CONTROL
+    MAP_CONTROL = None
+    MAP_READY = False
+    if control is not None:
         try:
-            window.destroy()
+            control.Dispose()
         except Exception:
             pass
+
+
 FORCE_CLOSE = False
 DIRTY = False
 DICT_DIRTY = False

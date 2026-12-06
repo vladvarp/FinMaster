@@ -1345,14 +1345,39 @@
   const VIEW_SCROLL = new Set(["dashboard", "orders", "analytics", "cashflow", "forecast", "vault", "customers", "map", "catalogs"]);
   const viewScroll = {};
   let mapResizeObserver = null;
+  let mapUrlTimer = null;
 
   function updateMapBrowserBounds() {
     if (state.view !== "map") return;
     const api = window.pywebview?.api;
-    const view = document.getElementById("view-map");
-    if (!api?.map_bounds || !view) return;
-    const rect = view.getBoundingClientRect();
+    const host = document.getElementById("map-browser-host");
+    if (!api?.map_bounds || !host) return;
+    const rect = host.getBoundingClientRect();
     api.map_bounds(rect.left, rect.top, rect.width, rect.height, window.devicePixelRatio || 1);
+  }
+
+  async function refreshMapUrl() {
+    if (state.view !== "map") return;
+    const input = document.getElementById("map-url");
+    const api = window.pywebview?.api;
+    if (!input || input === document.activeElement || !api?.map_get_url) return;
+    try {
+      const url = await api.map_get_url();
+      if (url) input.value = url;
+    } catch (_) {}
+  }
+
+  async function navigateMap() {
+    const input = document.getElementById("map-url");
+    const api = window.pywebview?.api;
+    if (!input || !api?.map_navigate) return;
+    const ok = await api.map_navigate(input.value);
+    if (!ok) {
+      if (typeof toast === "function") toast("Не удалось открыть этот URL.");
+      return;
+    }
+    input.blur();
+    requestAnimationFrame(updateMapBrowserBounds);
   }
 
   function showMapBrowser() {
@@ -1360,11 +1385,17 @@
     if (!api?.map_open) return;
     Promise.resolve(api.map_open())
       .then(() => requestAnimationFrame(updateMapBrowserBounds))
+      .then(refreshMapUrl)
       .catch(() => {});
+    if (!mapUrlTimer) mapUrlTimer = window.setInterval(refreshMapUrl, 700);
   }
 
   function hideMapBrowser() {
     try { window.pywebview?.api?.map_hide?.(); } catch (_) {}
+    if (mapUrlTimer) {
+      window.clearInterval(mapUrlTimer);
+      mapUrlTimer = null;
+    }
   }
 
   function bindMapBrowser() {
@@ -1375,6 +1406,14 @@
       mapResizeObserver.observe(view);
     }
     window.addEventListener("resize", () => requestAnimationFrame(updateMapBrowserBounds));
+    const input = document.getElementById("map-url");
+    document.getElementById("map-go")?.addEventListener("click", navigateMap);
+    input?.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") navigateMap();
+    });
+    document.getElementById("map-back")?.addEventListener("click", () => window.pywebview?.api?.map_back?.());
+    document.getElementById("map-forward")?.addEventListener("click", () => window.pywebview?.api?.map_forward?.());
+    document.getElementById("map-reload")?.addEventListener("click", () => window.pywebview?.api?.map_reload?.());
   }
 
   function setView(name) {

@@ -923,11 +923,14 @@
         </div>
 
         <div class="view map-view" id="view-map">
-          <div class="map-browser-placeholder">
-            <div class="map-browser-placeholder-title">2ГИС</div>
-            <div>Карта загружается в браузерной области приложения.</div>
-            <a href="https://2gis.ru" target="_blank" rel="noopener noreferrer">Открыть 2ГИС в отдельном браузере</a>
+          <div class="map-browser-toolbar">
+            <button class="btn small" type="button" id="map-back" title="Назад" aria-label="Назад">←</button>
+            <button class="btn small" type="button" id="map-forward" title="Вперёд" aria-label="Вперёд">→</button>
+            <button class="btn small" type="button" id="map-reload" title="Обновить" aria-label="Обновить">↻</button>
+            <input id="map-url" type="text" inputmode="url" autocomplete="off" spellcheck="false" value="https://2gis.ru" aria-label="Адрес страницы" />
+            <button class="btn small primary" type="button" id="map-go">Открыть</button>
           </div>
+          <div class="map-browser-host" id="map-browser-host"></div>
         </div>
       </section>
     </main>
