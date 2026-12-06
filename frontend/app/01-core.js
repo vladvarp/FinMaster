@@ -1399,6 +1399,76 @@
     return `${left}${link?.fromPort ? `:${link.fromPort}` : ""} → ${right}${link?.toPort ? `:${link.toPort}` : ""}`;
   }
 
+  function calcNodeType(value) {
+    const labels = {
+      order: "заказ", math: "математика", formula: "формула", percent: "процент",
+      const: "константа", result: "общий вывод", scheme: "схема", group: "группа",
+      filter: "фильтр", dashboard: "панель", planner: "планировщик", openings: "проёмы",
+      electrics: "электрика", tiles: "плитка", present: "презентация", comment: "комментарий",
+      joint: "соединение", bus: "шина", teleport: "переход", teleout: "выход"
+    };
+    return labels[value] || String(value || "узел");
+  }
+
+  function calcNodeFieldLabel(key) {
+    const labels = {
+      type: "тип узла", name: "название", expr: "формула", orderId: "заказ",
+      blueprintId: "схема", text: "текст", note: "заметка", op: "операция",
+      value: "значение", priority: "приоритет", visible: "видимость", height: "высота стен",
+      color: "цвет", points: "точки планировки", outs: "выходы планировщика",
+      heightOut: "вывод высоты", layouts: "чертежи", layoutId: "активный чертёж",
+      commons: "общие выводы", commonInputs: "общие входы", feeds: "входы",
+      holes: "проёмы", owns: "группы проёмов", fixtures: "элементы электрики",
+      tiles: "плитки", lays: "раскладка плитки", outOn: "настройки выходов",
+      openFields: "поля фильтра", openTypes: "типы фильтра", openTypeFields: "поля типов",
+      openPorts: "выходы панели", counterNames: "названия счётчиков", filmsOff: "миниатюры"
+    };
+    if (labels[key]) return labels[key];
+    return String(key || "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ");
+  }
+
+  function calcNodeValue(value, key, node) {
+    if (value == null || value === "") return "—";
+    if (typeof value === "boolean") return value ? "вкл" : "выкл";
+    if (Array.isArray(value)) {
+      const count = value.length;
+      if (!count) return "нет";
+      const units = key === "holes" ? "проём." : key === "fixtures" ? "элем." : key === "tiles" ? "плит." : key === "layouts" ? "чертеж." : key === "points" ? "точ." : key === "feeds" ? "вход." : key === "commons" ? "вывод." : key === "lays" ? "участк." : "элем.";
+      const describe = (item) => {
+        if (!item || typeof item !== "object") return String(item);
+        const surface = ({ wall: "стена", floor: "пол", ceiling: "потолок" })[item.surface] || "";
+        if (key === "fixtures") {
+          const kind = item.kind === "light" ? (item.lightName || "светильник") : "розетка";
+          const size = item.lw && item.ll ? ` ${item.lw}×${item.ll} м` : "";
+          const position = item.along != null || item.rise != null ? ` · ${item.along ?? 0}, ${item.rise ?? 0}` : "";
+          const cells = Array.isArray(item.cells) && item.cells.length > 1 ? ` · ${item.cells.length} секц.` : "";
+          return [item.name || kind, surface, size, position, cells].filter(Boolean).join(" · ");
+        }
+        if (key === "holes") return [item.name || (item.shape === "circle" ? "круглый проём" : "проём"), surface, item.w && item.h ? `${item.w}×${item.h} м` : "", item.x != null || item.y != null ? `x ${item.x ?? 0}, y ${item.y ?? 0}` : ""].filter(Boolean).join(" · ");
+        if (key === "tiles") return [item.name || "Плитка", item.pattern, item.w && item.h ? `${item.w}×${item.h} м` : "", item.gap != null ? `шов ${item.gap} м` : ""].filter(Boolean).join(" · ");
+        if (key === "lays") return [surface, item.wallId ? "участок стены" : "", item.tileId ? "плитка назначена" : "без плитки", item.left != null ? `смещение ${item.left}` : "", item.dir != null ? `поворот ${item.dir}°` : ""].filter(Boolean).join(" · ");
+        return String(item.name || item.title || item.label || item.id || "элемент");
+      };
+      const details = value.slice(0, 3).map(describe).filter(Boolean);
+      return `${count} ${units}${details.length ? `: ${details.join("; ")}${count > 3 ? "; …" : ""}` : ""}`;
+    }
+    if (typeof value === "object") {
+      if (key === "outOn") return "настройки выходов изменены";
+      if (key === "commonInputs") return "общие входы изменены";
+      if (key === "openFields" || key === "openTypes" || key === "openTypeFields") return "настройки фильтра изменены";
+      if (key === "counterNames") return "названия счётчиков изменены";
+      const entries = Object.entries(value);
+      if (!entries.length) return "пусто";
+      const preview = entries.slice(0, 3).map(([name, item]) => `${name}: ${typeof item === "boolean" ? (item ? "да" : "нет") : typeof item === "object" ? "набор данных" : String(item)}`);
+      return `${entries.length} параметр(а): ${preview.join(", ")}${entries.length > 3 ? "…" : ""}`;
+    }
+    if (key === "type") return calcNodeType(value);
+    if (key === "op") return ({ "+": "сложение", "-": "вычитание", "*": "умножение", "/": "деление", "%": "остаток" })[value] || String(value);
+    if (key === "visible" || key === "heightOut" || key === "filmsOff") return value ? "вкл" : "выкл";
+    if (key === "color" && /^#[0-9a-f]{3,8}$/i.test(String(value))) return String(value).toUpperCase();
+    return diffShow(value);
+  }
+
   function diffBlueprint(rows, was, now) {
     const place = `Калькулятор · «${String(was?.name || now?.name || "Схема").trim() || "Схема"}»`;
     if ((was?.name || "") !== (now?.name || "")) diffPush(rows, `${place} · имя`, was?.name, now?.name);
@@ -1406,7 +1476,6 @@
     if (view(was) !== view(now)) diffPush(rows, `${place} · вид`, view(was), view(now));
     const nodeId = (node, index) => String(node?.id || "") || `#${index}`;
     const skip = new Set(["id", "x", "y"]);
-    const labels = { type: "тип", name: "имя", expr: "формула", orderId: "заказ", blueprintId: "схема", text: "текст" };
     walkById(
       was?.nodes,
       now?.nodes,
@@ -1419,11 +1488,11 @@
         const keys = new Set([...Object.keys(left || {}), ...Object.keys(right || {})]);
         keys.forEach((key) => {
           if (skip.has(key) || diffSame(left?.[key], right?.[key])) return;
-          diffPush(rows, `${spot} · ${labels[key] || key}`, left?.[key], right?.[key]);
+          diffPush(rows, `${spot} · ${calcNodeFieldLabel(key)}`, calcNodeValue(left?.[key], key, left), calcNodeValue(right?.[key], key, right));
         });
       },
-      (left) => diffPush(rows, `${place} · узел`, nodeTag(left), "—"),
-      (right) => diffPush(rows, `${place} · узел`, "—", nodeTag(right))
+      (left) => diffPush(rows, `${place} · узел`, `${calcNodeType(left.type)} «${nodeTag(left)}»`, "—"),
+      (right) => diffPush(rows, `${place} · узел`, "—", `${calcNodeType(right.type)} «${nodeTag(right)}»`)
     );
     const byWas = new Map((was?.nodes || []).map((node) => [node.id, node]));
     const byNow = new Map((now?.nodes || []).map((node) => [node.id, node]));
@@ -1606,6 +1675,95 @@
     );
   }
 
+  function mapOrderNames(ids, doc) {
+    const wanted = Array.isArray(ids) ? ids.map(String) : ids == null ? [] : [String(ids)];
+    const orders = Array.isArray(doc?.orders) ? doc.orders : [];
+    return wanted.map((id) => {
+      const order = orders.find((item) => String(item?.id) === id);
+      return order ? orderTag(order) : "";
+    }).filter(Boolean).join(", ") || "—";
+  }
+
+  function mapFolderName(id, folders) {
+    const folder = (Array.isArray(folders) ? folders : []).find((item) => String(item?.id) === String(id || "default"));
+    return folder?.name || "Без папки";
+  }
+
+  function mapPointText(item) {
+    const city = String(item?.city || "").replace(/-/g, " ").trim();
+    const coords = Number.isFinite(Number(item?.lat)) && Number.isFinite(Number(item?.lon))
+      ? `${Number(item.lat).toFixed(5)}, ${Number(item.lon).toFixed(5)}`
+      : "";
+    return [city, coords].filter(Boolean).join(" · ") || "адрес без координат";
+  }
+
+  function diffMapData(rows, before, after) {
+    const addressFields = (item, doc) => ({
+      name: item?.group_name || "Группа заказов",
+      city: String(item?.city || "").replace(/-/g, " "),
+      point: Number.isFinite(Number(item?.lat)) && Number.isFinite(Number(item?.lon)) ? `${Number(item.lat).toFixed(5)}, ${Number(item.lon).toFixed(5)}` : "координаты не указаны",
+      marker: item?.geo_id ? `метка 2ГИС · ${item.geo_id}` : "без ID метки",
+      orders: mapOrderNames(item?.order_ids || item?.order_id, doc),
+    });
+    const customFields = (item, doc) => ({
+      name: item?.name || "Без названия",
+      city: String(item?.city || "").replace(/-/g, " "),
+      point: Number.isFinite(Number(item?.lat)) && Number.isFinite(Number(item?.lon)) ? `${Number(item.lat).toFixed(5)}, ${Number(item.lon).toFixed(5)}` : "координаты не указаны",
+      marker: item?.geo_id ? `метка 2ГИС · ${item.geo_id}` : "без ID метки",
+      folder: mapFolderName(item?.folder_id, doc?.map_address_folders),
+    });
+    const customerFields = (item) => ({
+      name: item?.customer_name || "Заказчик",
+      city: String(item?.city || "").replace(/-/g, " "),
+      point: Number.isFinite(Number(item?.lat)) && Number.isFinite(Number(item?.lon)) ? `${Number(item.lat).toFixed(5)}, ${Number(item.lon).toFixed(5)}` : "координаты не указаны",
+      marker: item?.geo_id ? `метка 2ГИС · ${item.geo_id}` : "без ID метки",
+    });
+    const routeFields = (item, doc) => ({
+      name: item?.name || "Маршрут",
+      description: item?.description || "Сохранённый маршрут",
+      from: mapOrderNames(item?.from_order_id, doc),
+      to: mapOrderNames(item?.to_order_id, doc),
+      folder: mapFolderName(item?.folder_id, doc?.map_route_folders),
+    });
+    const folderFields = (item) => ({ name: item?.name || "Без названия" });
+    const compare = (key, label, left, right, getFields, idOf) => {
+      walkById(
+        left,
+        right,
+        idOf || ((item, index) => String(item?.id || "") || `#${index}`),
+        (was, now) => {
+          const a = getFields(was, before);
+          const b = getFields(now, after);
+          const names = ["name", "city", "point", "marker", "orders", "description", "from", "to", "folder"];
+          names.forEach((field) => {
+            if (diffSame(a[field], b[field])) return;
+            const fieldLabels = { name: "название", city: "город", point: "местоположение", marker: "метка", orders: "заказы", description: "описание", from: "откуда", to: "куда", folder: "папка" };
+            diffPush(rows, `${label} · ${a.name || b.name} · ${fieldLabels[field]}`, a[field], b[field]);
+          });
+          if (!diffSame(was?.url, now?.url)) {
+            diffPush(rows, `${label} · ${a.name || b.name} · ссылка карты`, was?.url ? "предыдущая ссылка" : "нет ссылки", now?.url ? "новая ссылка" : "удалена");
+          }
+        },
+        (item) => {
+          const value = getFields(item, before);
+          const details = [value.name, value.city, value.point, value.orders].filter((part) => part && part !== "—" && part !== "координаты не указаны").join(" · ");
+          diffPush(rows, label, details || mapPointText(item), "—");
+        },
+        (item) => {
+          const value = getFields(item, after);
+          const details = [value.name, value.city, value.point, value.orders].filter((part) => part && part !== "—" && part !== "координаты не указаны").join(" · ");
+          diffPush(rows, label, "—", details || mapPointText(item));
+        }
+      );
+    };
+    compare("map_addresses", "Адрес группы заказов", before?.map_addresses, after?.map_addresses, addressFields);
+    compare("map_custom_addresses", "Сохранённый адрес", before?.map_custom_addresses, after?.map_custom_addresses, customFields);
+    compare("map_customer_addresses", "Адрес заказчика", before?.map_customer_addresses, after?.map_customer_addresses, customerFields, (item, index) => String(item?.customer_key || item?.id || `#${index}`));
+    compare("map_routes", "Маршрут", before?.map_routes, after?.map_routes, routeFields);
+    compare("map_address_folders", "Папка адресов", before?.map_address_folders, after?.map_address_folders, folderFields);
+    compare("map_route_folders", "Папка маршрутов", before?.map_route_folders, after?.map_route_folders, folderFields);
+  }
+
   function reportDiff(before, after) {
     const rows = [];
     const a = before && typeof before === "object" ? before : {};
@@ -1619,8 +1777,9 @@
     diffNameList(rows, "Единица", a.units, b.units);
     diffTypes(rows, a.order_types, b.order_types);
     diffProducts(rows, a.products, b.products);
+    diffMapData(rows, a, b);
     diffUi(rows, a.ui, b.ui);
-    diffRest(rows, "", a, b, new Set(["title", "currency", "money_decimals", "orders", "customers", "statuses", "units", "order_types", "products", "ui", "modified_at", "created_at", "version", "id"]));
+    diffRest(rows, "", a, b, new Set(["title", "currency", "money_decimals", "orders", "customers", "statuses", "units", "order_types", "products", "ui", "map_addresses", "map_custom_addresses", "map_customer_addresses", "map_address_folders", "map_routes", "map_route_folders", "modified_at", "created_at", "version", "id"]));
     return rows;
   }
 
