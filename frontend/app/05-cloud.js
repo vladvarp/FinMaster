@@ -1373,7 +1373,10 @@
     if (!host || !api?.map_capture) return;
     try {
       const image = await api.map_capture();
-      if (image) host.style.setProperty("--map-snapshot", `url("${image}")`);
+      if (image) {
+        host.style.setProperty("--map-snapshot", `url("${image}")`);
+        host.classList.add("is-map-frozen");
+      }
     } catch (_) {}
   }
 
@@ -1391,7 +1394,11 @@
     }
     if (!api?.map_open) return;
     Promise.resolve(api.map_open())
-      .then(() => requestAnimationFrame(updateMapBrowserBounds))
+      .then(() => {
+        const host = document.getElementById("map-browser-host");
+        host?.classList.remove("is-map-frozen");
+        requestAnimationFrame(updateMapBrowserBounds);
+      })
       .catch(() => {});
   }
 
