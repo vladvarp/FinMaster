@@ -1349,6 +1349,7 @@
   let mapSideCollapsed = true;
   let mapBrowserActive = false;
   let mapOverlayBlocked = null;
+  let mapVisibilityRevision = 0;
 
   function mapHasBlockingOverlay() {
     const host = document.getElementById("map-browser-host");
@@ -1389,17 +1390,19 @@
     }));
   }
 
-  async function captureMapSnapshot() {
+  async function captureMapSnapshot(revision = mapVisibilityRevision) {
     const host = document.getElementById("map-browser-host");
     const api = window.pywebview?.api;
-    if (!host || !api?.map_capture) return;
+    if (!host || !api?.map_capture) return false;
     try {
       const image = await api.map_capture();
-      if (image) {
+      if (image && revision === mapVisibilityRevision && state.view === "map" && mapBrowserActive && mapOverlayBlocked) {
         host.style.setProperty("--map-snapshot", `url("${image}")`);
         host.classList.add("is-map-frozen");
+        return true;
       }
     } catch (_) {}
+    return false;
   }
 
   function syncMapBrowserVisibility() {
@@ -1407,9 +1410,11 @@
     const blocked = mapHasBlockingOverlay();
     if (blocked === mapOverlayBlocked) return;
     mapOverlayBlocked = blocked;
+    const revision = ++mapVisibilityRevision;
     const api = window.pywebview?.api;
     if (blocked) {
-      captureMapSnapshot().finally(() => {
+      captureMapSnapshot(revision).finally(() => {
+        if (revision !== mapVisibilityRevision || !mapOverlayBlocked || state.view !== "map" || !mapBrowserActive) return;
         try { api?.map_hide?.(); } catch (_) {}
       });
       return;
@@ -1417,6 +1422,7 @@
     if (!api?.map_open) return;
     Promise.resolve(api.map_open())
       .then(() => {
+        if (revision !== mapVisibilityRevision || mapOverlayBlocked || state.view !== "map" || !mapBrowserActive) return;
         const host = document.getElementById("map-browser-host");
         host?.classList.remove("is-map-frozen");
         requestAnimationFrame(updateMapBrowserBounds);
@@ -1442,7 +1448,9 @@
   function hideMapBrowser() {
     mapBrowserActive = false;
     mapOverlayBlocked = null;
-    captureMapSnapshot().finally(() => {
+    const revision = ++mapVisibilityRevision;
+    captureMapSnapshot(revision).finally(() => {
+      if (revision !== mapVisibilityRevision || mapBrowserActive) return;
       try { window.pywebview?.api?.map_hide?.(); } catch (_) {}
     });
   }
@@ -1482,8 +1490,10 @@
     });
 
     mapOverlayBlocked = false;
+    const revision = ++mapVisibilityRevision;
     const api = window.pywebview?.api;
     Promise.resolve(api?.map_open?.()).then(() => {
+      if (revision !== mapVisibilityRevision || mapOverlayBlocked || state.view !== "map") return;
       host.classList.remove("is-map-frozen");
       requestAnimationFrame(updateMapBrowserBounds);
     }).catch(() => {});
