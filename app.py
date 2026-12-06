@@ -77,6 +77,9 @@ class DesktopBridge:
     def map_hide(self) -> None:
         _hide_map_control()
 
+    def map_capture(self) -> str:
+        return _capture_map_preview()
+
     def map_bounds(self, left: float, top: float, width: float, height: float, scale: float = 1.0) -> bool:
         return _set_map_control_bounds(left, top, width, height, scale)
 
@@ -186,6 +189,33 @@ def _show_map_control() -> bool:
         _position_map_control_ui()
         return True
     return bool(_map_ui_call(show))
+
+
+def _capture_map_preview() -> str:
+    """Снимает последний кадр WebView2 до его скрытия."""
+    if MAP_CONTROL is None or not MAP_READY:
+        return ""
+    try:
+        import base64
+        from System.IO import MemoryStream
+        from Microsoft.Web.WebView2.Core import CoreWebView2CapturePreviewImageFormat
+
+        stream = MemoryStream()
+        task = _map_ui_call(
+            lambda: MAP_CONTROL.CoreWebView2.CapturePreviewAsync(
+                CoreWebView2CapturePreviewImageFormat.Png, stream
+            )
+        )
+        if task is None or not task.Wait(5000):
+            stream.Dispose()
+            return ""
+        data = bytes(stream.ToArray())
+        stream.Dispose()
+        if not data:
+            return ""
+        return "data:image/png;base64," + base64.b64encode(data).decode("ascii")
+    except Exception:
+        return ""
 
 
 def _hide_map_control() -> None:
