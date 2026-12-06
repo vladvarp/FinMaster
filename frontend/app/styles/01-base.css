@@ -4213,6 +4213,10 @@ body.map-panel-resizing { cursor:col-resize!important; user-select:none!importan
   max-width:none;
   margin:8px 12px 14px;
   padding:10px;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
 }
 .map-side-panel .map-group-heading {
   display:flex;
