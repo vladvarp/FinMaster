@@ -1353,6 +1353,8 @@
   function mapHasBlockingOverlay() {
     const selectors = [
       ".modal.open",
+      "#palette.open:not(.is-min):not(.is-dock)",
+      ".net-console:not([hidden])",
       '[role="dialog"]:not([hidden])',
       '[role="menu"]:not([hidden])',
       '[role="listbox"]:not([hidden])',
