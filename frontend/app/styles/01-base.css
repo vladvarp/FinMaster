@@ -3876,12 +3876,13 @@ html[data-theme="dark"] #view-orders > .toolbar { box-shadow: 0 10px 24px rgba(0
 .map-browser-host::before {
   content: "";
   position: absolute;
-  inset: -18px;
+  inset: 0;
   z-index: 0;
   pointer-events: none;
   background-image: var(--map-snapshot, none);
   background-position: center;
-  background-size: cover;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
   filter: blur(0);
   opacity: 1;
   transition: filter .55s ease, opacity .55s ease;
