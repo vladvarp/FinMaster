@@ -123,11 +123,11 @@
       });
     }catch{return null}
   }
-  function routeMatchesBuilder(url,a,b){
+  function routeSuggestedName(url,a,b,fromLabel,toLabel){
     const points=routeCoordinates(url);
-    if(!points||!points[0]||!points[1]||!a||!b)return false;
-    const same=(point,source)=>Math.abs(point.lon-Number(source.lon))<0.000001&&Math.abs(point.lat-Number(source.lat))<0.000001;
-    return same(points[0],a)&&same(points[1],b);
+    const same=(point,source)=>!!point&&!!source&&Number.isFinite(Number(source.lon))&&Number.isFinite(Number(source.lat))&&Math.abs(point.lon-Number(source.lon))<0.000001&&Math.abs(point.lat-Number(source.lat))<0.000001;
+    const fromMatches=same(points?.[0],a),toMatches=same(points?.[1],b);
+    return (fromMatches?fromLabel:"Адрес А")+" - "+(toMatches?toLabel:"Адрес Б");
   }
   function render(){
     const openGroups=new Set([...document.querySelectorAll(".map-group[open]")].map(x=>x.dataset.groupId));
@@ -157,7 +157,7 @@
     const customerRows=[...customers.values()].sort((a,b)=>a.name.localeCompare(b.name,"ru"));
     $("map-customers-list").innerHTML=customerRows.length?customerRows.map(c=>{
       const saved=data.map_customer_addresses.find(x=>String(x.customer_key)===c.key);
-      return '<article class="map-customer-row"><div class="map-customer-info"><strong>'+esc(c.name)+'</strong><small>'+(saved?esc(coord(saved)):'Адрес не назначен')+'</small></div><button class="btn icon" type="button" data-customer-assign="'+esc(c.key)+'" data-tip="'+(saved?'Заменить адрес заказчика':'Назначить адрес заказчику')+'">'+(saved?'↻':'＋')+'</button>'+(saved?'<button class="btn icon" type="button" data-customer-show="'+esc(c.key)+'" data-tip="Показать адрес на карте">⌖</button>':'')+'<button class="btn icon map-route-point" type="button" data-customer-route="'+esc(c.key)+'" data-point="A" data-tip="Поставить адрес в «Откуда»">А</button><button class="btn icon map-route-point" type="button" data-customer-route="'+esc(c.key)+'" data-point="B" data-tip="Поставить адрес в «Куда»">Б</button></article>';
+      return '<article class="map-customer-row"><div class="map-customer-info"><strong>'+esc(c.name)+'</strong><small>'+(saved?esc(coord(saved)):'Адрес не назначен')+'</small></div><button class="btn icon" type="button" data-customer-assign="'+esc(c.key)+'" data-tip="'+(saved?'Заменить адрес заказчика':'Назначить адрес заказчику')+'">'+(saved?'↻':'＋')+'</button>'+(saved?'<button class="btn icon" type="button" data-customer-show="'+esc(c.key)+'" data-tip="Показать адрес на карте">⌖</button><button class="btn icon danger" type="button" data-customer-delete="'+esc(c.key)+'" data-tip="Удалить адрес заказчика">×</button>':'')+'<button class="btn icon map-route-point" type="button" data-customer-route="'+esc(c.key)+'" data-point="A" data-tip="Поставить адрес в «Откуда»">А</button><button class="btn icon map-route-point" type="button" data-customer-route="'+esc(c.key)+'" data-point="B" data-tip="Поставить адрес в «Куда»">Б</button></article>';
     }).join(""):'<div class="empty">Нет заказчиков в заказах</div>';
     renderCombo("from");renderCombo("to");
     const rfolders=routeFolderList();
@@ -206,7 +206,16 @@
   }
   $("map-order-search").addEventListener("input",render);
   $("map-customers-list").addEventListener("click",async e=>{
-    const show=e.target.closest("[data-customer-show]"),route=e.target.closest("[data-customer-route]"),button=e.target.closest("[data-customer-assign]");
+    const show=e.target.closest("[data-customer-show]"),route=e.target.closest("[data-customer-route]"),remove=e.target.closest("[data-customer-delete]"),button=e.target.closest("[data-customer-assign]");
+    if(remove){
+      const key=remove.dataset.customerDelete,saved=data.map_customer_addresses.find(x=>String(x.customer_key)===key);
+      if(!saved)return;
+      const ok=await dialog({title:"Удаление адреса заказчика",message:"Удалить сохранённый адрес заказчика «"+(saved.customer_name||key)+"»?",confirm:"Удалить"});
+      if(!ok)return;
+      data.map_customer_addresses=data.map_customer_addresses.filter(x=>String(x.customer_key)!==key);
+      busy=true;try{await save();render()}catch(err){notify(err.message)}finally{busy=false}
+      return;
+    }
     if(route){const which=route.dataset.point==="A"?"from":"to";$("map-route-"+which).value="customer:"+route.dataset.customerRoute;renderCombo(which);updateRouteBuildState();return}
     if(show){const saved=data.map_customer_addresses.find(x=>String(x.customer_key)===show.dataset.customerShow);if(saved?.url)await navigate(saved.url);else notify("У заказчика не сохранена ссылка на адрес.");return}
     if(!button)return;
@@ -412,7 +421,7 @@
     const a=resolve(fromId),b=resolve(toId);
     const fromLabel=comboOptions().find(x=>x.id===fromId)?.label||"Адрес А";
     const toLabel=comboOptions().find(x=>x.id===toId)?.label||"Адрес Б";
-    const suggested=routeMatchesBuilder(url,a,b)?fromLabel+" → "+toLabel:"Адрес А - Адрес Б";
+    const suggested=routeSuggestedName(url,a,b,fromLabel,toLabel);
     const name=await dialog({title:"Сохранение маршрута",message:"Укажите название для сохранённого маршрута.",value:suggested,input:true,confirm:"Сохранить"});
     if(!name?.trim())return;
     data.map_routes.push({id:crypto.randomUUID(),name:name.trim(),description:"Сохранённый маршрут 2ГИС",url,from_order_id:a?.order_id||"",to_order_id:b?.order_id||"",folder_id:routeFolderFilter==="all"?"default":routeFolderFilter});
