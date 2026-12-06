@@ -1345,8 +1345,8 @@
   const VIEW_SCROLL = new Set(["dashboard", "orders", "analytics", "cashflow", "forecast", "vault", "customers", "map", "catalogs"]);
   const viewScroll = {};
   let mapResizeObserver = null;
-  let mapUrlTimer = null;
   let mapOverlayObserver = null;
+  let mapSideCollapsed = true;
   let mapBrowserActive = false;
   let mapOverlayBlocked = null;
 
@@ -1392,56 +1392,30 @@
     api.map_bounds(rect.left, rect.top, rect.width, rect.height, window.devicePixelRatio || 1);
   }
 
-  async function refreshMapUrl() {
-    if (state.view !== "map") return;
-    const input = document.getElementById("map-url");
-    const api = window.pywebview?.api;
-    if (!input || input === document.activeElement || !api?.map_get_url) return;
-    try {
-      const url = await api.map_get_url();
-      if (url) input.value = url;
-    } catch (_) {}
-  }
-
-  async function navigateMap() {
-    const input = document.getElementById("map-url");
-    const api = window.pywebview?.api;
-    if (!input || !api?.map_navigate) return;
-    const ok = await api.map_navigate(input.value);
-    if (!ok) {
-      if (typeof toast === "function") toast("Не удалось открыть этот URL.");
-      return;
-    }
-    input.blur();
-    requestAnimationFrame(updateMapBrowserBounds);
-  }
-
   function showMapBrowser() {
     mapBrowserActive = true;
     mapOverlayBlocked = null;
     syncMapBrowserVisibility();
-    refreshMapUrl();
-    if (!mapUrlTimer) mapUrlTimer = window.setInterval(refreshMapUrl, 700);
   }
 
   function hideMapBrowser() {
     mapBrowserActive = false;
     mapOverlayBlocked = null;
     try { window.pywebview?.api?.map_hide?.(); } catch (_) {}
-    if (mapUrlTimer) {
-      window.clearInterval(mapUrlTimer);
-      mapUrlTimer = null;
-    }
   }
 
   function bindMapBrowser() {
     const view = document.getElementById("view-map");
-    if (!view || mapResizeObserver) return;
+    const host = document.getElementById("map-browser-host");
+    if (!view || !host || view.dataset.mapBound === "1") return;
+    view.dataset.mapBound = "1";
+
     if (typeof ResizeObserver === "function") {
-      mapResizeObserver = new ResizeObserver(() => updateMapBrowserBounds());
-      mapResizeObserver.observe(view);
+      mapResizeObserver = new ResizeObserver(() => requestAnimationFrame(updateMapBrowserBounds));
+      mapResizeObserver.observe(host);
     }
     window.addEventListener("resize", () => requestAnimationFrame(updateMapBrowserBounds));
+
     if (typeof MutationObserver === "function" && !mapOverlayObserver) {
       mapOverlayObserver = new MutationObserver(() => {
         if (state.view === "map" && mapBrowserActive) syncMapBrowserVisibility();
@@ -1453,14 +1427,31 @@
         attributeFilter: ["class", "hidden", "style", "aria-expanded", "aria-hidden"],
       });
     }
-    const input = document.getElementById("map-url");
-    document.getElementById("map-go")?.addEventListener("click", navigateMap);
-    input?.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") navigateMap();
+
+    const panel = document.getElementById("map-side-panel");
+    const toggle = document.getElementById("map-side-toggle");
+    toggle?.addEventListener("click", () => {
+      mapSideCollapsed = !mapSideCollapsed;
+      panel?.classList.toggle("is-collapsed", mapSideCollapsed);
+      toggle.textContent = mapSideCollapsed ? "‹" : "›";
+      toggle.title = mapSideCollapsed ? "Развернуть панель" : "Свернуть панель";
+      toggle.setAttribute("aria-label", toggle.title);
+      requestAnimationFrame(updateMapBrowserBounds);
     });
-    document.getElementById("map-back")?.addEventListener("click", () => window.pywebview?.api?.map_back?.());
-    document.getElementById("map-forward")?.addEventListener("click", () => window.pywebview?.api?.map_forward?.());
-    document.getElementById("map-reload")?.addEventListener("click", () => window.pywebview?.api?.map_reload?.());
+
+    panel?.querySelectorAll("[data-map-tab]").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const name = tab.dataset.mapTab;
+        panel.querySelectorAll("[data-map-tab]").forEach((item) => {
+          const active = item === tab;
+          item.classList.toggle("is-active", active);
+          item.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        panel.querySelectorAll("[data-map-panel]").forEach((section) => {
+          section.hidden = section.dataset.mapPanel !== name;
+        });
+      });
+    });
   }
 
   function setView(name) {
