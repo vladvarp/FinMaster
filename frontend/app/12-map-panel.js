@@ -399,7 +399,7 @@
   const mapPanelElement=$("map-side-panel"),mapPanelResize=$("map-side-resize");
   try{
     const stored=Number(localStorage.getItem("finmaster.mapPanelWidth"));
-    if(Number.isFinite(stored)&&stored>=300&&stored<=560)mapPanelElement.style.flexBasis=stored+"px";
+    if(Number.isFinite(stored)&&stored>=300&&stored<=560)mapPanelElement.style.setProperty("--map-side-width",stored+"px");
   }catch{}
   let mapPanelDrag=null;
   mapPanelResize?.addEventListener("pointerdown",e=>{
@@ -411,7 +411,7 @@
   mapPanelResize?.addEventListener("pointermove",e=>{
     if(!mapPanelDrag)return;
     const width=Math.max(300,Math.min(560,Math.round(mapPanelDrag.width-(e.clientX-mapPanelDrag.x))));
-    mapPanelElement.style.flexBasis=width+"px";
+    mapPanelElement.style.setProperty("--map-side-width",width+"px");
   });
   const finishMapPanelResize=()=>{
     if(!mapPanelDrag)return;
