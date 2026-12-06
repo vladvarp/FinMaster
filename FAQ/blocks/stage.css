@@ -90,7 +90,17 @@ body {
   max-width: 100%;
 }
 
-.stage .sidebar-core { overflow: visible !important; }
+.stage .sidebar-core {
+  flex: 0 0 auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+}
+.stage .sidebar-core > .nav {
+  flex: 0 0 auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+}
 
 .stage .topbar {
   display: flex !important;
@@ -205,3 +215,28 @@ body {
   height: auto !important;
   overflow: visible !important;
 }
+
+/* Демонстрация боковой панели карты в FAQ: высота определяется содержимым. */
+.stage > .map-side-panel {
+  display: flex !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 660px !important;
+  max-height: none !important;
+  flex: 1 1 auto !important;
+  overflow: visible !important;
+}
+.stage .map-side-body {
+  display: flex !important;
+  min-width: 0 !important;
+  min-height: 620px !important;
+  height: auto !important;
+  overflow: visible !important;
+}
+.stage .map-side-content {
+  display: block !important;
+  min-height: 540px !important;
+  height: auto !important;
+  overflow: visible !important;
+}
+.stage .map-side-section[hidden] { display: none !important; }

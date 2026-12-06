@@ -611,7 +611,7 @@
     };
   }
 
-  const ASSISTANT_ORB = 68;
+  const ASSISTANT_ORB = 23;
 
   function syncAssistantMinButton() {
     const box = $("palette");

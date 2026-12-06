@@ -1342,8 +1342,261 @@
     return state.doc.orders.find((o) => o.id === id);
   }
 
-  const VIEW_SCROLL = new Set(["dashboard", "orders", "analytics", "cashflow", "forecast", "vault", "customers", "catalogs"]);
+  const VIEW_SCROLL = new Set(["dashboard", "orders", "analytics", "cashflow", "forecast", "vault", "customers", "map", "catalogs"]);
   const viewScroll = {};
+  let mapResizeObserver = null;
+  let mapOverlayObserver = null;
+  let mapSideCollapsed = false;
+  let mapBrowserActive = false;
+  let mapOverlayBlocked = null;
+  let mapVisibilityRevision = 0;
+  let mapSidebarNavHovered = false;
+
+  function mapHasBlockingOverlay() {
+    const host = document.getElementById("map-browser-host");
+    if (!host) return false;
+    const mapRect = host.getBoundingClientRect();
+    if (mapRect.width <= 0 || mapRect.height <= 0) return false;
+    // Подписи пунктов свёрнутого главного меню рисуются поверх области карты.
+    if (mapSidebarNavHovered && document.querySelector(".app.sidebar-collapsed")) return true;
+    if (document.body.classList.contains("map-panel-tooltip-open")) return true;
+
+    const selectors = [
+      ".ui-tip.is-on",
+      ".map-folder-menu:not([hidden])",
+      ".modal.open",
+      "#palette.open:not(.is-min):not(.is-dock)",
+      "#net-console:not([hidden])",
+      '[role="dialog"]:not([hidden])',
+      '[role="menu"]:not([hidden])',
+      '[role="listbox"]:not([hidden])',
+      '[role="tooltip"]:not([hidden])',
+      "#history-panel:not([hidden])",
+      ".file-menu:not([hidden])",
+    ];
+
+    return selectors.some((selector) => [...document.querySelectorAll(selector)].some((element) => {
+      const isFolderMenu = element.matches(".map-folder-menu");
+      if (element === host || host.contains(element) || (element.closest("#map-side-panel") && !isFolderMenu)) return false;
+      if (!element.getClientRects().length) return false;
+
+      let current = element;
+      while (current && current !== document.documentElement) {
+        const style = window.getComputedStyle(current);
+        if (style.display === "none" || style.visibility === "hidden") return false;
+        // У глобальной подсказки есть короткий fade-in: не пропускаем её
+        // в первые кадры появления, иначе нативная карта успевает остаться сверху.
+        if (!element.matches(".ui-tip.is-on") && Number(style.opacity) <= 0.01) return false;
+        current = current.parentElement;
+      }
+
+      const rect = element.getBoundingClientRect();
+      return rect.width > 0
+        && rect.height > 0
+        && rect.left < mapRect.right
+        && rect.right > mapRect.left
+        && rect.top < mapRect.bottom
+        && rect.bottom > mapRect.top;
+    }));
+  }
+
+  async function captureMapSnapshot(revision = mapVisibilityRevision) {
+    const host = document.getElementById("map-browser-host");
+    const api = window.pywebview?.api;
+    if (!host || !api?.map_capture) return false;
+    try {
+      const image = await api.map_capture();
+      if (image && revision === mapVisibilityRevision && state.view === "map" && mapBrowserActive && mapOverlayBlocked) {
+        host.style.setProperty("--map-snapshot", `url("${image}")`);
+        host.classList.add("is-map-frozen");
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function syncMapBrowserVisibility() {
+    if (state.view !== "map" || !mapBrowserActive) return;
+    const blocked = mapHasBlockingOverlay();
+    if (blocked === mapOverlayBlocked) return;
+    mapOverlayBlocked = blocked;
+    const revision = ++mapVisibilityRevision;
+    const api = window.pywebview?.api;
+    if (blocked) {
+      captureMapSnapshot(revision).finally(() => {
+        if (revision !== mapVisibilityRevision || !mapOverlayBlocked || state.view !== "map" || !mapBrowserActive) return;
+        try { api?.map_hide?.(); } catch (_) {}
+      });
+      return;
+    }
+    if (!api?.map_open) return;
+    Promise.resolve(api.map_open())
+      .then(() => {
+        if (revision !== mapVisibilityRevision || mapOverlayBlocked || state.view !== "map" || !mapBrowserActive) return;
+        const host = document.getElementById("map-browser-host");
+        host?.classList.remove("is-map-frozen");
+        requestAnimationFrame(updateMapBrowserBounds);
+      })
+      .catch(() => {});
+  }
+
+  function updateMapBrowserBounds() {
+    if (state.view !== "map" || mapOverlayBlocked) return;
+    const api = window.pywebview?.api;
+    const host = document.getElementById("map-browser-host");
+    if (!api?.map_bounds || !host) return;
+    const rect = host.getBoundingClientRect();
+    api.map_bounds(rect.left, rect.top, rect.width, rect.height, window.devicePixelRatio || 1);
+  }
+
+  function showMapBrowser() {
+    mapBrowserActive = true;
+    mapOverlayBlocked = null;
+    syncMapBrowserVisibility();
+  }
+
+  function hideMapBrowser() {
+    mapBrowserActive = false;
+    mapOverlayBlocked = null;
+    const revision = ++mapVisibilityRevision;
+    captureMapSnapshot(revision).finally(() => {
+      if (revision !== mapVisibilityRevision || mapBrowserActive) return;
+      try { window.pywebview?.api?.map_hide?.(); } catch (_) {}
+    });
+  }
+
+  function activateMapFromSnapshot(event) {
+    if (state.view !== "map" || !mapBrowserActive || !mapOverlayBlocked) return;
+    const host = document.getElementById("map-browser-host");
+    if (!host?.classList.contains("is-map-frozen")) return;
+    // Игнорируем клики по интерфейсу, который расположен поверх снимка карты.
+    // Активация допустима только если событие действительно пришло из области карты.
+    const target = event.target;
+    if (!(target === host || host.contains(target))) return;
+    const rect = host.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+
+    document.querySelectorAll(".modal.open").forEach((modal) => modal.click());
+
+    const palette = document.getElementById("palette");
+    if (palette?.classList.contains("open") && !palette.classList.contains("is-min") && !palette.classList.contains("is-dock")) {
+      document.getElementById("palette-min")?.click();
+    }
+
+    const consolePanel = document.getElementById("net-console");
+    if (consolePanel && !consolePanel.hidden) {
+      document.getElementById("net-console-close")?.click();
+      if (!consolePanel.hidden) consolePanel.hidden = true;
+    }
+
+    const historyPanel = document.getElementById("history-panel");
+    if (historyPanel && !historyPanel.hidden) {
+      historyPanel.hidden = true;
+      document.getElementById("btn-history")?.setAttribute("aria-expanded", "false");
+    }
+
+    document.querySelectorAll('[role="menu"], [role="listbox"], [role="tooltip"], .file-menu').forEach((element) => {
+      element.hidden = true;
+      element.classList.remove("open", "active", "show");
+      element.setAttribute("aria-hidden", "true");
+    });
+
+    mapOverlayBlocked = false;
+    const revision = ++mapVisibilityRevision;
+    const api = window.pywebview?.api;
+    Promise.resolve(api?.map_open?.()).then(() => {
+      if (revision !== mapVisibilityRevision || mapOverlayBlocked || state.view !== "map") return;
+      host.classList.remove("is-map-frozen");
+      requestAnimationFrame(updateMapBrowserBounds);
+    }).catch(() => {});
+  }
+
+  function bindMapBrowser() {
+    const view = document.getElementById("view-map");
+    const host = document.getElementById("map-browser-host");
+    if (!view || !host || view.dataset.mapBound === "1") return;
+    view.dataset.mapBound = "1";
+
+    document.addEventListener("click", activateMapFromSnapshot, true);
+
+    const mainNav = document.getElementById("nav");
+    mainNav?.addEventListener("pointerover", (event) => {
+      if (event.pointerType === "touch" || !document.querySelector(".app.sidebar-collapsed")) return;
+      if (!event.target.closest("button[data-view]")) return;
+      if (mapSidebarNavHovered) return;
+      mapSidebarNavHovered = true;
+      syncMapBrowserVisibility();
+    });
+    mainNav?.addEventListener("pointerout", (event) => {
+      if (event.relatedTarget && mainNav.contains(event.relatedTarget)) return;
+      if (!mapSidebarNavHovered) return;
+      mapSidebarNavHovered = false;
+      syncMapBrowserVisibility();
+    });
+
+    if (typeof ResizeObserver === "function") {
+      mapResizeObserver = new ResizeObserver(() => requestAnimationFrame(updateMapBrowserBounds));
+      mapResizeObserver.observe(host);
+    }
+    const refreshMapOverlayState = () => {
+      requestAnimationFrame(() => {
+        if (state.view === "map" && mapBrowserActive) syncMapBrowserVisibility();
+        updateMapBrowserBounds();
+      });
+    };
+    window.addEventListener("resize", refreshMapOverlayState);
+    window.addEventListener("scroll", refreshMapOverlayState, true);
+
+    if (typeof MutationObserver === "function" && !mapOverlayObserver) {
+      mapOverlayObserver = new MutationObserver(() => {
+        if (state.view === "map" && mapBrowserActive) syncMapBrowserVisibility();
+      });
+      mapOverlayObserver.observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ["class", "hidden", "style", "aria-expanded", "aria-hidden"],
+      });
+    }
+
+    const panel = document.getElementById("map-side-panel");
+    panel?.addEventListener("pointerover", (event) => {
+      if (!event.target.closest?.("[data-tip]")) return;
+      document.body.classList.add("map-panel-tooltip-open");
+      syncMapBrowserVisibility();
+    });
+    panel?.addEventListener("pointerout", (event) => {
+      if (!event.target.closest?.("[data-tip]") || event.relatedTarget?.closest?.("[data-tip]")) return;
+      document.body.classList.remove("map-panel-tooltip-open");
+      syncMapBrowserVisibility();
+    });
+    const toggle = document.getElementById("map-side-toggle");
+    toggle?.addEventListener("click", () => {
+      mapSideCollapsed = !mapSideCollapsed;
+      panel?.classList.toggle("is-collapsed", mapSideCollapsed);
+      toggle.title = mapSideCollapsed ? "Развернуть панель" : "Свернуть панель";
+      toggle.setAttribute("aria-label", toggle.title);
+      requestAnimationFrame(updateMapBrowserBounds);
+    });
+
+    panel?.querySelectorAll("[data-map-tab]").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const name = tab.dataset.mapTab;
+        panel.querySelectorAll("[data-map-tab]").forEach((item) => {
+          const active = item === tab;
+          item.classList.toggle("is-active", active);
+          item.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        panel.querySelectorAll("[data-map-panel]").forEach((section) => {
+          section.hidden = section.dataset.mapPanel !== name;
+        });
+      });
+    });
+  }
 
   function setView(name) {
     const content = document.querySelector(".content");
@@ -1359,6 +1612,8 @@
     rememberReportView(state.path, name);
     document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
     document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${name}`));
+    if (name === "map") showMapBrowser();
+    else hideMapBrowser();
     if (name === "analytics" && !$("c-a-from").value && !$("c-b-from").value) {
       const now = new Date();
       const monthStart = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0);
@@ -3094,6 +3349,7 @@
   }
 
   function bind() {
+    bindMapBrowser();
     applyTheme(localStorage.getItem(LS_THEME) || currentTheme(), false);
     bindGlobalTooltips();
     $("nav").addEventListener("click", (e) => {
