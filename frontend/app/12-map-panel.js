@@ -180,11 +180,16 @@
     data.map_customer_addresses.forEach(x=>items.push({id:"customer:"+x.customer_key,label:"Заказчик · "+(x.customer_name||x.customer_key)}));
     return items;
   }
+  function updateRouteBuildState(){
+    const from=$("map-route-from").value,to=$("map-route-to").value;
+    $("map-route-build").disabled=!from||!to||from===to||!resolve(from)||!resolve(to);
+  }
   function renderCombo(which){
     const root=$("map-route-"+which+"-picker"),hidden=$("map-route-"+which),trigger=root.querySelector(".map-combo-trigger"),search=root.querySelector(".map-combo-search"),list=root.querySelector(".map-combo-options");
     const items=comboOptions(),selected=items.find(x=>x.id===hidden.value);trigger.textContent=selected?.label||"Выберите адрес";
     const q=search.value.trim().toLocaleLowerCase("ru"),filtered=items.filter(x=>!q||x.label.toLocaleLowerCase("ru").includes(q));
     list.innerHTML=filtered.length?filtered.map(x=>'<button class="map-combo-option '+(x.id===hidden.value?'is-selected':'')+'" type="button" data-combo-value="'+esc(x.id)+'">'+esc(x.label)+'</button>').join(""):'<div class="empty">Ничего не найдено</div>';
+    updateRouteBuildState();
   }
   async function refresh(){
     if(busy||!$("map-dialog-backdrop")?.hidden||!$("map-assign-backdrop")?.hidden)return;
@@ -202,7 +207,7 @@
   $("map-order-search").addEventListener("input",render);
   $("map-customers-list").addEventListener("click",async e=>{
     const show=e.target.closest("[data-customer-show]"),route=e.target.closest("[data-customer-route]"),button=e.target.closest("[data-customer-assign]");
-    if(route){const which=route.dataset.point==="A"?"from":"to";$("map-route-"+which).value="customer:"+route.dataset.customerRoute;renderCombo(which);return}
+    if(route){const which=route.dataset.point==="A"?"from":"to";$("map-route-"+which).value="customer:"+route.dataset.customerRoute;renderCombo(which);updateRouteBuildState();return}
     if(show){const saved=data.map_customer_addresses.find(x=>String(x.customer_key)===show.dataset.customerShow);if(saved?.url)await navigate(saved.url);else notify("У заказчика не сохранена ссылка на адрес.");return}
     if(!button)return;
     const point=parse(selectedUrl);if(point?.type!=="address")return notify("Сначала выберите адресную точку на карте 2ГИС.");
@@ -343,7 +348,7 @@
   });
   $("map-orders-list").addEventListener("click",async e=>{
     const point=e.target.closest("[data-route-marker]"),show=e.target.closest("[data-show-marker]"),assign=e.target.closest("[data-assign-marker]"),remove=e.target.closest("[data-remove-marker]"),unlink=e.target.closest("[data-unlink-order]"),rename=e.target.closest("[data-group-rename]"),replace=e.target.closest("[data-group-replace]");
-    if(point){e.preventDefault();e.stopPropagation();const which=point.dataset.point==="A"?"from":"to";$("map-route-"+which).value=point.dataset.routeMarker;renderCombo(which);return}
+    if(point){e.preventDefault();e.stopPropagation();const which=point.dataset.point==="A"?"from":"to";$("map-route-"+which).value=point.dataset.routeMarker;renderCombo(which);updateRouteBuildState();return}
     if(rename){e.preventDefault();e.stopPropagation();const x=data.map_addresses.find(a=>String(a.id)===rename.dataset.groupRename);if(!x)return;const first=data.orders.find(o=>orderIds(x).includes(String(o.id)));const name=await dialog({title:"Переименование группы",message:"Введите новое название группы.",value:x.group_name||title(first||{}),input:true,confirm:"Сохранить"});if(!name?.trim())return;x.group_name=name.trim();busy=true;try{await save();render()}catch(err){notify(err.message)}finally{busy=false}return}
     if(replace){e.preventDefault();e.stopPropagation();const x=data.map_addresses.find(a=>String(a.id)===replace.dataset.groupReplace),pointNow=parse(selectedUrl);if(!x)return;if(pointNow?.type!=="address")return notify("Сначала выберите новую точку на карте 2ГИС.");const ok=await dialog({title:"Замена адреса группы",message:"Перенести группу «"+(x.group_name||"Заказы") +"» на выбранную точку карты?",confirm:"Заменить"});if(!ok)return;const ids=orderIds(x);Object.assign(x,pointNow,{id:x.id,order_ids:ids,group_name:x.group_name});busy=true;try{await save();render()}catch(err){notify(err.message)}finally{busy=false}return}
     if(show){e.preventDefault();e.stopPropagation();const x=data.map_addresses.find(a=>String(a.id)===show.dataset.showMarker);const firstId=orderIds(x||{})[0];if(firstId){state.search="";state.orderFilter="all";setView("orders");renderAll();requestAnimationFrame(()=>{const card=document.querySelector('.order-card[data-order="'+CSS.escape(firstId)+'"]');card?.scrollIntoView({behavior:"smooth",block:"center"});card?.classList.add("map-order-focus");setTimeout(()=>card?.classList.remove("map-order-focus"),1400)})}return}
@@ -376,7 +381,7 @@
       x.name=name.trim();busy=true;try{await save();render()}catch(err){notify(err.message)}finally{busy=false}
       return;
     }
-    if(p){const which=p.dataset.point==="A"?"from":"to";$("map-route-"+which).value=p.dataset.routeMarker;renderCombo(which);return}
+    if(p){const which=p.dataset.point==="A"?"from":"to";$("map-route-"+which).value=p.dataset.routeMarker;renderCombo(which);updateRouteBuildState();return}
     if(overwrite){
       const x=data.map_custom_addresses.find(a=>a.id===overwrite.dataset.customOverwrite),point=parse(selectedUrl);
       if(!x)return;if(point?.type!=="address")return notify("Сначала выберите новую точку на карте 2ГИС.");
