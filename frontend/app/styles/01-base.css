@@ -2551,16 +2551,17 @@ html[data-theme="dark"] .line-menu { background: #1b2538; border-color: var(--li
   gap: 10px;
   flex: 1 1 0;
   min-height: 0;
+  overflow: hidden;
+}
+.sidebar-core > .file-box {
+  flex: 0 0 auto;
+}
+.sidebar-core > .nav {
+  flex: 1 1 0;
+  min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-}
-.sidebar-core > .file-box {
-  flex: 0 1 auto;
-  min-height: 0;
-}
-.sidebar-core > .nav {
-  flex: 0 0 auto;
 }
 .customers-pane {
   display: none;
