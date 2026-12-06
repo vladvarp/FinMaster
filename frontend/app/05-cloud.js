@@ -1459,6 +1459,10 @@
     if (state.view !== "map" || !mapBrowserActive || !mapOverlayBlocked) return;
     const host = document.getElementById("map-browser-host");
     if (!host?.classList.contains("is-map-frozen")) return;
+    // Игнорируем клики по интерфейсу, который расположен поверх снимка карты.
+    // Активация допустима только если событие действительно пришло из области карты.
+    const target = event.target;
+    if (!(target === host || host.contains(target))) return;
     const rect = host.getBoundingClientRect();
     if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) return;
 
