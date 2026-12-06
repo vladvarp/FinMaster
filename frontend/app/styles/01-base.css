@@ -3898,10 +3898,12 @@ html[data-theme="dark"] #view-orders > .toolbar { box-shadow: 0 10px 24px rgba(0
   background-repeat: no-repeat;
   filter: blur(0);
   opacity: 1;
-  transition: filter .55s ease, opacity .55s ease;
+  transition:
+    filter 1.15s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 1.15s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .map-browser-host.is-map-frozen::before {
-  filter: blur(13px);
+  filter: blur(5px);
   opacity: .82;
 }
 
