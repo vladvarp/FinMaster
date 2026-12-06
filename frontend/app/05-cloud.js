@@ -1433,7 +1433,6 @@
     toggle?.addEventListener("click", () => {
       mapSideCollapsed = !mapSideCollapsed;
       panel?.classList.toggle("is-collapsed", mapSideCollapsed);
-      toggle.textContent = mapSideCollapsed ? "‹" : "›";
       toggle.title = mapSideCollapsed ? "Развернуть панель" : "Свернуть панель";
       toggle.setAttribute("aria-label", toggle.title);
       requestAnimationFrame(updateMapBrowserBounds);
