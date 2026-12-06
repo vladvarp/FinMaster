@@ -965,9 +965,9 @@
   }
 
   function diffPush(rows, place, was, now) {
+    if (diffSame(was, now)) return;
     const left = diffClip(was);
     const right = diffClip(now);
-    if (left === right) return;
     if (rows.length >= DIFF_CAP) {
       rows.overflow = (rows.overflow || 0) + 1;
       return;
