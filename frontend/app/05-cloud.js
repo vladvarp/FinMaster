@@ -1348,7 +1348,7 @@
   let mapUrlTimer = null;
   let mapOverlayObserver = null;
   let mapBrowserActive = false;
-  let mapOverlayBlocked = false;
+  let mapOverlayBlocked = null;
 
   function mapHasBlockingOverlay() {
     const selectors = [
@@ -1418,7 +1418,7 @@
 
   function showMapBrowser() {
     mapBrowserActive = true;
-    mapOverlayBlocked = false;
+    mapOverlayBlocked = null;
     syncMapBrowserVisibility();
     refreshMapUrl();
     if (!mapUrlTimer) mapUrlTimer = window.setInterval(refreshMapUrl, 700);
@@ -1426,7 +1426,7 @@
 
   function hideMapBrowser() {
     mapBrowserActive = false;
-    mapOverlayBlocked = false;
+    mapOverlayBlocked = null;
     try { window.pywebview?.api?.map_hide?.(); } catch (_) {}
     if (mapUrlTimer) {
       window.clearInterval(mapUrlTimer);
