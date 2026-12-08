@@ -794,13 +794,17 @@
       const ownAdd = e.target.closest("[data-own-add]");
       if (ownAdd && node.type === "openings") {
         if (!Array.isArray(node.owns)) node.owns = [];
-        node.owns.push({ id: uid(), name: "Свой", holes: [] });
+        const feed = markContext()?.feed || node.feeds?.[0];
+        if (!feed) return;
+        node.owns.push({ id: uid(), feed: feed.id, name: "Свой", holes: [] });
         markCommit(true);
         return;
       }
       const ownDel = e.target.closest("[data-own-del]");
       if (ownDel && node.type === "openings") {
-        node.owns = (node.owns || []).filter((own) => own.id !== ownDel.dataset.ownDel);
+        const ownId = ownDel.dataset.ownDel;
+        node.owns = (node.owns || []).filter((own) => own.id !== ownId);
+        (node.feeds || []).forEach((feed) => { delete node.outOn?.[feedKey(feed, "own", ownId)]; });
         markCommit(true);
         return;
       }
@@ -998,7 +1002,17 @@
         const key = e.target.dataset.counterName;
         const allowed = new Set(["pick", "doors", "windows", "pipes", "hatches"]);
         if (!allowed.has(key)) return;
-        node.counterNames[key] = String(e.target.value || "").trim().slice(0, 48);
+        const feedId = String(e.target.dataset.counterFeed || node.feeds?.[0]?.id || "main");
+        if (!node.counterNames[feedId] || typeof node.counterNames[feedId] !== "object" || Array.isArray(node.counterNames[feedId])) node.counterNames[feedId] = {};
+        node.counterNames[feedId][key] = String(e.target.value || "").trim().slice(0, 48);
+        markCommit(false);
+        return;
+      }
+      if (e.target.dataset?.ownName) {
+        const node = markNode();
+        const own = (node?.owns || []).find((item) => item.id === e.target.dataset.ownName);
+        if (!node || node.type !== "openings" || !own) return;
+        own.name = String(e.target.value || "").trim().slice(0, 48) || "Свой";
         markCommit(false);
         return;
       }

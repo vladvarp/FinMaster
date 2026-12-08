@@ -698,7 +698,7 @@ def _calc_owns(raw: Any) -> list[dict[str, Any]]:
                 continue
             seen_h.add(hole_id)
             holes.append(hole_id)
-        owns.append({"id": own_id, "name": _clip_text(item.get("name"), 48, "Свой"), "holes": holes})
+        owns.append({"id": own_id, "feed": _clip_text(item.get("feed"), 80), "name": _clip_text(item.get("name"), 48, "Свой"), "holes": holes})
     return owns
 
 
@@ -1025,11 +1025,23 @@ def _calc_node(raw: Any) -> dict[str, Any] | None:
             raw_counter_names = raw.get("counterNames")
             if isinstance(raw_counter_names, dict):
                 allowed_counter_names = ("pick", "doors", "windows", "pipes", "hatches")
-                counter_names = {
-                    key: _clip_text(raw_counter_names.get(key), 48)
-                    for key in allowed_counter_names
-                    if _clip_text(raw_counter_names.get(key), 48)
-                }
+                counter_names = {}
+                for feed_id, raw_names in raw_counter_names.items():
+                    if feed_id in allowed_counter_names and not isinstance(raw_names, dict):
+                        value = _clip_text(raw_names, 48)
+                        if value:
+                            counter_names[feed_id] = value
+                        continue
+                    if not isinstance(raw_names, dict):
+                        continue
+                    names = {
+                        key: _clip_text(raw_names.get(key), 48)
+                        for key in allowed_counter_names
+                        if _clip_text(raw_names.get(key), 48)
+                    }
+                    feed_key = _clip_text(feed_id, 80)
+                    if feed_key and names:
+                        counter_names[feed_key] = names
                 if counter_names:
                     node["counterNames"] = counter_names
         else:

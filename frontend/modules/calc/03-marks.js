@@ -884,8 +884,8 @@
     return value || fallback;
   }
 
-  function openingCounterLabel(node, key, fallback) {
-    const custom = String(node?.counterNames?.[key] || "").trim();
+  function openingCounterLabel(node, feed, key, fallback) {
+    const custom = String(node?.counterNames?.[feed?.id]?.[key] || "").trim();
     return custom || markLabel(key, fallback);
   }
 
@@ -1346,8 +1346,55 @@
     node.holes.forEach((hole) => {
       if (!feedIds.has(hole.feed)) hole.feed = firstFeed;
     });
-    if (!node.counterNames || typeof node.counterNames !== "object" || Array.isArray(node.counterNames)) node.counterNames = {};
-    if (!Array.isArray(node.owns)) node.owns = [];
+    const counterKeys = ["pick", "doors", "windows", "pipes", "hatches"];
+    const rawCounterNames = node.counterNames && typeof node.counterNames === "object" && !Array.isArray(node.counterNames) ? node.counterNames : {};
+    const counterNames = {};
+    Object.entries(rawCounterNames).forEach(([feedId, rawNames]) => {
+      if (counterKeys.includes(feedId)) {
+        counterNames[firstFeed] ||= {};
+        const value = String(rawNames || "").trim().slice(0, 48);
+        if (value) counterNames[firstFeed][feedId] = value;
+        return;
+      }
+      if (!feedIds.has(feedId) || !rawNames || typeof rawNames !== "object" || Array.isArray(rawNames)) return;
+      const names = {};
+      counterKeys.forEach((key) => {
+        const value = String(rawNames[key] || "").trim().slice(0, 48);
+        if (value) names[key] = value;
+      });
+      if (Object.keys(names).length) counterNames[feedId] = names;
+    });
+    node.counterNames = counterNames;
+    const rawOwns = Array.isArray(node.owns) ? node.owns : [];
+    const owns = [];
+    rawOwns.forEach((raw) => {
+      if (!raw || typeof raw !== "object") return;
+      const selected = [...new Set((Array.isArray(raw.holes) ? raw.holes : []).map(String))];
+      const groups = new Map();
+      selected.forEach((holeId) => {
+        const hole = holes.find((item) => item.id === holeId);
+        if (!hole) return;
+        const feedId = feedIds.has(String(raw.feed || "")) ? String(raw.feed) : hole.feed;
+        if (!feedIds.has(feedId) || hole.feed !== feedId) return;
+        if (!groups.has(feedId)) groups.set(feedId, []);
+        groups.get(feedId).push(holeId);
+      });
+      if (!groups.size) {
+        const feedId = feedIds.has(String(raw.feed || "")) ? String(raw.feed) : firstFeed;
+        groups.set(feedId, []);
+      }
+      let first = true;
+      groups.forEach((holeIds, feedId) => {
+        owns.push({
+          id: first ? String(raw.id || uid()) : uid(),
+          feed: feedId,
+          name: String(raw.name || "Свой").trim().slice(0, 48) || "Свой",
+          holes: holeIds,
+        });
+        first = false;
+      });
+    });
+    node.owns = owns;
     if (!node.outOn || typeof node.outOn !== "object" || Array.isArray(node.outOn)) node.outOn = {};
     node.name = String(node.name || "").trim().slice(0, 48) || "Проёмы";
     return node;
@@ -1508,9 +1555,9 @@
     ].forEach(([key, labelKey, fallback, value, present]) => {
       const id = feedKey(feed, "count", key);
       if (!all && !markShown(node, id, linked, present)) return;
-      ports.push({ id, name: openingCounterLabel(node, labelKey, fallback), value, unit: "шт", feed: feed.id });
+      ports.push({ id, name: openingCounterLabel(node, feed, labelKey, fallback), value, unit: "шт", feed: feed.id });
     });
-    (node.owns || []).forEach((own) => {
+    (node.owns || []).filter((own) => own.feed === feed.id).forEach((own) => {
       const id = feedKey(feed, "own", own.id);
       const have = new Set((node.holes || []).filter((hole) => hole.feed === feed.id).map((hole) => hole.id));
       const value = (own.holes || []).filter((holeId) => have.has(holeId)).length;
@@ -3261,12 +3308,12 @@
       ]
         .map(([key, labelKey, fallback, value]) => {
           const id = feedKey(countFeed, "count", key);
-          const name = openingCounterLabel(node, labelKey, fallback);
+          const name = openingCounterLabel(node, countFeed, labelKey, fallback);
           const linked = linkedFromPorts(node.id, bp.links).has(id);
-          return `<label class="planner-part"><input type="checkbox" data-mark-out="${esc(id)}" ${markChecked(node, id, false) || linked ? "checked" : ""} ${linked ? "disabled" : ""} /> <input class="planner-name planner-counter-name" data-counter-name="${esc(labelKey)}" value="${esc(name)}" maxlength="48" aria-label="Название счётчика" /> <em>${value}</em></label>`;
+          return `<label class="planner-part"><input type="checkbox" data-mark-out="${esc(id)}" ${markChecked(node, id, false) || linked ? "checked" : ""} ${linked ? "disabled" : ""} /> <input class="planner-name planner-counter-name" data-counter-feed="${esc(countFeed.id)}" data-counter-name="${esc(labelKey)}" value="${esc(name)}" maxlength="48" aria-label="Название счётчика" /> <em>${value}</em></label>`;
         })
         .join("");
-      const ownRows = (node.owns || []).map((own) => {
+      const ownRows = (node.owns || []).filter((own) => own.feed === countFeed.id).map((own) => {
         const groups = new Map();
         node.holes.filter((hole) => !ctx.feed || hole.feed === ctx.feed.id).forEach((hole, index) => {
           const live = resolveHole(hole, base, node, graph.values);
@@ -5265,11 +5312,12 @@
       ...own,
       holes: (own.holes || []).filter((id) => live.has(id)),
     })).filter((own) => (own.holes || []).length);
+    node.owns = (node.owns || []).filter((own) => own.feed !== feed.id);
     (clip.owns || []).forEach((own) => {
       const ids = (own.holes || []).map((index) => holes[index]?.id).filter(Boolean);
       if (!ids.length) return;
       const id = uid();
-      node.owns.push({ id, name: String(own.name || "Свой").slice(0, 48) || "Свой", holes: ids });
+      node.owns.push({ id, feed: feed.id, name: String(own.name || "Свой").slice(0, 48) || "Свой", holes: ids });
       node.outOn[feedKey(feed, "own", id)] = !!own.on;
     });
   }
@@ -5324,7 +5372,7 @@
           wallIndex: indexOf(hole.wallId),
         })),
         outs: feedOutParts(node, ctx.feed, indexOf),
-        owns: (node.owns || []).map((own) => ({
+        owns: (node.owns || []).filter((own) => own.feed === ctx.feed.id).map((own) => ({
           name: own.name || "Свой",
           on: !!node.outOn?.[feedKey(ctx.feed, "own", own.id)],
           holes: (own.holes || []).map((id) => mineIds.indexOf(id)).filter((index) => index >= 0),
