@@ -389,15 +389,20 @@
     return ports;
   }
 
-  function plannerOutputs(node, links, values) {
-    ensurePlanner(node);
+  function plannerHeightOverrides(node, values) {
     const globalHeight = values?.[`${node.id}:height-global-in`] ?? values?.[`${node.id}:height-in`];
-    const heightOverrides = {};
+    const overrides = {};
     (node.layouts || []).forEach((layout) => {
       const individual = values?.[`${node.id}:height-in:${layout.id}`];
-      if (Number.isFinite(individual)) heightOverrides[layout.id] = individual;
-      else if (Number.isFinite(globalHeight)) heightOverrides[layout.id] = globalHeight;
+      if (Number.isFinite(individual)) overrides[layout.id] = individual;
+      else if (Number.isFinite(globalHeight)) overrides[layout.id] = globalHeight;
     });
+    return overrides;
+  }
+
+  function plannerOutputs(node, links, values) {
+    ensurePlanner(node);
+    const heightOverrides = plannerHeightOverrides(node, values);
     const ports = plannerLayoutPorts(node, links, false, heightOverrides);
     appendCommons(node, ports, linkedFromPorts(node.id, links || []), plannerLayoutPorts(node, links, true, heightOverrides), values, links);
     return ports;
@@ -1810,7 +1815,8 @@
         const parts = new Set(out.parts || []);
         if (e.target.checked) parts.add(part);
         else parts.delete(part);
-        const order = ["floor"].concat(plannerWalls(node).map((wall) => wall.id));
+        const floorId = plannerPort(plannerActive(node), "floor");
+        const order = [floorId].concat(plannerWalls(node).map((wall) => wall.id));
         out.parts = order.filter((id) => parts.has(id));
         plannerCommit(false);
       }
@@ -1883,7 +1889,8 @@
         const out = (node.outs || []).find((item) => item.id === all.dataset.plannerSumWalls);
         if (!out) return;
         const walls = plannerWalls(node).map((wall) => wall.id);
-        const floor = (out.parts || []).includes("floor") ? ["floor"] : [];
+        const floorId = plannerPort(plannerActive(node), "floor");
+        const floor = (out.parts || []).includes(floorId) ? [floorId] : [];
         out.parts = floor.concat(walls);
         plannerCommit(true);
         return;

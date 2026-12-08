@@ -374,7 +374,8 @@
     const links = host?.links || [];
     if (node.type === "planner") {
       ensurePlanner(node);
-      const ports = plannerLayoutPorts(node, links, true).filter((port) => port.signal !== "plan");
+      const heightOverrides = plannerHeightOverrides(node, values || {});
+      const ports = plannerLayoutPorts(node, links, true, heightOverrides).filter((port) => port.signal !== "plan");
       const groups = (node.layouts || []).map((layout) => ({
         id: layout.id,
         name: layout.name,
