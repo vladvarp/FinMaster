@@ -164,7 +164,7 @@
         '<td><input data-k="pdate" type="date" value="' + esc(data.pdate) + '"></td>' +
         '<td class="num computed" data-k="unpaid"></td>' +
         '<td class="num computed" data-k="total"></td>' +
-        '<td><select data-k="status">' + options(STATUSES, data.status || "Новый заказ") + "</select></td>" +
+        '<td><div class="line-status-cell"><select data-k="status">' + options(STATUSES, data.status || "Новый заказ") + '</select><i class="line-calendar-indicator" style="--line-indicator-color:var(--cal-live, #0369a1)" title="Статус позиции: Новый заказ" aria-label="Статус позиции: Новый заказ"></i></div></td>' +
         '<td><div class="row-actions">' +
         '<button type="button" class="done-btn" data-act="done" title="Завершить позицию">✓</button>' +
         '<button type="button" class="note-btn" data-act="note" title="Комментарий к позиции">i</button>' +
@@ -189,6 +189,12 @@
       let after = 0, paid = 0, unpaid = 0;
       [...lines.querySelectorAll("tr")].forEach((row) => {
         const t = lineOf(row);
+        const status = row.querySelector('[data-k="status"]')?.value || "без статуса";
+        const indicator = row.querySelector(".line-calendar-indicator");
+        if (indicator) {
+          indicator.title = `Статус позиции: ${status}`;
+          indicator.setAttribute("aria-label", indicator.title);
+        }
         after += t.after; paid += t.paid; unpaid += t.unpaid;
         row.querySelector('[data-k="total"]').textContent = money(t.after);
         row.querySelector('[data-k="unpaid"]').textContent = money(t.unpaid);

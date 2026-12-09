@@ -4256,3 +4256,26 @@ body.map-panel-resizing { cursor:col-resize!important; user-select:none!importan
   font-size: 11px;
   flex: 0 1 auto;
 }
+
+
+/* Индикатор календарной линии рядом со статусом позиции в заказе. */
+.line-status-cell {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.line-status-cell > select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.line-calendar-indicator {
+  display: inline-block;
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line-indicator-color, #64748b);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--line-indicator-color, #64748b) 18%, transparent);
+  cursor: help;
+}

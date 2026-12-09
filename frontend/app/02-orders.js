@@ -3225,9 +3225,37 @@
     return statusMeta(name).color || "#64748b";
   }
 
+  function calendarLineIndicatorColor(order, line) {
+    if (!order || !line || isFrozenLine(line) || isExpenseLine(line)) return "";
+    const proxy = lineWorkProxy(order, line);
+    const span = orderDrawSpan(proxy);
+    if (!span) return "";
+    const segments = splitWorkSegments(span.from, span.till, proxy);
+    const pauses = orderPauseSegments(proxy, span.from, span.till);
+    if (!segments.length && !pauses.length) return "";
+    return calendarLineBarColor(order, line) || "";
+  }
+
+  function refreshCalendarLineIndicators() {
+    document.querySelectorAll("[data-calendar-line-indicator]").forEach((indicator) => {
+      const order = (state.doc?.orders || []).find((item) => item.id === indicator.dataset.orderId);
+      const line = (order?.lines || []).find((item) => item.id === indicator.dataset.lineId);
+      const color = calendarLineIndicatorColor(order, line);
+      if (!color) {
+        indicator.remove();
+        return;
+      }
+      const status = String(line.status || "без статуса");
+      indicator.style.setProperty("--line-indicator-color", color);
+      indicator.title = `Статус позиции: ${status}`;
+      indicator.setAttribute("aria-label", indicator.title);
+    });
+  }
+
   function applyRowStatus(tr, statusName) {
     if (!tr || tr.classList.contains("cost-row")) return;
     tr.style.setProperty("--status-color", statusColor(statusName));
+    refreshCalendarLineIndicators();
   }
 
   function optionList(values, selected) {
@@ -3731,6 +3759,11 @@
   function orderLineRow(line, { statusNames, units, types, order }) {
     const t = lineTotals(line);
     const oid = order?.id || "";
+    const indicatorColor = calendarLineIndicatorColor(order, line);
+    const indicatorStatus = String(line.status || "без статуса");
+    const calendarIndicator = indicatorColor
+      ? `<i class="line-calendar-indicator" data-calendar-line-indicator data-order-id="${esc(oid)}" data-line-id="${esc(line.id)}" style="--line-indicator-color:${esc(indicatorColor)}" title="Статус позиции: ${esc(indicatorStatus)}" aria-label="Статус позиции: ${esc(indicatorStatus)}"></i>`
+      : "";
     const lockQty = calcLockFor(oid, line.id, "qty");
     const lockPrice = calcLockFor(oid, line.id, "price");
     const lockDisc = calcLockFor(oid, line.id, "discount");
@@ -3748,7 +3781,7 @@
       <td><input data-lk="payment_date" type="date" value="${esc(dateDay(line.payment_date))}" /></td>
       <td class="num computed">${esc(money(t.unpaid))}</td>
       <td class="num computed">${esc(money(t.after))}${beforeDiscountNote(t)}</td>
-      <td><select data-lk="status">${optionList(unique([line.status, ...statusNames]), line.status)}</select></td>
+      <td><div class="line-status-cell"><select data-lk="status">${optionList(unique([line.status, ...statusNames]), line.status)}</select>${calendarIndicator}</div></td>
       <td><div class="row-actions">
         ${lineDoneButton(order, line)}
         <button type="button" class="note-btn ${lineHasNote(line) ? "has-note" : ""}" data-act="linenotes" title="Комментарий к позиции" aria-label="Комментарий к позиции">i</button>

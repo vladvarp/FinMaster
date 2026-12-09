@@ -479,6 +479,7 @@
     CAL_COLOR_KEYS.forEach((key) => {
       document.documentElement.style.setProperty(`--cal-${key}`, colors[key]);
     });
+    if (typeof refreshCalendarLineIndicators === "function") refreshCalendarLineIndicators();
   }
 
   function calColorEditorTheme() {
