@@ -5,13 +5,35 @@
   <script>try{document.documentElement.dataset.theme=localStorage.getItem("finmaster.theme")==="dark"?"dark":"light"}catch(e){}</script>
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="stage.css">
+<style>
+#card .table-wrap{overflow-x:auto}#card .table-wrap>table.data{width:100%;min-width:1210px;table-layout:fixed}
+#card .table-wrap>table.data th,#card .table-wrap>table.data td{padding-left:6px;padding-right:6px}
+#card .table-wrap>table.data th:nth-child(1),#card .table-wrap>table.data td:nth-child(1){width:24px}
+#card .table-wrap>table.data th:nth-child(2),#card .table-wrap>table.data td:nth-child(2){width:112px}
+#card .table-wrap>table.data th:nth-child(3),#card .table-wrap>table.data td:nth-child(3){width:150px}
+#card .table-wrap>table.data th:nth-child(4),#card .table-wrap>table.data td:nth-child(4){width:58px}
+#card .table-wrap>table.data th:nth-child(5),#card .table-wrap>table.data td:nth-child(5){width:64px}
+#card .table-wrap>table.data th:nth-child(6),#card .table-wrap>table.data td:nth-child(6){width:80px}
+#card .table-wrap>table.data th:nth-child(7),#card .table-wrap>table.data td:nth-child(7){width:70px}
+#card .table-wrap>table.data th:nth-child(8),#card .table-wrap>table.data td:nth-child(8){width:112px}
+#card .table-wrap>table.data th:nth-child(9),#card .table-wrap>table.data td:nth-child(9){width:82px}
+#card .table-wrap>table.data th:nth-child(10),#card .table-wrap>table.data td:nth-child(10){width:112px}
+#card .table-wrap>table.data th:nth-child(11),#card .table-wrap>table.data td:nth-child(11),#card .table-wrap>table.data th:nth-child(12),#card .table-wrap>table.data td:nth-child(12){width:92px}
+#card .table-wrap>table.data th:nth-child(13),#card .table-wrap>table.data td:nth-child(13){width:150px}
+#card .table-wrap>table.data th:nth-child(14),#card .table-wrap>table.data td:nth-child(14){width:112px}
+#card .table-wrap>table.data input,#card .table-wrap>table.data select{min-width:0;width:100%}
+#card .line-status-cell{display:flex;align-items:center;gap:7px;min-width:0}
+#card .line-status-cell select{flex:1;min-width:0}
+#card .line-calendar-indicator{display:inline-block;flex:0 0 8px;width:8px;height:8px;min-width:8px;border-radius:50%;background:var(--line-indicator-color,#0284c7);box-shadow:0 0 0 2px color-mix(in srgb,var(--line-indicator-color,#0284c7) 18%,transparent);vertical-align:middle}
+#card .line-calendar-indicator[hidden]{display:none}
+</style>
 </head>
 <body>
   <div class="demo-bar" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
     <button type="button" class="btn primary" id="play">Проиграть заполнение</button>
     <button type="button" class="btn" id="reset">Сбросить</button>
   </div>
-  <p class="hint" id="story">Пустая карточка. Кнопка выше впишет заказ «Кухня» и посчитает итог. Поля можно править и вручную, в том числе формулой: <b>2*3</b> или <b>1200/3</b>. Вне ячейки виден результат, клик возвращает формулу.</p>
+  <p class="hint" id="story">Демонстрация заполнит заказ с восемью позициями, разными статусами, календарными линиями, двумя затратами и налогом 6%. Поля остаются редактируемыми; формулы в числовых полях можно вводить вручную.</p>
   <article class="order-card" id="card">
     <div class="order-head">
       <div class="field"><label>Номер заказа</label><input id="f-number" data-k="number" value=""></div>
@@ -48,10 +70,10 @@
       </div>
     </div>
     <div class="order-lines-compact">
-      <div class="compact-line-summary"><span>Всего: <strong>1</strong></span><span>Активных: <strong>1</strong></span><span>Расходы: <strong>0</strong></span><span>Заморожено: <strong>0</strong></span></div>
-      <div class="compact-line-summary"><b>По статусам:</b><span>Новый заказ: <strong>1</strong></span></div>
-      <div class="compact-line-summary"><b>По типам:</b><span>Монтаж: <strong>1</strong></span></div>
-      <div class="compact-line-summary"><span>Итог: <strong>0,00 ₽</strong></span><span>Оплачено: <strong>0,00 ₽</strong></span><span>Долг: <strong>0,00 ₽</strong></span></div>
+      <div class="compact-line-summary"><span>Всего: <strong id="demo-count-total">0</strong></span><span>Доходных: <strong id="demo-count-income">0</strong></span><span>Расходных: <strong id="demo-count-costs">0</strong></span><span>Заморожено: <strong>0</strong> (доходных: 0, расходных: 0)</span></div>
+      <div class="compact-line-summary" id="demo-status-summary"><b>По статусам:</b></div>
+      <div class="compact-line-summary" id="demo-type-summary"><b>По типам:</b></div>
+      <div class="compact-line-summary"><span>Итог: <strong id="demo-total">0,00 ₽</strong></span><span>Оплачено: <strong id="demo-paid">0,00 ₽</strong></span><span>Долг: <strong id="demo-unpaid">0,00 ₽</strong></span></div>
     </div>
     <div class="table-wrap">
       <table class="data">
@@ -77,10 +99,25 @@
   <script>
     const TYPES = ["Производство", "Услуга", "Поставка", "Монтаж"];
     const UNITS = ["шт.", "м²", "м", "мин"];
-    const STATUSES = ["Новый заказ", "Выполняется", "Ожидание", "Не оплачено", "Оплачено", "Отменено"];
+    const STATUS_DICTIONARY = [
+      {id:"new",name:"Новый заказ",color:"#0284c7"},
+      {id:"in_progress",name:"Выполняется",color:"#2563eb"},
+      {id:"waiting",name:"Ожидание",color:"#d97706"},
+      {id:"unpaid",name:"Не оплачено",color:"#dc2626"},
+      {id:"paid",name:"Оплачено",color:"#059669",is_paid:true},
+      {id:"cancelled",name:"Отменено",color:"#64748b"},
+      {id:"annulled",name:"Аннулирован",color:"#475569"},
+      {id:"blacklist",name:"Черный список",color:"#111827"}
+    ];
+    const STATUSES = STATUS_DICTIONARY.map(item => item.name);
+    function statusColor(name) {
+      return STATUS_DICTIONARY.find(item => item.name === name)?.color || "#64748b";
+    }
+    const DEMO_COSTS = [{name:"Доставка материалов",amount:2400},{name:"Подъём на этаж",amount:900}];
     const lines = document.getElementById("lines");
     let timers = [];
     let costOn = false;
+    let taxPercent = 6;
     let gen = 0;
 
     function esc(s) {
@@ -89,6 +126,12 @@
 
     function today() {
       const d = new Date();
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+
+    function dateOffset(days) {
+      const d = new Date();
+      d.setDate(d.getDate() + days);
       return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
     }
 
@@ -151,6 +194,7 @@
     function addLine(data) {
       const row = document.createElement("tr");
       row.className = "line-row";
+      row.style.setProperty("--status-color", statusColor(data.status || "Новый заказ"));
       row.innerHTML =
         '<td class="line-drag" title="Перетащить строку"><span></span></td>' +
         '<td><select data-k="type">' + options(TYPES, data.type || "Монтаж") + "</select></td>" +
@@ -164,13 +208,16 @@
         '<td><input data-k="pdate" type="date" value="' + esc(data.pdate) + '"></td>' +
         '<td class="num computed" data-k="unpaid"></td>' +
         '<td class="num computed" data-k="total"></td>' +
-        '<td><div class="line-status-cell"><select data-k="status">' + options(STATUSES, data.status || "Новый заказ") + '</select><i class="line-calendar-indicator" style="--line-indicator-color:var(--cal-live, #0369a1)" title="Статус позиции: Новый заказ" aria-label="Статус позиции: Новый заказ"></i></div></td>' +
+        '<td><div class="line-status-cell"><select data-k="status">' + options(STATUSES, data.status || "Новый заказ") + '</select>' + (data.calStart ? '<i class="line-calendar-indicator" aria-label="Статус календаря" title="Статус календаря"></i>' : '') + '</div></td>' +
         '<td><div class="row-actions">' +
         '<button type="button" class="done-btn" data-act="done" title="Завершить позицию">✓</button>' +
         '<button type="button" class="note-btn" data-act="note" title="Комментарий к позиции">i</button>' +
         '<button type="button" class="btn icon small" data-act="dup" title="Дублировать строку">⧉</button>' +
         '<button type="button" class="btn icon small danger" data-act="del" title="Удалить строку">✕</button>' +
         "</div></td>";
+      if (data.calStart) row.dataset.calStart = data.calStart;
+      if (data.calEnd) row.dataset.calEnd = data.calEnd;
+      if (data.calPaused) row.dataset.calPaused = "true";
       lines.appendChild(row);
       return row;
     }
@@ -185,32 +232,96 @@
       return { after: after, paid: paid, unpaid: Math.max(0, after - paid) };
     }
 
+    function calendarPaletteColor(key, fallback) {
+      try {
+        const root = window.parent.document.documentElement;
+        const value = window.parent.getComputedStyle(root).getPropertyValue("--cal-" + key).trim();
+        if (value) return value;
+      } catch (_) {}
+      return fallback;
+    }
+
+    function calendarLineState(row) {
+      const status = row.querySelector('[data-k="status"]')?.value || "";
+      if (/отмен|аннул|черн/i.test(status)) return { id:"cancelled", label:"снят" };
+      if (row.dataset.calPaused === "true") return { id:"paused", label:"На паузе" };
+      const start = row.dataset.calStart || "";
+      const end = row.dataset.calEnd || "";
+      const now = today();
+      if (start && start > now) return { id:"planned", label:"запланирован" };
+      if (end && end <= now) return { id:"done", label:"завершён" };
+      return { id:"now", label:"идёт сейчас" };
+    }
+
+    function calendarLineColor(row, state, totals) {
+      const hasDebt = totals.unpaid > 0.005;
+
+      // Use the same line-color categories as the calendar. Payment and
+      // completion are evaluated for this position, never for the whole order.
+      if (state.id === "paused") return calendarPaletteColor("stripe", "#64748b");
+      if (state.id === "planned") return calendarPaletteColor("planned", "#0284c8");
+      if (state.id === "done") {
+        return hasDebt
+          ? calendarPaletteColor("due", "#dc2626")
+          : calendarPaletteColor("finished", "#166534");
+      }
+      return hasDebt
+        ? calendarPaletteColor("debt", "#d97706")
+        : calendarPaletteColor("live", "#0369a1");
+    }
+
     function paint() {
       let after = 0, paid = 0, unpaid = 0;
       [...lines.querySelectorAll("tr")].forEach((row) => {
         const t = lineOf(row);
         const status = row.querySelector('[data-k="status"]')?.value || "без статуса";
+        row.style.setProperty("--status-color", statusColor(status));
         const indicator = row.querySelector(".line-calendar-indicator");
         if (indicator) {
-          indicator.title = `Статус позиции: ${status}`;
-          indicator.setAttribute("aria-label", indicator.title);
+          const totals = lineOf(row);
+          const calendarStatus = calendarLineState(row);
+          indicator.hidden = calendarStatus.id === "cancelled";
+          if (!indicator.hidden) {
+            indicator.style.setProperty("--line-indicator-color", calendarLineColor(row, calendarStatus, totals));
+            indicator.title = "Статус календаря: " + calendarStatus.label;
+            indicator.setAttribute("aria-label", indicator.title);
+          }
         }
         after += t.after; paid += t.paid; unpaid += t.unpaid;
         row.querySelector('[data-k="total"]').textContent = money(t.after);
         row.querySelector('[data-k="unpaid"]').textContent = money(t.unpaid);
       });
-      const cost = costOn ? after * 0.1 : 0;
+      const tax = costOn ? Math.round(after * taxPercent / 100 * 100) / 100 : 0;
+      const otherCosts = costOn ? DEMO_COSTS.reduce((sum, item) => sum + item.amount, 0) : 0;
+      const cost = tax + otherCosts;
       const net = after - cost;
       const box = document.getElementById("expenses");
       if (costOn) {
-        box.innerHTML = '<div class="order-expenses"><div class="oe-head"><span class="oe-title">Расходы заказа</span><span class="oe-sum">−' +
-          money(cost) + " · чистыми " + money(net) + "</span></div>" +
-          '<div class="table-wrap"><table class="data cost-table"><thead><tr><th></th><th>Тип</th><th>Вид</th><th>За что</th><th>Расчёт</th><th class="num">Итог</th></tr></thead><tbody><tr class="line-row cost-row">' +
-          '<td class="line-drag"><span></span></td><td>Налог</td><td><span class="cost-kind tax">налог</span></td><td>НДС</td><td>10 % от выручки</td><td class="num computed">−' + money(cost) + "</td></tr></tbody></table></div></div>";
+        const rows = [
+          '<tr class="line-row cost-row"><td class="line-drag"><span></span></td><td>Налог</td><td><span class="cost-kind tax">налог</span></td><td>Налог с выручки</td><td><select disabled><option selected>% от выручки</option></select></td><td class="num" colspan="3"><div class="tax-percent"><input data-tax-percent type="number" min="0" step="0.1" value="' + taxPercent + '"><span class="tax-of">% от ' + money(after) + '</span></div></td><td><input type="date" value="' + today() + '" disabled></td><td class="num computed">−' + money(tax) + '</td><td></td></tr>',
+          ...DEMO_COSTS.map(item => '<tr class="line-row cost-row"><td class="line-drag"><span></span></td><td>Затрата</td><td><span class="cost-kind cost">затрата</span></td><td>' + item.name + '</td><td><span class="cost-calc">своя сумма</span></td><td class="num">1</td><td>шт.</td><td class="num">' + money(item.amount) + '</td><td><input type="date" value="' + today() + '" disabled></td><td class="num computed">−' + money(item.amount) + '</td><td></td></tr>')
+        ].join("");
+        box.innerHTML = '<div class="order-expenses"><div class="oe-head"><span class="oe-title">Расходы заказа</span><span class="oe-sum">−' + money(cost) + ' · чистыми ' + money(net) + '</span></div><div class="table-wrap"><table class="data cost-table"><thead><tr><th></th><th>Тип</th><th>Вид</th><th>За что</th><th>Расчёт</th><th class="num">Кол-во</th><th>Ед.</th><th class="num">Сумма за ед.</th><th>Дата</th><th class="num">Итог</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
       } else box.innerHTML = "";
       let html = "Итог <b>" + money(after) + "</b> · оплачено <b>" + money(paid) + "</b> · не оплачено <b>" + money(unpaid) + "</b>";
       if (costOn) html += ' · расход <b class="cost">−' + money(cost) + "</b> · чистыми <b>" + money(net) + "</b>";
       document.getElementById("totals").innerHTML = html;
+      const demoRows = [...lines.querySelectorAll("tr")];
+      document.getElementById("demo-count-total").textContent = demoRows.length;
+      document.getElementById("demo-count-income").textContent = demoRows.length;
+      document.getElementById("demo-count-costs").textContent = costOn ? DEMO_COSTS.length + 1 : 0;
+      const byStatus = new Map(), byType = new Map();
+      demoRows.forEach((row) => {
+        const status = row.querySelector('[data-k="status"]').value || "Без статуса";
+        const type = row.querySelector('[data-k="type"]').value || "Без типа";
+        byStatus.set(status, (byStatus.get(status) || 0) + 1);
+        byType.set(type, (byType.get(type) || 0) + 1);
+      });
+      document.getElementById("demo-status-summary").innerHTML = "<b>По статусам:</b>" + [...byStatus].map(([name,count]) => "<span>" + esc(name) + ": <strong>" + count + "</strong></span>").join("");
+      document.getElementById("demo-type-summary").innerHTML = "<b>По типам:</b>" + [...byType].map(([name,count]) => "<span>" + esc(name) + ": <strong>" + count + "</strong></span>").join("");
+      document.getElementById("demo-total").textContent = money(after);
+      document.getElementById("demo-paid").textContent = money(paid);
+      document.getElementById("demo-unpaid").textContent = money(unpaid);
       const start = document.getElementById("f-start").value;
       const end = document.getElementById("f-end").value;
       const pill = document.getElementById("f-pill");
@@ -232,6 +343,7 @@
       document.getElementById("f-note").classList.remove("has-note");
       lines.innerHTML = "";
       costOn = false;
+      taxPercent = 6;
       addLine({});
       paint();
       document.getElementById("story").textContent = "Пустая карточка. Нажмите «Проиграть заполнение» или впишите поля сами. Вне ячейки формула показывается результатом.";
@@ -271,29 +383,44 @@
       story.textContent = "Срок работ — с сегодняшнего дня.";
       document.getElementById("f-start").value = day;
       paint();
-      story.textContent = "Позиция: монтаж столешницы, 2 шт. по 15 000 ₽, скидка 10%.";
-      const row = lines.querySelector("tr");
-      row.querySelector('[data-k="type"]').value = "Монтаж";
-      await typeInto(row.querySelector('[data-k="product"]'), "Столешница", mine);
+      lines.innerHTML = "";
+      const samples = [
+        {type:"Монтаж",product:"Столешница",qty:"2",unit:"шт.",price:"15000",disc:"10",paid:"10000",status:"Выполняется",calStart:today(),calEnd:""},
+        {type:"Производство",product:"Шкафы верхние",qty:"4",unit:"шт.",price:"8200",disc:"5",paid:"0",status:"Новый заказ",calStart:dateOffset(2),calEnd:dateOffset(6)},
+        {type:"Производство",product:"Шкафы нижние",qty:"3",unit:"шт.",price:"11200",disc:"0",paid:"15000",status:"Оплачено",calStart:dateOffset(-8),calEnd:dateOffset(-2)},
+        {type:"Поставка",product:"Мойка и смеситель",qty:"1",unit:"шт.",price:"18500",disc:"0",paid:"0",status:"Ожидание",calStart:dateOffset(-2),calEnd:"",calPaused:true},
+        {type:"Услуга",product:"Замер и проект",qty:"1",unit:"шт.",price:"6500",disc:"0",paid:"6500",status:"Аннулирован",calStart:dateOffset(-6),calEnd:dateOffset(-1)},
+        {type:"Монтаж",product:"Фартук",qty:"4.5",unit:"м²",price:"3400",disc:"7",paid:"0",status:"Не оплачено",calStart:dateOffset(1),calEnd:dateOffset(5)},
+        {type:"Поставка",product:"Освещение",qty:"6",unit:"шт.",price:"1250",disc:"0",paid:"0",status:"Отменено",calStart:today(),calEnd:""},
+        {type:"Монтаж",product:"Подключение техники",qty:"1",unit:"шт.",price:"4800",disc:"0",paid:"0",status:"Черный список",calStart:dateOffset(-10),calEnd:dateOffset(-3)}
+      ];
+      story.textContent = "Заполняем восемь позиций с разными статусами и календарными линиями.";
+      for (const sample of samples) {
+        if (mine !== gen) return;
+        const row = addLine(sample);
+        for (const [key,value] of Object.entries({type:sample.type,product:sample.product,qty:sample.qty,unit:sample.unit,price:sample.price,disc:sample.disc,date:day,paid:sample.paid,pdate:sample.paid!=="0"?day:"",status:sample.status})) {
+          const field = row.querySelector('[data-k="' + key + '"]');
+          if (field) field.value = value;
+        }
+        paint();
+        await new Promise(resolve => timers.push(setTimeout(resolve, 180)));
+      }
       if (mine !== gen) return;
-      await typeInto(row.querySelector('[data-k="qty"]'), "2", mine);
-      if (mine !== gen) return;
-      await typeInto(row.querySelector('[data-k="price"]'), "15000", mine);
-      if (mine !== gen) return;
-      await typeInto(row.querySelector('[data-k="disc"]'), "10", mine);
-      if (mine !== gen) return;
-      row.querySelector('[data-k="date"]').value = day;
-      story.textContent = "Оплачено 10 000 ₽ из 27 000 ₽. Долг — 17 000 ₽.";
-      await typeInto(row.querySelector('[data-k="paid"]'), "10000", mine);
-      if (mine !== gen) return;
-      row.querySelector('[data-k="status"]').value = "Не оплачено";
+      document.getElementById("f-end").value = day;
+      costOn = true;
       paint();
-      story.textContent = "Итог 27 000,00 ₽: 2 × 15 000 минус скидка 10%. Оплачено 10 000,00 ₽, не оплачено 17 000,00 ₽. Кнопка «+ Расход» добавит налог 10% и строку «чистыми».";
+      story.textContent = "Восемь позиций с разными статусами и оплатой. У всех есть календарная линия; цвет индикатора следует палитре календаря и учитывает оплату. Ниже — две затраты и налог 6% от выручки; чистый итог пересчитывается автоматически.";
       document.getElementById("play").disabled = false;
     }
 
-    document.getElementById("card").addEventListener("input", paint);
-    document.getElementById("card").addEventListener("change", paint);
+    document.getElementById("card").addEventListener("input", (event) => {
+      if (event.target.matches("[data-tax-percent]")) { taxPercent = Math.max(0, Number(event.target.value) || 0); return; }
+      paint();
+    });
+    document.getElementById("card").addEventListener("change", (event) => {
+      if (event.target.matches("[data-tax-percent]")) taxPercent = Math.max(0, Number(event.target.value) || 0);
+      paint();
+    });
     document.getElementById("play").addEventListener("click", play);
     document.getElementById("reset").addEventListener("click", wipe);
     document.getElementById("act-add").addEventListener("click", () => { addLine({}); paint(); });
