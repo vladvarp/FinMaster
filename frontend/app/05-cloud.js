@@ -2103,6 +2103,7 @@
       state.updateOffline = !!data.offline;
       state.updateYear = Number(data.year) || 0;
       state.updateVersion = String(data.program_version || "");
+      state.updateLatestVersion = String(data.latest_program_version || "");
       state.updateCommitCount = data.commit_count !== null && data.commit_count !== undefined && Number.isFinite(Number(data.commit_count)) ? Number(data.commit_count) : null;
       state.updateBuildDate = String(data.build_date || "");
       state.updateCurrentSha = data.current_sha || "";
@@ -2276,12 +2277,7 @@
   let updateLogData = null;
   let updateLogToken = 0;
 
-  function shortCode(value) {
-    const text = String(value || "").trim();
-    return text ? text.slice(0, 7) : "—";
-  }
-
-  function updateVersionsMatch() {
+    function updateVersionsMatch() {
     return !state.updateReady && !state.updateOffline && !state.updateDamaged
       && !!state.updateCurrent && state.updateCurrent === state.updateLatest;
   }
@@ -2303,7 +2299,7 @@
         <span class="update-ver-label">Текущая версия</span>
         <b>${esc(current)}</b>
         <div class="update-ver-tools">
-          <span class="update-code">${esc(shortCode(state.updateCurrentCode || state.updateCurrentSha))}</span>
+          <span class="update-code">${esc(state.updateVersion ? "v" + state.updateVersion : "v—")}</span>
           ${showInfo && !showGithub ? infoButton() : ""}
         </div>
       </div>${showGithub ? `
@@ -2311,7 +2307,7 @@
         <span class="update-ver-label">На GitHub</span>
         <b>${esc(latest)}</b>
         <div class="update-ver-tools">
-          <span class="update-code">${esc(shortCode(state.updateLatestCode || state.updateLatestSha))}</span>
+          <span class="update-code">${esc(state.updateLatestVersion ? "v" + state.updateLatestVersion : "v—")}</span>
           ${showInfo ? infoButton() : ""}
         </div>
       </div>` : ""}`;
