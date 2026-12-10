@@ -1588,11 +1588,13 @@ def installed_commit_count(root: str) -> int | None:
 
 
 def format_program_version(count: int | None) -> str:
-    """Версия в формате тысячи.сотни.остаток из общего числа коммитов."""
+    """Версия X.Y.Z: X без верхней границы, Y=0..9, Z=0..30."""
     if count is None:
         return ""
     number = max(0, int(count))
-    return f"{number // 1000}.{(number // 100) % 10}.{number % 100}"
+    major, remainder = divmod(number, 10 * 31)
+    minor, patch = divmod(remainder, 31)
+    return f"{major}.{minor}.{patch}"
 
 
 def installed_year(root: str) -> int | None:
@@ -1834,12 +1836,14 @@ def update_log(root: str, page: int = 1) -> dict[str, Any]:
         page = 1
     page = max(1, min(page, 500))
     commits, more = _remote_commit_page(page, 12)
+    total_count = _remote_commit_count(12)
     current = _read_sha(root)
     local = _parse_when(_read_stamp(root))
     latest = commits[0]["sha"] if page == 1 and commits else ""
-    for row in commits:
+    for index, row in enumerate(commits):
         row["current"] = bool(current) and row["sha"] == current
         row["latest"] = bool(latest) and row["sha"] == latest
+        row["code"] = "v" + format_program_version(total_count - ((page - 1) * 100 + index)) if total_count is not None else "v—"
     ahead: list[dict[str, Any]] = []
     reached = False
     if current or local is not None:
@@ -1865,4 +1869,5 @@ def update_log(root: str, page: int = 1) -> dict[str, Any]:
         "page": page,
         "current_sha": current,
         "latest_sha": latest,
+        "latest_program_version": format_program_version(total_count),
     }

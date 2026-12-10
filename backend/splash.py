@@ -270,7 +270,9 @@ def _splash_build_info() -> tuple[str, str]:
     count = next((line for line in lines[1:] if line.isdigit() and len(line) != 40), "")
     if version and count:
         number = max(0, int(count))
-        program_version = f"{number // 1000}.{(number // 100) % 10}.{number % 100}"
+        major, remainder = divmod(number, 10 * 31)
+        minor, patch = divmod(remainder, 31)
+        program_version = f"{major}.{minor}.{patch}"
         return year, f"© V.Ar Production · Версия {program_version}"
     if version:
         return year, f"© V.Ar Production · Версия {version}"
