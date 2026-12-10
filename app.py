@@ -3466,6 +3466,7 @@ def api_update_status():
         return jsonify({"error": "Только в окне программы."}), 403
     from backend.setup import (
         _local_version,
+        _remote_commit_count,
         format_program_version,
         installed_commit_count,
         installed_year,
@@ -3474,9 +3475,11 @@ def api_update_status():
 
     payload = update_status(ROOT)
     count = installed_commit_count(ROOT)
+    latest_count = _remote_commit_count(3)
     payload["year"] = installed_year(ROOT)
     payload["commit_count"] = count
     payload["program_version"] = format_program_version(count)
+    payload["latest_program_version"] = format_program_version(latest_count)
     payload["build_date"] = _local_version(ROOT)
     return jsonify(payload)
 
