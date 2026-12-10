@@ -17,7 +17,8 @@
         const pencil = row.querySelector(".calc-tele-pencil");
         const style = getComputedStyle(row);
         const gap = Number.parseFloat(style.columnGap || style.gap) || 0;
-        const parts = [name?.scrollWidth || 0, value?.offsetWidth || 0, port?.offsetWidth || 0, pencil?.offsetWidth || 0].filter((n) => n > 0);
+        const addOutput = row.querySelector(".calc-tele-add-output");
+        const parts = [name?.scrollWidth || 0, value?.offsetWidth || 0, port?.offsetWidth || 0, pencil?.offsetWidth || 0, addOutput?.offsetWidth || 0].filter((n) => n > 0);
         const gaps = Math.max(0, parts.length - 1) * gap;
         const padding = (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0);
         width = Math.max(width, parts.reduce((sum, n) => sum + n, 0) + gaps + padding + 20);
@@ -2192,6 +2193,22 @@
         dirty();
         render();
       }
+      return;
+    }
+    const addTeleportOutput = e.target.closest("[data-tele-add-output]");
+    if (addTeleportOutput) {
+      e.preventDefault();
+      e.stopPropagation();
+      const nodeEl = addTeleportOutput.closest(".calc-node");
+      const source = addTeleportOutput.dataset.teleAddOutput || "";
+      const node = nodeEl && bp.nodes.find((item) => item.id === nodeEl.dataset.node && item.type === "teleport");
+      if (!node || !teleportEntry(node, source)) return;
+      const at = screenToWorld(e.clientX, e.clientY, bp);
+      const rect = nodeRect(node);
+      addNode("teleout", {
+        x: node.x + rect.w + 64,
+        y: Math.max(0, at.y - 34),
+      }, { source });
       return;
     }
     const rename = e.target.closest("[data-tele-rename]");

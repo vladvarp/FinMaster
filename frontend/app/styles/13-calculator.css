@@ -827,7 +827,7 @@ html[data-theme="dark"] .calc-mini-toggle {
 .calc-node.is-bus { width: 220px; }
 .calc-node.is-teleport,
 .calc-node.is-teleout { width: 220px; }
-.calc-row.tele { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.calc-row.tele { grid-template-columns: auto minmax(0, 1fr) auto auto auto; }
 .calc-row.tele.out { grid-template-columns: minmax(0, 1fr) auto auto; }
 .calc-tele-value {
   min-width: 0;
@@ -873,6 +873,23 @@ html[data-theme="dark"] .calc-mini-toggle {
   place-items: center;
 }
 .calc-tele-pencil:hover { background: color-mix(in srgb, var(--accent-2) 16%, transparent); color: var(--accent-2); }
+.calc-tele-add-output {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg-2);
+  color: var(--accent-2);
+  font: 700 16px/20px var(--sans);
+  cursor: pointer;
+}
+.calc-tele-add-output:hover {
+  border-color: var(--accent-2);
+  background: color-mix(in srgb, var(--accent-2) 12%, var(--bg-2));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-2) 15%, transparent);
+}
 .calc-node-h .calc-pname {
   flex: 1;
   min-width: 0;

@@ -3800,6 +3800,7 @@
         <span class="calc-tele-name" data-tele-in="${esc(port.id)}" title="Потянуть, чтобы перенести">${esc(name)}</span>
         ${teleportPencil(port.id)}
         <b class="calc-tele-value">${esc(shown)}</b>
+        <button type="button" class="calc-tele-add-output" data-tele-add-output="${esc(port.id)}" title="Создать выходной телепорт" aria-label="Создать выходной телепорт">＋</button>
       </div>`;
     }).join("");
     return `<article class="calc-node is-teleport ${nodeSelected(node.id) ? "is-on" : ""}" data-node="${esc(node.id)}" style="left:${node.x}px;top:${node.y}px">
