@@ -516,8 +516,9 @@
   }
   function editorSnapControls(kind) {
     return '<div class="editor-snap-controls" data-snap-controls="' + kind + '">' +
-      '<button type="button" class="editor-snap-toggle is-on" data-snap-toggle="' + kind + '" aria-pressed="true" title="Привязка к сетке" aria-label="Включить или выключить привязку">' +
+      '<button type="button" class="editor-snap-toggle is-on" data-snap-toggle="' + kind + '" aria-pressed="true" title="Привязка к сетке" aria-label="Включить или выключить привязку к сетке">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 13.5 4 11a3.5 3.5 0 0 1 5-5l2 2m1.5 2.5L15 13a3.5 3.5 0 0 1-5 5l-2-2m-1-5 8-8m-3 11 8-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
+      (kind === "planner" ? '<button type="button" class="editor-snap-toggle is-on" data-planner-guides aria-pressed="true" title="Привязка по направляющим" aria-label="Включить или выключить привязку по направляющим"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16M20 4v16M4 12h16M12 4v16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="2.5 2.5"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>' : "") +
       '<label class="editor-snap-step"><input type="number" min="0.01" max="5" step="0.01" value="0.05" data-snap-step="' + kind + '" aria-label="Шаг привязки" /><span>м</span></label>' +
       (kind === "mark" ? '<button type="button" class="editor-snap-toggle" data-mark-dims hidden aria-pressed="false" title="Размеры стены и пола" aria-label="Показать размеры стены и пола"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16M7 7v3M12 7v4M17 7v3M7 17v-3M12 17v-4M17 17v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>' : "") +
       "</div>";
@@ -527,20 +528,27 @@
     const root = $(kind === "planner" ? "planner-modal" : "mark-modal");
     if (!state || !root) return;
     const button = root.querySelector('[data-snap-toggle="' + kind + '"]');
+    const guides = kind === "planner" ? root.querySelector("[data-planner-guides]") : null;
     const input = root.querySelector('[data-snap-step="' + kind + '"]');
     if (button) {
       button.classList.toggle("is-on", state.snapEnabled !== false);
       button.setAttribute("aria-pressed", state.snapEnabled !== false ? "true" : "false");
     }
+    if (guides) {
+      guides.classList.toggle("is-on", state.snapGuidesEnabled !== false);
+      guides.setAttribute("aria-pressed", state.snapGuidesEnabled !== false ? "true" : "false");
+    }
     if (input && document.activeElement !== input) input.value = String(state.snapStep || EDITOR_SNAP_DEFAULT);
   }
   function bindEditorSnap(modal, kind) {
     modal.addEventListener("click", (e) => {
+      const guides = kind === "planner" ? e.target.closest("[data-planner-guides]") : null;
       const button = e.target.closest('[data-snap-toggle="' + kind + '"]');
-      if (!button) return;
+      if (!guides && !button) return;
       const state = kind === "planner" ? session.planner : session.mark;
       if (!state) return;
-      state.snapEnabled = state.snapEnabled === false;
+      if (guides) state.snapGuidesEnabled = state.snapGuidesEnabled === false;
+      else state.snapEnabled = state.snapEnabled === false;
       editorSnapRefresh(kind);
       if (kind === "planner") plannerDraw(); else markDraw();
     });
@@ -583,7 +591,7 @@
     let bestY = null;
     let bestDx = 0.12;
     let bestDy = 0.12;
-    if (snapOn) node.points.forEach((p) => {
+    if (session.planner?.snapGuidesEnabled !== false) node.points.forEach((p) => {
       if (p.id === pointId) return;
       const dx = Math.abs(nx - p.x);
       const dy = Math.abs(ny - p.y);
@@ -2155,7 +2163,7 @@
     if (!node) return;
     ensurePlannerModal();
     ensurePlanner(node);
-    session.planner = { id: nodeId, sel: null, drag: null, viewLock: null, hits: [], touched: false, nudge: null, snapEnabled: true, snapStep: EDITOR_SNAP_DEFAULT };
+    session.planner = { id: nodeId, sel: null, drag: null, viewLock: null, hits: [], touched: false, nudge: null, snapEnabled: true, snapGuidesEnabled: true, snapStep: EDITOR_SNAP_DEFAULT };
     plannerHideNudge();
     session.selected = nodeId;
     hidePortMenu();
