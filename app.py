@@ -10,7 +10,7 @@ import threading
 import time
 import urllib.parse
 import webbrowser
-import generate_test_report as test_report_generator
+from scripts import generate_test_report as test_report_generator
 from typing import Any
 
 from flask import Flask, g, jsonify, redirect, request, send_file, send_from_directory
