@@ -815,7 +815,6 @@ def test_report_generator_page():
 @app.post("/api/test-report-generator/generate")
 def api_test_report_generate():
     from datetime import date
-    from io import BytesIO
 
     data = request.get_json(silent=True) or {}
     try:
@@ -857,20 +856,21 @@ def api_test_report_generate():
             raise ValueError("Минимум заказов в день больше максимума.")
         if args.payment_lag_max < 0 or args.tax_percent < 0 or not 0 <= args.money_decimals <= 4:
             raise ValueError("Проверьте ставку налога, задержку оплаты и точность валюты.")
+
         document = test_report_generator.generate_document(args)
         counts = test_report_generator.validate_document(document, args)
-        payload = test_report_generator.json.dumps(document, ensure_ascii=False, indent=2).encode("utf-8")
-        filename = f"Тестовый_отчёт_{args.seed}.fmaster"
-        response = send_file(BytesIO(payload), mimetype="application/json", as_attachment=True, download_name=filename)
-        response.headers["X-Report-Name"] = urllib.parse.quote(filename)
-        response.headers["Access-Control-Expose-Headers"] = "X-Report-Name"
-        response.headers["X-Report-Customers"] = str(counts["customers"])
-        response.headers["X-Report-Orders"] = str(counts["orders"])
-        response.headers["X-Report-Positions"] = str(counts["positions"])
-        return response
-    except (ValueError, TypeError, RuntimeError, OverflowError) as exc:
+        payload = test_report_generator.json.dumps(document, ensure_ascii=False, indent=2)
+        title = storage.suggest_report_title(f"Тестовый_отчёт_{args.seed}")
+        path = storage.default_report_path(title)
+        storage.atomic_write(path, payload)
+        return jsonify({
+            "ok": True,
+            "path": os.path.abspath(path),
+            "filename": os.path.basename(path),
+            "counts": counts,
+        })
+    except (ValueError, TypeError, RuntimeError, OverflowError, OSError) as exc:
         return jsonify({"error": str(exc)}), 400
-
 
 @app.get("/")
 def index():
