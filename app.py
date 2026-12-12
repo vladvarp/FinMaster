@@ -10,9 +10,10 @@ import threading
 import time
 import urllib.parse
 import webbrowser
+import generate_test_report as test_report_generator
 from typing import Any
 
-from flask import Flask, g, jsonify, redirect, request, send_from_directory
+from flask import Flask, g, jsonify, redirect, request, send_file, send_from_directory
 
 from backend import ask
 from backend import dictionary
@@ -68,6 +69,10 @@ app = Flask(__name__, static_folder=FRONTEND, static_url_path="")
 class DesktopBridge:
     """Локальные функции для интерфейса pywebview."""
 
+    def test_report_open(self) -> bool:
+        """Открывает штатное окно генератора тестовых отчётов."""
+        return _open_test_report_window()
+
     def ngrok_process_running(self) -> bool:
         return ngrok_process_running()
 
@@ -101,11 +106,41 @@ class DesktopBridge:
 
 WINDOW = None
 GUIDE_WINDOW = None
+TEST_REPORT_WINDOW = None
 MAP_CONTROL = None
 MAP_READY = False
 MAP_PENDING_URL = "https://2gis.ru"
 MAP_BOUNDS = (0.0, 0.0, 1.0, 1.0, 1.0)
 WINDOW_FULLSCREEN = False
+
+
+def _open_test_report_window() -> bool:
+    """Открывает генератор отдельным окном внутри штатного WebView2."""
+    global TEST_REPORT_WINDOW
+    if TEST_REPORT_WINDOW is not None:
+        try:
+            TEST_REPORT_WINDOW.show()
+            TEST_REPORT_WINDOW.restore()
+            TEST_REPORT_WINDOW.focus()
+            return True
+        except Exception:
+            TEST_REPORT_WINDOW = None
+    try:
+        import webview
+        TEST_REPORT_WINDOW = webview.create_window(
+            "FinMaster — Генератор тестовых отчётов",
+            f"http://127.0.0.1:{SERVER_PORT}/test-report-generator",
+            width=1120, height=860, min_size=(820, 650),
+            background_color="#111827",
+        )
+        def clear_window():
+            global TEST_REPORT_WINDOW
+            TEST_REPORT_WINDOW = None
+        TEST_REPORT_WINDOW.events.closed += clear_window
+        return True
+    except Exception:
+        TEST_REPORT_WINDOW = None
+        return False
 
 
 def _map_ui_call(callback):
@@ -770,6 +805,71 @@ def log_remote_http(response):
             key=getattr(g, "netlog_key", "") or "",
         )
     return response
+
+
+@app.get("/test-report-generator")
+def test_report_generator_page():
+    return _no_cache(send_from_directory(FRONTEND, "test-report-generator.html"))
+
+
+@app.post("/api/test-report-generator/generate")
+def api_test_report_generate():
+    from datetime import date
+    from io import BytesIO
+
+    data = request.get_json(silent=True) or {}
+    try:
+        args = test_report_generator.build_parser().parse_args([])
+        args.title = str(data.get("title") or "Тестовый финансовый отчёт").strip()
+        args.seed = test_report_generator.parse_seed(data.get("seed", "42"))
+        args.date_from = test_report_generator.parse_date(data.get("date_from", "2015-01-01"))
+        args.date_to = test_report_generator.parse_date(data["date_to"]) if data.get("date_to") else date.today()
+        for name in ("customers", "orders", "orders_per_day_min", "orders_per_day_max",
+                     "lines_min", "lines_max", "product_types", "cost_product_types",
+                     "tax_product_types", "payment_lag_max", "money_decimals"):
+            setattr(args, name, int(data.get(name, getattr(args, name))))
+        for name in ("quantity_min", "quantity_max", "price_min", "price_max",
+                     "paid_share", "discount_probability", "tax_percent"):
+            setattr(args, name, float(data.get(name, getattr(args, name))))
+        args.density = str(data.get("density", args.density))
+        args.currency = str(data.get("currency") or "₽")
+        args.status_weights = str(data.get("status_weights") or "") or None
+
+        if args.density not in {"uniform", "recent", "frontloaded", "sparse", "bursts", "seasonal"}:
+            raise ValueError("Неизвестный тип распределения заказов.")
+        if args.date_to < args.date_from:
+            raise ValueError("Дата окончания периода раньше даты начала.")
+        if args.orders < 0 or args.customers < 0 or (args.customers == 0 and args.orders):
+            raise ValueError("Проверьте количество заказчиков и заказов.")
+        if args.lines_min < 1 or args.lines_max < args.lines_min:
+            raise ValueError("Неверный диапазон количества позиций в заказе.")
+        if args.product_types < 1 or args.cost_product_types < 0 or args.tax_product_types < 0:
+            raise ValueError("Неверное количество разновидностей позиций.")
+        if not 0 <= args.paid_share <= 1 or not 0 <= args.discount_probability <= 1:
+            raise ValueError("Вероятности должны быть в диапазоне от 0 до 1.")
+        if args.quantity_min <= 0 or args.quantity_max < args.quantity_min:
+            raise ValueError("Неверный диапазон количества.")
+        if args.price_min < 0 or args.price_max < args.price_min:
+            raise ValueError("Неверный диапазон цены.")
+        if args.orders_per_day_min < 0 or args.orders_per_day_max < 0:
+            raise ValueError("Ограничения плотности не могут быть отрицательными.")
+        if args.orders_per_day_min and args.orders_per_day_max and args.orders_per_day_min > args.orders_per_day_max:
+            raise ValueError("Минимум заказов в день больше максимума.")
+        if args.payment_lag_max < 0 or args.tax_percent < 0 or not 0 <= args.money_decimals <= 4:
+            raise ValueError("Проверьте ставку налога, задержку оплаты и точность валюты.")
+        document = test_report_generator.generate_document(args)
+        counts = test_report_generator.validate_document(document, args)
+        payload = test_report_generator.json.dumps(document, ensure_ascii=False, indent=2).encode("utf-8")
+        filename = f"Тестовый_отчёт_{args.seed}.fmaster"
+        response = send_file(BytesIO(payload), mimetype="application/json", as_attachment=True, download_name=filename)
+        response.headers["X-Report-Name"] = urllib.parse.quote(filename)
+        response.headers["Access-Control-Expose-Headers"] = "X-Report-Name"
+        response.headers["X-Report-Customers"] = str(counts["customers"])
+        response.headers["X-Report-Orders"] = str(counts["orders"])
+        response.headers["X-Report-Positions"] = str(counts["positions"])
+        return response
+    except (ValueError, TypeError, RuntimeError, OverflowError) as exc:
+        return jsonify({"error": str(exc)}), 400
 
 
 @app.get("/")
