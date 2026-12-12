@@ -19,37 +19,37 @@ input:focus,select:focus{outline:2px solid #0f9b8e;outline-offset:1px}.wide{grid
 <form id="settings">
 <div class="layout">
 <section class="panel"><h2>Период и объём</h2><div class="fields">
-<label>Дата начала<input name="date_from" type="date" value="2015-01-01" required></label>
+<label>Дата начала<input name="date_from" type="date" value="2024-01-01" required></label>
 <label>Дата окончания<input name="date_to" type="date"></label>
-<label>Количество заказчиков<input name="customers" type="number" min="0" value="50"></label>
-<label>Количество заказов<input name="orders" type="number" min="0" value="1200"></label>
+<label>Количество заказчиков<input name="customers" type="number" min="0" value="10"></label>
+<label>Количество заказов<input name="orders" type="number" min="0" value="40"></label>
 <label>Распределение заказов<select name="density"><option value="uniform">Равномерно</option><option value="recent">Больше в конце периода</option><option value="frontloaded">Больше в начале периода</option><option value="sparse">Редкие периоды активности</option><option value="bursts">Всплески активности</option><option value="seasonal">Сезонность</option></select></label>
 <label>Seed<input name="seed" value="42"><span class="hint">Число или random для случайного набора</span></label>
 <label>Минимум заказов в день<input name="orders_per_day_min" type="number" min="0" value="0"></label>
-<label>Максимум заказов в день<input name="orders_per_day_max" type="number" min="0" value="0"><span class="hint">0 — без ограничения</span></label>
+<label>Максимум заказов в день<input name="orders_per_day_max" type="number" min="0" value="3"><span class="hint">0 — без ограничения</span></label>
 </div></section>
 <section class="panel"><h2>Структура заказов и позиций</h2><div class="fields">
 <label>Позиций в заказе — минимум<input name="lines_min" type="number" min="1" value="1"></label>
-<label>Позиций в заказе — максимум<input name="lines_max" type="number" min="1" value="6"></label>
+<label>Позиций в заказе — максимум<input name="lines_max" type="number" min="1" value="16"></label>
 <label>Разновидностей обычных позиций<input name="product_types" type="number" min="1" value="20"></label>
-<label>Разновидностей затрат<input name="cost_product_types" type="number" min="0" value="5"></label>
+<label>Разновидностей затрат<input name="cost_product_types" type="number" min="0" value="3"></label>
 <label>Разновидностей налогов/комиссий<input name="tax_product_types" type="number" min="0" value="2"></label>
 <label>Валюта<input name="currency" value="₽" maxlength="8"></label>
 </div></section>
 <section class="panel"><h2>Суммы и вероятности</h2><div class="fields">
-<label>Количество — минимум<input name="quantity_min" type="number" min="0.01" step="0.01" value="0.5"></label>
-<label>Количество — максимум<input name="quantity_max" type="number" min="0.01" step="0.01" value="150"></label>
-<label>Цена — минимум<input name="price_min" type="number" min="0" step="0.01" value="100"></label>
-<label>Цена — максимум<input name="price_max" type="number" min="0" step="0.01" value="25000"></label>
-<label>Вероятность частичной оплаты, %<input name="paid_share" type="number" min="0" max="100" step="1" value="55"></label>
-<label>Вероятность скидки, %<input name="discount_probability" type="number" min="0" max="100" step="1" value="18"></label>
+<label>Количество — минимум<input name="quantity_min" type="number" min="0.01" step="0.01" value="1"></label>
+<label>Количество — максимум<input name="quantity_max" type="number" min="0.01" step="0.01" value="100"></label>
+<label>Цена — минимум<input name="price_min" type="number" min="0" step="0.01" value="10"></label>
+<label>Цена — максимум<input name="price_max" type="number" min="0" step="0.01" value="500"></label>
+<label>Вероятность частичной оплаты, %<input name="paid_share" type="number" min="0" max="100" step="1" value="80"></label>
+<label>Вероятность скидки, %<input name="discount_probability" type="number" min="0" max="100" step="1" value="3"></label>
 <label>Ставка налога, %<input name="tax_percent" type="number" min="0" step="0.1" value="6"></label>
-<label>Задержка оплаты, максимум дней<input name="payment_lag_max" type="number" min="0" value="90"></label>
+<label>Задержка оплаты, максимум дней<input name="payment_lag_max" type="number" min="0" value="60"></label>
 </div></section>
 <section class="panel"><h2>Статусы и итоговый файл</h2><div class="fields">
 <label class="wide">Веса статусов<span class="hint">Сумма не обязана быть 100. Формат: Название:вес, через запятую.</span><input name="status_weights" placeholder="Оплачено:50,Выполняется:20,Выполнен:20,Новый заказ:8,Отменено:2"></label>
 <label>Название отчёта<input name="title" value="Тестовый финансовый отчёт"></label>
-<label>Десятичных знаков<input name="money_decimals" type="number" min="0" max="4" value="2"></label>
+<label>Десятичных знаков<input name="money_decimals" type="number" min="0" max="4" value="0"></label>
 </div><div class="summary" id="summary"><div class="metric"><b>—</b><span>Заказчики</span></div><div class="metric"><b>—</b><span>Заказы</span></div><div class="metric"><b>—</b><span>Позиций (оценка)</span></div><div class="metric"><b>—</b><span>Дней в периоде</span></div></div></section>
 </div>
 <div class="actions"><button id="generate" type="submit">Сгенерировать .fmaster</button><button class="secondary" type="button" id="random-seed">Случайный Seed</button><button class="secondary" type="reset">Сбросить параметры</button></div>
