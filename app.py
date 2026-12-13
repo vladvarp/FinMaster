@@ -3166,6 +3166,10 @@ def api_console():
         return jsonify(disklog.since(since))
     if view == "edge":
         return jsonify(disklog.edge_since(since))
+    if view == "perf-system":
+        if not _is_local():
+            return jsonify({"error": "Системная диагностика доступна только локально."}), 403
+        return jsonify(disklog.performance_snapshot())
     return jsonify(netlog.since(since))
 
 

@@ -36,7 +36,7 @@
     disk: "диск",
   };
 
-  const CONSOLE_VIEWS = { net: "Сеть", log: "Лог", tg: "Мост TG", ngrok: "Мост Ngrok", disk: "Диск", edge: "WebView" };
+  const CONSOLE_VIEWS = { net: "Сеть", log: "Лог", tg: "Мост TG", ngrok: "Мост Ngrok", disk: "Диск", edge: "WebView", perf: "Производительность" };
   const CONSOLE_EMPTY = {
     net: "Пока нет событий. Включите доступ — здесь появятся подключения, синхронизация, Telegram и ngrok.",
     log: "Пока нет записей. Здесь появятся правки отчёта, открытие файла и изменения настроек: что, где и когда.",
@@ -44,6 +44,7 @@
     ngrok: "Пока нет запросов через ngrok. Слева запрос, справа ответ компьютера. Служебные опросы сюда не пишутся.",
     disk: "Пока роста нет. Здесь папки кэша окна и файлы, которые программа сама записала: путь и сколько байт прибавилось.",
     edge: "Процессов msedgewebview2.exe не видно. Когда процесс пишет на диск, строка показывает pid, сколько байт прибавилось, всего записано и прочитано.",
+    perf: "Оставьте этот раздел открытым, воспроизведите торможение на большом отчёте и скопируйте собранную диагностику.",
   };
   const netConsole = {
     view: "net",
@@ -116,10 +117,12 @@
     applyNetConsoleSize(box);
     $("remote-console-open")?.classList.add("on");
     if (!netConsole.timer) netConsole.timer = setInterval(() => pollNetConsole(), 800);
-    pollNetConsole(true);
+    if (netConsole.view === "perf") { perfStart(); renderPerfDiagnostics(); }
+    else pollNetConsole(true);
   }
 
   function closeNetConsole() {
+    perfStop();
     const box = $("net-console");
     const foldButton = $("net-console-fold");
     if (box) {
@@ -399,7 +402,8 @@
     }
     closeConsoleMenu();
     paintConsoleChrome();
-    if (!consolePane()?.children.length) await pollNetConsole(true);
+    if (view === "perf") { perfStart(); renderPerfDiagnostics(); }
+    else { perfStop(); if (!consolePane()?.children.length) await pollNetConsole(true); }
     scrollConsoleEnd();
     requestAnimationFrame(scrollConsoleEnd);
   }
@@ -407,6 +411,7 @@
   async function pollNetConsole(reset) {
     if (!netConsoleOpen() || document.hidden) return;
     const view = netConsole.view;
+    if (view === "perf") return;
     try {
       if (reset) {
         netConsole.last[view] = 0;
@@ -427,6 +432,257 @@
     } catch {
       /* консоль только с компьютера */
     }
+  }
+
+
+  const perfDiagnostics = { active:false, startedAt:0, lastTick:0, timer:0, systemTimer:0, systemPending:false, observer:null, observers:[], samples:[], tasks:[], frames:[], events:[], shifts:[], errors:[], unsupported:[], system:[], mutationObserver:null, rafId:0, lastFrame:0, mutationCounts:{added:0,removed:0} };
+  function perfSample() {
+    const now=performance.now(), memory=performance.memory||null;
+    let orderNodes=0,lineNodes=0,tableRows=0;
+    try{
+      document.querySelectorAll("[data-order-id],.order-card,.order-row,[data-line-id],.order-line,.line-row,tbody tr").forEach(node=>{
+        if(node.matches("[data-order-id],.order-card,.order-row"))orderNodes++;
+        if(node.matches("[data-line-id],.order-line,.line-row"))lineNodes++;
+        if(node.matches("tbody tr"))tableRows++;
+      });
+    }catch{}
+    perfDiagnostics.samples.push({
+      at_ms:Math.round(now),
+      event_loop_lag_ms:perfDiagnostics.lastTick?Math.round(Math.max(0,now-perfDiagnostics.lastTick-1000)):0,
+      dom_elements:document.getElementsByTagName("*").length,
+      order_nodes:orderNodes,
+      line_nodes:lineNodes,
+      table_rows:tableRows,
+      js_heap_used_bytes:memory?memory.usedJSHeapSize:null,
+      js_heap_total_bytes:memory?memory.totalJSHeapSize:null,
+      js_heap_limit_bytes:memory?memory.jsHeapSizeLimit:null,
+      dom_added_nodes:perfDiagnostics.mutationCounts.added,
+      dom_removed_nodes:perfDiagnostics.mutationCounts.removed
+    });
+    perfDiagnostics.mutationCounts={added:0,removed:0};
+    perfDiagnostics.lastTick=now;
+    if(perfDiagnostics.samples.length>180)perfDiagnostics.samples.shift();
+  }
+  function perfObserve(type,callback,options){
+    if(typeof PerformanceObserver==="undefined")return false;
+    try{const observer=new PerformanceObserver(list=>{if(perfDiagnostics.active)callback(list.getEntries());});observer.observe({type,...options});perfDiagnostics.observers.push(observer);return true;}catch{return false;}
+  }
+  async function perfSystemSample(){
+    if(!perfDiagnostics.active||perfDiagnostics.systemPending)return;
+    perfDiagnostics.systemPending=true;
+    try{const data=await apiGet("/api/console?view=perf-system");if(data&&data.ok){perfDiagnostics.system.push(data);if(perfDiagnostics.system.length>120)perfDiagnostics.system.shift();}}
+    catch{if(!perfDiagnostics.unsupported.includes("Системные счётчики недоступны"))perfDiagnostics.unsupported.push("Системные счётчики недоступны");}
+    finally{perfDiagnostics.systemPending=false;}
+  }
+  function perfStart(){
+    if(perfDiagnostics.active)return;
+    perfDiagnostics.active=true;
+    if(!perfDiagnostics.startedAt){
+      perfDiagnostics.startedAt=Date.now();
+      window.addEventListener("error",e=>{perfDiagnostics.errors.push({type:"error",error_name:String(e.error?.name||"Error")});if(perfDiagnostics.errors.length>30)perfDiagnostics.errors.shift();});
+      window.addEventListener("unhandledrejection",e=>{perfDiagnostics.errors.push({type:"unhandledrejection",error_name:String(e.reason?.name||"PromiseRejection")});if(perfDiagnostics.errors.length>30)perfDiagnostics.errors.shift();});
+      document.addEventListener("visibilitychange",()=>{perfDiagnostics.lastTick=performance.now();perfDiagnostics.lastFrame=0;});
+    }
+    const add=(list,item,limit=120)=>{list.push(item);if(list.length>limit)list.shift();};
+    if(!perfObserve("longtask",entries=>entries.forEach(e=>add(perfDiagnostics.tasks,{start_ms:Math.round(e.startTime),duration_ms:Math.round(e.duration*100)/100,attribution_types:(e.attribution||[]).slice(0,4).map(a=>String(a.containerType||"unknown"))})),{buffered:true}))perfDiagnostics.unsupported.push("Long Tasks API недоступен");
+    if(!perfObserve("long-animation-frame",entries=>entries.forEach(e=>add(perfDiagnostics.frames,{start_ms:Math.round(e.startTime),duration_ms:Math.round(e.duration*100)/100,blocking_duration_ms:Math.round(e.blockingDuration||0),render_start_ms:Math.round(e.renderStart||0),style_layout_start_ms:Math.round(e.styleAndLayoutStart||0),scripts:(e.scripts||[]).slice(0,5).map(s=>({duration_ms:Math.round(s.duration*100)/100,execution_start_ms:Math.round(s.executionStart||0),invoker_type:String(s.invokerType||""),function_name:String(s.sourceFunctionName||"").slice(0,80)}))})),{buffered:true}))perfDiagnostics.unsupported.push("Long Animation Frames API недоступен");
+    if(!perfObserve("event",entries=>entries.forEach(e=>add(perfDiagnostics.events,{event:String(e.name||"").slice(0,32),start_ms:Math.round(e.startTime),duration_ms:Math.round(e.duration*100)/100,input_delay_ms:Math.max(0,Math.round((e.processingStart-e.startTime)*100)/100),processing_ms:Math.max(0,Math.round((e.processingEnd-e.processingStart)*100)/100)})),{buffered:true,durationThreshold:16}))perfDiagnostics.unsupported.push("Event Timing API недоступен");
+    if(!perfObserve("layout-shift",entries=>entries.forEach(e=>add(perfDiagnostics.shifts,{start_ms:Math.round(e.startTime),value:Math.round(e.value*10000)/10000,had_recent_input:!!e.hadRecentInput})),{buffered:true}))perfDiagnostics.unsupported.push("Layout Shift API недоступен");
+    if(typeof MutationObserver!=="undefined"){
+      try{perfDiagnostics.mutationObserver=new MutationObserver(records=>records.forEach(r=>{perfDiagnostics.mutationCounts.added+=r.addedNodes?.length||0;perfDiagnostics.mutationCounts.removed+=r.removedNodes?.length||0;}));perfDiagnostics.mutationObserver.observe(document.documentElement,{subtree:true,childList:true});}catch{perfDiagnostics.unsupported.push("MutationObserver недоступен");}
+    }
+    perfDiagnostics.lastFrame=0;
+    const frame=ts=>{if(!perfDiagnostics.active)return;if(perfDiagnostics.lastFrame&&ts-perfDiagnostics.lastFrame>50)add(perfDiagnostics.frames,{kind:"frame_gap",start_ms:Math.round(perfDiagnostics.lastFrame),duration_ms:Math.round((ts-perfDiagnostics.lastFrame)*100)/100,blocking_duration_ms:0,scripts:[]});perfDiagnostics.lastFrame=ts;perfDiagnostics.rafId=requestAnimationFrame(frame);};
+    perfDiagnostics.rafId=requestAnimationFrame(frame);
+    perfSample();perfSystemSample();
+    perfDiagnostics.timer=setInterval(()=>{if(!perfDiagnostics.active||document.hidden)return;perfSample();renderPerfDiagnostics();},1000);
+    perfDiagnostics.systemTimer=setInterval(()=>{if(!document.hidden)perfSystemSample();},2000);
+  }
+  function perfStop(){
+    perfDiagnostics.active=false;
+    if(perfDiagnostics.timer)clearInterval(perfDiagnostics.timer);
+    if(perfDiagnostics.systemTimer)clearInterval(perfDiagnostics.systemTimer);
+    perfDiagnostics.timer=perfDiagnostics.systemTimer=0;
+    if(perfDiagnostics.rafId)cancelAnimationFrame(perfDiagnostics.rafId);
+    perfDiagnostics.rafId=0;
+    if(perfDiagnostics.mutationObserver){perfDiagnostics.mutationObserver.disconnect();perfDiagnostics.mutationObserver=null;}
+    perfDiagnostics.observers.forEach(o=>{try{o.disconnect();}catch{}});
+    perfDiagnostics.observers=[];
+  }
+  function perfReport(){
+    const s=perfDiagnostics.samples,max=k=>s.reduce((m,x)=>Math.max(m,Number(x[k])||0),0);
+    const latest=s[s.length-1]||{},sys=perfDiagnostics.system||[];
+    const resources=performance.getEntriesByType("resource").filter(x=>x.duration>=30&&!/^(data:|blob:)/i.test(x.name)).map(x=>{
+      let resource="resource";
+      try{const u=new URL(x.name,location.href);resource=u.protocol==="file:"?"локальный ресурс":(u.origin===location.origin?u.pathname.split("/").map(p=>/^\d{3,}$/.test(p)?":id":p).join("/").slice(0,180):u.hostname);}catch{}
+      return {resource,duration_ms:Math.round(x.duration*100)/100,dns_ms:Math.round(Math.max(0,x.domainLookupEnd-x.domainLookupStart)*100)/100,connect_ms:Math.round(Math.max(0,x.connectEnd-x.connectStart)*100)/100,request_wait_ms:Math.round(Math.max(0,x.responseStart-x.requestStart)*100)/100,download_ms:Math.round(Math.max(0,x.responseEnd-x.responseStart)*100)/100,transfer_bytes:x.transferSize||null,decoded_bytes:x.decodedBodySize||null,initiator:x.initiatorType||""};
+    }).sort((a,b)=>b.duration_ms-a.duration_ms).slice(0,40);
+    const nav=performance.getEntriesByType("navigation")[0];
+    const navigation=nav?{dns_ms:Math.round(nav.domainLookupEnd-nav.domainLookupStart),connect_ms:Math.round(nav.connectEnd-nav.connectStart),server_wait_ms:Math.round(nav.responseStart-nav.requestStart),download_ms:Math.round(nav.responseEnd-nav.responseStart),dom_interactive_ms:Math.round(nav.domInteractive),dom_content_loaded_ms:Math.round(nav.domContentLoadedEventEnd),load_ms:Math.round(nav.loadEventEnd)}:null;
+    const peaks={event_loop_lag_ms:max("event_loop_lag_ms"),dom_elements:max("dom_elements"),order_nodes:max("order_nodes"),line_nodes:max("line_nodes"),table_rows:max("table_rows"),js_heap_used_bytes:max("js_heap_used_bytes"),mutation_added_nodes:s.reduce((n,x)=>n+(x.dom_added_nodes||0),0),mutation_removed_nodes:s.reduce((n,x)=>n+(x.dom_removed_nodes||0),0)};
+    return {
+      format:"FinMaster.PerformanceDiagnostics",schema_version:2,captured_at:new Date().toISOString(),
+      duration_seconds:perfDiagnostics.startedAt?Math.round((Date.now()-perfDiagnostics.startedAt)/1000):0,
+      privacy:{report_contents:false,customer_and_order_names:false,report_file_paths:false,network_query_strings:false,dom_text_and_selectors:false,process_command_lines:false},
+      environment:{browser_engine:"WebView2 / Chromium",hardware_concurrency:navigator.hardwareConcurrency||null,device_memory_gb:navigator.deviceMemory||null,viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio||1},visibility:document.visibilityState},
+      current:{dom_elements:latest.dom_elements??document.getElementsByTagName("*").length,order_nodes:latest.order_nodes??0,line_nodes:latest.line_nodes??0,table_rows:latest.table_rows??0,js_heap_used_bytes:latest.js_heap_used_bytes??null,js_heap_total_bytes:latest.js_heap_total_bytes??null,js_heap_limit_bytes:latest.js_heap_limit_bytes??null,system:sys[sys.length-1]||null},
+      peaks,long_tasks:perfDiagnostics.tasks.slice().sort((a,b)=>b.duration_ms-a.duration_ms).slice(0,40),
+      long_frames:perfDiagnostics.frames.slice().sort((a,b)=>b.duration_ms-a.duration_ms).slice(0,50),
+      slow_interactions:perfDiagnostics.events.slice().sort((a,b)=>b.duration_ms-a.duration_ms).slice(0,50),
+      layout_shifts:perfDiagnostics.shifts.slice().sort((a,b)=>b.value-a.value).slice(0,40),
+      dom_mutations:{samples:s.map(x=>({at_ms:x.at_ms,added:x.dom_added_nodes,removed:x.dom_removed_nodes})),totals:{added:peaks.mutation_added_nodes,removed:peaks.mutation_removed_nodes}},
+      system_samples:sys.slice(-90),navigation,slow_resources:resources,samples:s,runtime_errors:perfDiagnostics.errors,
+      unsupported:[...new Set(perfDiagnostics.unsupported)],
+      limitations:["Long Tasks и Long Animation Frames показывают длительность блокировки, но не полный CPU call stack.","Процессные CPU/RAM и системные счётчики доступны только в Windows и могут отсутствовать при ограничении прав."]
+    };
+  }
+  function renderPerfDiagnostics(){
+    if(netConsole.view!=="perf")return;
+    const pane=$("perf-console-pane");if(!pane)return;
+    const r=perfReport(),v=r.current,t=v.system?.totals||{};
+    const cards=[["DOM",v.dom_elements],["Заказы",v.order_nodes],["Строки",v.line_nodes+v.table_rows],["JS Heap",v.js_heap_used_bytes==null?"—":fmtBytes(v.js_heap_used_bytes)],["CPU системы",t.cpu_percent==null?"—":t.cpu_percent+"%"],["RAM системы",t.ram_used_bytes==null?"—":fmtBytes(t.ram_used_bytes)],["CPU FinMaster",t.app_cpu_percent==null?"—":t.app_cpu_percent+"%"],["RAM процессов",t.process_working_set_bytes==null?"—":fmtBytes(t.process_working_set_bytes)],["I/O чтение",t.read_bytes_per_sec==null?"—":fmtBytes(t.read_bytes_per_sec)+"/с"],["I/O запись",t.write_bytes_per_sec==null?"—":fmtBytes(t.write_bytes_per_sec)+"/с"],["Задержка",r.peaks.event_loop_lag_ms+" мс"],["Long Tasks",perfDiagnostics.tasks.length],["Долгие кадры",perfDiagnostics.frames.length],["Медленные действия",perfDiagnostics.events.length]];
+    pane.replaceChildren();
+    const grid=document.createElement("div");grid.className="perf-summary";
+    cards.forEach(([label,value])=>{const card=document.createElement("div");card.className="perf-kpi";const a=document.createElement("span"),b=document.createElement("strong");a.textContent=label;b.textContent=String(value);card.append(a,b);grid.appendChild(card);});
+    pane.appendChild(grid);
+    const note=document.createElement("p");note.className="perf-note";note.textContent="Сбор активен: "+(perfDiagnostics.active?"да":"нет")+". Системные показатели обновляются раз в 2 секунды.";pane.appendChild(note);
+  }
+  function perfFormatNumber(value, digits=1) {
+    if (value == null || !Number.isFinite(Number(value))) return "—";
+    return Number(value).toLocaleString("ru-RU", { maximumFractionDigits: digits });
+  }
+
+  function perfFormatDiagnostics(report) {
+    const lines = [];
+    const add = (...items) => lines.push(...items);
+    const bytes = value => value == null ? "—" : fmtBytes(value);
+    const duration = value => value == null ? "—" : perfFormatNumber(value, 2) + " мс";
+    const current = report.current || {};
+    const peaks = report.peaks || {};
+    const system = report.system_samples || [];
+    const totals = system.map(x => x.totals || {});
+    const maxOf = key => totals.reduce((max, x) => Math.max(max, Number(x[key]) || 0), 0);
+    const latestTotals = totals[totals.length - 1] || {};
+    const tasks = (report.long_tasks || []).slice().sort((a,b) => b.duration_ms-a.duration_ms);
+    const frames = (report.long_frames || []).filter(x => x.kind !== "frame_gap").slice().sort((a,b) => b.duration_ms-a.duration_ms);
+    const gaps = (report.long_frames || []).filter(x => x.kind === "frame_gap").slice().sort((a,b) => b.duration_ms-a.duration_ms);
+    const events = (report.slow_interactions || []).slice().sort((a,b) => b.duration_ms-a.duration_ms);
+    const resources = report.slow_resources || [];
+    const issues = [];
+    if ((peaks.event_loop_lag_ms || 0) >= 1000) issues.push("Критическая задержка интерфейса: " + duration(peaks.event_loop_lag_ms));
+    else if ((peaks.event_loop_lag_ms || 0) >= 200) issues.push("Заметные задержки интерфейса: " + duration(peaks.event_loop_lag_ms));
+    if ((peaks.dom_elements || 0) >= 100000) issues.push("Очень большой DOM: " + perfFormatNumber(peaks.dom_elements, 0) + " элементов");
+    if (tasks.some(x => x.duration_ms >= 1000)) issues.push("Обнаружены задачи JavaScript длительностью более 1 секунды");
+    if (frames.some(x => x.duration_ms >= 500)) issues.push("Обнаружены длительные кадры отрисовки");
+    if (maxOf("process_private_bytes") >= 2 * 1024 * 1024 * 1024) issues.push("Высокое потребление приватной памяти деревом процессов: " + bytes(maxOf("process_private_bytes")));
+    add(
+      "ОТЧЁТ ДИАГНОСТИКИ ПРОИЗВОДИТЕЛЬНОСТИ FINMASTER",
+      "Сформирован: " + new Date(report.captured_at || Date.now()).toLocaleString("ru-RU"),
+      "Длительность записи: " + perfFormatNumber(report.duration_seconds, 0) + " с",
+      "Формат: человекочитаемый отчёт (полные структурированные данные доступны отдельной кнопкой JSON)",
+      "",
+      "1. КРАТКИЙ ИТОГ"
+    );
+    if (issues.length) issues.forEach((item, index) => add((index + 1) + ". " + item));
+    else add("Автоматически выделенных критических признаков по заданным порогам нет.");
+    add(
+      "",
+      "2. СОСТОЯНИЕ ИНТЕРФЕЙСА",
+      "DOM сейчас: " + perfFormatNumber(current.dom_elements, 0) + " элементов",
+      "Максимум DOM: " + perfFormatNumber(peaks.dom_elements, 0),
+      "Заказы в DOM (максимум): " + perfFormatNumber(peaks.order_nodes, 0),
+      "Строки позиций (максимум): " + perfFormatNumber(peaks.line_nodes, 0),
+      "Строки таблиц (максимум): " + perfFormatNumber(peaks.table_rows, 0),
+      "Максимальная задержка event loop: " + duration(peaks.event_loop_lag_ms),
+      "Изменения DOM за запись: добавлено " + perfFormatNumber(report.dom_mutations?.totals?.added || 0, 0) + ", удалено " + perfFormatNumber(report.dom_mutations?.totals?.removed || 0, 0),
+      "",
+      "3. ПАМЯТЬ"
+    );
+    add(
+      "JS Heap сейчас: " + bytes(current.js_heap_used_bytes),
+      "JS Heap максимум: " + bytes(peaks.js_heap_used_bytes),
+      "JS Heap всего выделено сейчас: " + bytes(current.js_heap_total_bytes),
+      "Лимит JS Heap: " + bytes(current.js_heap_limit_bytes),
+      "Память процессов сейчас (Working Set): " + bytes(latestTotals.process_working_set_bytes),
+      "Приватная память процессов сейчас: " + bytes(latestTotals.process_private_bytes),
+      "RAM системы сейчас: " + bytes(latestTotals.ram_used_bytes) + " из " + bytes(latestTotals.ram_total_bytes),
+      "RAM системы доступно: " + bytes(latestTotals.ram_available_bytes),
+      "Максимум Working Set дерева процессов: " + bytes(maxOf("process_working_set_bytes")),
+      "Максимум приватной памяти дерева процессов: " + bytes(maxOf("process_private_bytes")),
+      "",
+      "4. CPU И ДИСКОВЫЙ I/O",
+      "Максимальная загрузка CPU системы: " + perfFormatNumber(maxOf("cpu_percent"), 2) + "%",
+      "Максимальная загрузка CPU дерева FinMaster/WebView2: " + perfFormatNumber(maxOf("app_cpu_percent"), 2) + "%",
+      "Максимальная скорость чтения процессов: " + bytes(maxOf("read_bytes_per_sec")) + "/с",
+      "Максимальная скорость записи процессов: " + bytes(maxOf("write_bytes_per_sec")) + "/с",
+      "Количество процессов в последнем замере: " + perfFormatNumber(latestTotals.process_count, 0),
+      "Примечание: CPU нормирован на все логические процессоры. Процессный I/O — счётчики процессов, а не физическая загрузка или задержка накопителя.",
+      "",
+      "5. ДЛИТЕЛЬНЫЕ ЗАДАЧИ JAVASCRIPT (" + tasks.length + ")"
+    );
+    if (tasks.length) tasks.slice(0, 12).forEach((x,i) => add((i+1)+". " + duration(x.duration_ms) + " · начало " + perfFormatNumber(x.start_ms,0) + " мс · источники: " + ((x.attribution_types||[]).join(", ") || "не определены")));
+    else add("Длительных задач не зафиксировано.");
+    add("", "6. ДЛИТЕЛЬНЫЕ КАДРЫ (" + frames.length + ")");
+    if (frames.length) frames.slice(0, 10).forEach((x,i) => {
+      add((i+1)+". " + duration(x.duration_ms) + " · блокировка " + duration(x.blocking_duration_ms) + " · начало " + perfFormatNumber(x.start_ms,0) + " мс");
+      (x.scripts || []).slice(0,3).forEach(script => add("   Скрипт: " + (script.function_name || "имя функции неизвестно") + " · " + duration(script.duration_ms) + " · " + (script.invoker_type || "тип вызова неизвестен")));
+    });
+    else add("Длительных кадров по Long Animation Frames API не зафиксировано.");
+    add("", "Пропуски кадров по rAF: " + gaps.length);
+    gaps.slice(0,5).forEach((x,i) => add((i+1)+". " + duration(x.duration_ms) + " · начало " + perfFormatNumber(x.start_ms,0) + " мс"));
+    add("", "7. МЕДЛЕННЫЕ ДЕЙСТВИЯ ПОЛЬЗОВАТЕЛЯ (" + events.length + ")");
+    if (events.length) events.slice(0,10).forEach((x,i) => add((i+1)+". " + (x.event || "событие") + " · всего " + duration(x.duration_ms) + " · ожидание " + duration(x.input_delay_ms) + " · обработчик " + duration(x.processing_ms)));
+    else add("Медленные действия не зафиксированы.");
+    add("", "8. СЕТЕВЫЕ ЗАПРОСЫ");
+    if (resources.length) resources.slice(0,12).forEach((x,i) => add(
+      (i+1)+". " + (x.resource || "ресурс") + " · всего " + duration(x.duration_ms) +
+      " · ожидание ответа " + duration(x.request_wait_ms) +
+      " · загрузка " + duration(x.download_ms) +
+      " · передано " + bytes(x.transfer_bytes) +
+      " · инициатор " + (x.initiator || "неизвестен")
+    ));
+    else add("Медленных сетевых ресурсов не зафиксировано.");
+    if (report.navigation) add("", "Навигация: DNS " + duration(report.navigation.dns_ms) + ", соединение " + duration(report.navigation.connect_ms) + ", ожидание сервера " + duration(report.navigation.server_wait_ms) + ", загрузка " + duration(report.navigation.download_ms) + ".");
+    add("", "9. СДВИГИ МАКЕТА И ОШИБКИ");
+    add("Сдвигов макета: " + (report.layout_shifts || []).length);
+    (report.layout_shifts || []).slice(0,8).forEach((x,i) => add((i+1)+". значение " + perfFormatNumber(x.value,4) + " · " + perfFormatNumber(x.start_ms,0) + " мс"));
+    add("Ошибок выполнения: " + (report.runtime_errors || []).length);
+    (report.runtime_errors || []).slice(0,10).forEach(x => add("· " + (x.type || "ошибка") + " (" + (x.error_name || "тип неизвестен") + ")"));
+    if ((report.unsupported || []).length) add("Недоступные API: " + report.unsupported.join("; "));
+    add(
+      "",
+      "10. СРЕДА",
+      "Движок: " + (report.environment?.browser_engine || "—"),
+      "Логических процессоров: " + (report.environment?.hardware_concurrency ?? "—"),
+      "Экран: " + (report.environment?.viewport ? report.environment.viewport.width + "×" + report.environment.viewport.height + " @ " + report.environment.viewport.dpr + "x" : "—"),
+      "Состояние окна: " + (report.environment?.visibility || "—"),
+      "",
+      "ОГРАНИЧЕНИЯ И ПРИВАТНОСТЬ",
+      "Содержимое отчёта, имена заказчиков и заказов, локальные пути, текст DOM и параметры запросов в отчёт не включаются.",
+      ...(report.limitations || []).map(x => "· " + x)
+    );
+    return lines.join("\n");
+  }
+
+  async function copyPerfFormattedDiagnostics() {
+    const status = $("perf-copy-status");
+    const text = perfFormatDiagnostics(perfReport());
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; }
+    catch {
+      const area = document.createElement("textarea");
+      area.value = text; area.style.position = "fixed"; area.style.opacity = "0";
+      document.body.appendChild(area); area.select();
+      try { ok = document.execCommand("copy"); } catch {}
+      area.remove();
+    }
+    if (status) status.textContent = ok ? "Отчёт скопирован." : "Не удалось скопировать: проверьте разрешение буфера обмена.";
+  }
+
+  async function copyPerfDiagnostics(){
+    const data=JSON.stringify(perfReport(),null,2),status=$("perf-copy-status");
+    try{await navigator.clipboard.writeText(data);if(status)status.textContent="Скопировано в буфер обмена.";}
+    catch{const area=document.createElement("textarea");area.value=data;area.style.position="fixed";area.style.opacity="0";document.body.appendChild(area);area.select();let ok=false;try{ok=document.execCommand("copy");}catch{}area.remove();if(status)status.textContent=ok?"Скопировано в буфер обмена.":"Не удалось скопировать: проверьте разрешение буфера обмена.";}
   }
 
   function bindNetConsole() {
@@ -452,6 +708,18 @@
       setConsoleView(btn.dataset.consoleView);
     });
     document.addEventListener("click", () => closeConsoleMenu());
+    const perfJsonButton = $("perf-copy");
+    if (perfJsonButton) {
+      perfJsonButton.textContent = "Копировать JSON";
+      const formattedButton = document.createElement("button");
+      formattedButton.type = "button";
+      formattedButton.className = "net-console-tool";
+      formattedButton.id = "perf-copy-formatted";
+      formattedButton.textContent = "Копировать отчёт";
+      perfJsonButton.after(formattedButton);
+      formattedButton.addEventListener("click", () => copyPerfFormattedDiagnostics());
+      perfJsonButton.addEventListener("click", () => copyPerfDiagnostics());
+    }
     $("remote-console-open")?.addEventListener("click", () => toggleNetConsole(true));
     $("net-console-close")?.addEventListener("click", () => closeNetConsole());
     $("net-console-fold")?.addEventListener("click", () => toggleNetConsoleFold());

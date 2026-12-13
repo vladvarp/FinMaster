@@ -179,3 +179,84 @@ def edge_since(after:int=0)->dict:
 def edge_clear()->dict:
     _EDGE_PREV.clear()
     return {"ok":True,"last_id":0}
+
+
+# Системная диагностика профилировщика. Возвращает только числовые показатели и роли.
+class _FILETIME(ctypes.Structure):
+    _fields_=[("low",ctypes.c_uint32),("high",ctypes.c_uint32)]
+    def value(self): return (int(self.high)<<32)|int(self.low)
+class _MEMORYSTATUSEX(ctypes.Structure):
+    _fields_=[("dwLength",ctypes.c_uint32),("dwMemoryLoad",ctypes.c_uint32),("ullTotalPhys",ctypes.c_ulonglong),("ullAvailPhys",ctypes.c_ulonglong),("ullTotalPageFile",ctypes.c_ulonglong),("ullAvailPageFile",ctypes.c_ulonglong),("ullTotalVirtual",ctypes.c_ulonglong),("ullAvailVirtual",ctypes.c_ulonglong),("ullAvailExtendedVirtual",ctypes.c_ulonglong)]
+class _PROCESS_MEMORY_COUNTERS_EX(ctypes.Structure):
+    _fields_=[("cb",ctypes.c_uint32),("PageFaultCount",ctypes.c_uint32),("PeakWorkingSetSize",ctypes.c_size_t),("WorkingSetSize",ctypes.c_size_t),("QuotaPeakPagedPoolUsage",ctypes.c_size_t),("QuotaPagedPoolUsage",ctypes.c_size_t),("QuotaPeakNonPagedPoolUsage",ctypes.c_size_t),("QuotaNonPagedPoolUsage",ctypes.c_size_t),("PagefileUsage",ctypes.c_size_t),("PeakPagefileUsage",ctypes.c_size_t),("PrivateUsage",ctypes.c_size_t)]
+_PSAPI=ctypes.WinDLL("psapi",use_last_error=True)
+_PSAPI.GetProcessMemoryInfo.argtypes=[ctypes.c_void_p,ctypes.POINTER(_PROCESS_MEMORY_COUNTERS_EX),ctypes.c_uint32]
+_PSAPI.GetProcessMemoryInfo.restype=ctypes.c_int
+_K32.GetSystemTimes.argtypes=[ctypes.POINTER(_FILETIME),ctypes.POINTER(_FILETIME),ctypes.POINTER(_FILETIME)]
+_K32.GetSystemTimes.restype=ctypes.c_int
+_K32.GlobalMemoryStatusEx.argtypes=[ctypes.POINTER(_MEMORYSTATUSEX)]
+_K32.GlobalMemoryStatusEx.restype=ctypes.c_int
+_K32.GetProcessTimes.argtypes=[ctypes.c_void_p,ctypes.POINTER(_FILETIME),ctypes.POINTER(_FILETIME),ctypes.POINTER(_FILETIME),ctypes.POINTER(_FILETIME)]
+_K32.GetProcessTimes.restype=ctypes.c_int
+_PERF_PREV_SYSTEM=None
+_PERF_PREV_PROCESSES={}
+_PERF_LAST_AT=0.0
+
+def performance_snapshot()->dict:
+    """Системные CPU/RAM и I/O-счётчики дерева процессов FinMaster."""
+    global _PERF_PREV_SYSTEM,_PERF_PREV_PROCESSES,_PERF_LAST_AT
+    now=time.monotonic();idle=_FILETIME();kernel=_FILETIME();user=_FILETIME();cpu_percent=None
+    if _K32.GetSystemTimes(ctypes.byref(idle),ctypes.byref(kernel),ctypes.byref(user)):
+        current=(idle.value(),kernel.value(),user.value())
+        if _PERF_PREV_SYSTEM:
+            idle_delta=current[0]-_PERF_PREV_SYSTEM[0]
+            total=(current[1]-_PERF_PREV_SYSTEM[1])+(current[2]-_PERF_PREV_SYSTEM[2])
+            if total>0:cpu_percent=round(max(0,min(100,(total-idle_delta)/total*100)),2)
+        _PERF_PREV_SYSTEM=current
+    memory=_MEMORYSTATUSEX();memory.dwLength=ctypes.sizeof(memory)
+    ram_total=ram_available=ram_used=None
+    if _K32.GlobalMemoryStatusEx(ctypes.byref(memory)):
+        ram_total=int(memory.ullTotalPhys);ram_available=int(memory.ullAvailPhys);ram_used=max(0,ram_total-ram_available)
+    snap=_K32.CreateToolhelp32Snapshot(0x2,0);tree={}
+    if snap and snap!=ctypes.c_void_p(-1).value:
+        pe=_PE();pe.dwSize=ctypes.sizeof(pe)
+        try:
+            ok=_K32.Process32FirstW(snap,ctypes.byref(pe))
+            while ok:
+                tree[int(pe.pid)]={"ppid":int(pe.ppid),"exe":str(pe.exe)}
+                ok=_K32.Process32NextW(snap,ctypes.byref(pe))
+        finally:_K32.CloseHandle(snap)
+    descendants={os.getpid()};changed=True
+    while changed:
+        changed=False
+        for pid,item in tree.items():
+            if pid not in descendants and item["ppid"] in descendants:descendants.add(pid);changed=True
+    elapsed=max(.001,now-_PERF_LAST_AT) if _PERF_LAST_AT else 0
+    rows=[];total_read=total_write=read_rate=write_rate=working_set=private_bytes=0;alive=set()
+    for pid in descendants:
+        info=tree.get(pid)
+        if not info:continue
+        handle=_K32.OpenProcess(0x1410,False,pid)
+        if not handle:continue
+        try:
+            io=_IO();got_io=bool(_K32.GetProcessIoCounters(handle,ctypes.byref(io)))
+            created=_FILETIME();exited=_FILETIME();kt=_FILETIME();ut=_FILETIME()
+            got_cpu=bool(_K32.GetProcessTimes(handle,ctypes.byref(created),ctypes.byref(exited),ctypes.byref(kt),ctypes.byref(ut)))
+            pm=_PROCESS_MEMORY_COUNTERS_EX();pm.cb=ctypes.sizeof(pm);got_mem=bool(_PSAPI.GetProcessMemoryInfo(handle,ctypes.byref(pm),pm.cb))
+        finally:_K32.CloseHandle(handle)
+        alive.add(pid);cpu_value=kt.value()+ut.value() if got_cpu else 0;previous=_PERF_PREV_PROCESSES.get(pid)
+        cpu_process=None
+        if got_cpu and previous and elapsed>0:cpu_process=round(max(0,cpu_value-previous[0])/10_000_000/elapsed/max(1,os.cpu_count() or 1)*100,2)
+        rb=int(io.rbytes) if got_io else 0;wb=int(io.wbytes) if got_io else 0;rr=wr=0
+        if got_io and previous and elapsed>0:rr=int(max(0,rb-previous[1])/elapsed);wr=int(max(0,wb-previous[2])/elapsed)
+        _PERF_PREV_PROCESSES[pid]=(cpu_value,rb,wb)
+        ws=int(pm.WorkingSetSize) if got_mem else None;priv=int(pm.PrivateUsage) if got_mem else None
+        role="Основной процесс FinMaster" if pid==os.getpid() else ("Процесс WebView2" if info["exe"].lower()=="msedgewebview2.exe" else "Дочерний процесс")
+        rows.append({"pid":pid,"parent_pid":info["ppid"],"process":info["exe"],"role":role,"cpu_percent":cpu_process,"working_set_bytes":ws,"private_bytes":priv,"read_bytes":rb if got_io else None,"write_bytes":wb if got_io else None,"read_bytes_per_sec":rr if got_io else None,"write_bytes_per_sec":wr if got_io else None})
+        if got_io:total_read+=rb;total_write+=wb;read_rate+=rr;write_rate+=wr
+        if ws is not None:working_set+=ws
+        if priv is not None:private_bytes+=priv
+    for pid in list(_PERF_PREV_PROCESSES):
+        if pid not in alive:_PERF_PREV_PROCESSES.pop(pid,None)
+    _PERF_LAST_AT=now
+    return {"ok":True,"sampled_at":time.time(),"totals":{"cpu_percent":cpu_percent,"ram_total_bytes":ram_total,"ram_available_bytes":ram_available,"ram_used_bytes":ram_used,"app_cpu_percent":round(sum((x["cpu_percent"] or 0) for x in rows),2) if rows else None,"process_working_set_bytes":working_set,"process_private_bytes":private_bytes,"read_bytes":total_read,"write_bytes":total_write,"read_bytes_per_sec":read_rate,"write_bytes_per_sec":write_rate,"process_count":len(rows)},"processes":sorted(rows,key=lambda x:(x["role"],x["pid"]))}

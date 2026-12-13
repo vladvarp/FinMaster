@@ -14,9 +14,34 @@
   const dayShortFmt = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short" });
   const dayLongFmt = new Intl.DateTimeFormat("ru-RU", { weekday: "short", day: "numeric", month: "short" });
 
+  const CASH_TABLE_PAGE_SIZE = 50;
+
+  function cashPaginationHtml(page, pageCount) {
+    if (pageCount <= 1) return "";
+    const button = (target, label, disabled = false) =>
+      `<button type="button" class="btn small" data-cash-page="${target}" ${disabled ? "disabled" : ""}>${label}</button>`;
+    const pageButtons = Array.from({ length: pageCount }, (_, index) => {
+      const number = index + 1;
+      return `<button type="button" class="btn small${number === page ? " primary" : ""}" data-cash-page="${number}" aria-current="${number === page ? "page" : "false"}">${number}</button>`;
+    }).join("");
+    return `<div class="table-pagination" style="display:flex;align-items:center;justify-content:flex-end;gap:5px;margin:0 0 0 auto;white-space:nowrap">
+      ${button(1, "&laquo;", page <= 1)}
+      ${button(page - 1, "&lsaquo;", page <= 1)}
+      <span style="position:relative;display:inline-flex">
+        <button type="button" class="btn small primary" data-pagination-toggle aria-expanded="false" aria-haspopup="true">${page}</button>
+        <span data-pagination-menu hidden style="display:none;position:absolute;z-index:1000;top:calc(100% + 6px);left:50%;transform:translateX(-50%);grid-template-columns:repeat(5,minmax(32px,1fr));gap:4px;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--panel, var(--card));box-shadow:0 8px 24px rgba(0,0,0,.24);max-height:240px;overflow:auto">
+          ${pageButtons}
+        </span>
+      </span>
+      ${button(page + 1, "&rsaquo;", page >= pageCount)}
+      ${button(pageCount, "&raquo;", page >= pageCount)}
+    </div>`;
+  }
+
   function cashState() {
-    if (!state.cash) state.cash = { filter: "all", day: "", bucket: "", customer: "", tableSort: { key: "", direction: 1 } };
+    if (!state.cash) state.cash = { filter: "all", day: "", bucket: "", customer: "", tableSort: { key: "", direction: 1 }, tablePage: 1 };
     if (!state.cash.tableSort) state.cash.tableSort = { key: "", direction: 1 };
+    if (!Number.isFinite(Number(state.cash.tablePage))) state.cash.tablePage = 1;
     return state.cash;
   }
 
@@ -221,7 +246,16 @@
     return "платит в срок";
   }
 
+  let cashRenderRevision = 0;
+
   function renderCashflow() {
+    const renderRevision = ++cashRenderRevision;
+    const filters = cashState();
+    const filterKey = JSON.stringify([payFactOn("cash"), filters.filter, filters.day, filters.bucket, filters.customer]);
+    if (filters.tableFilterKey !== filterKey) {
+      filters.tableFilterKey = filterKey;
+      filters.tablePage = 1;
+    }
     paintPayFact("cash");
     const fact = payFactOn("cash");
     paintCashHorizonLabels(fact);
@@ -239,13 +273,15 @@
         ? `Отменённые и аннулированные позиции на ${money(data.cancelledDebt)} в дебиторку не входят`
         : "В дебиторку входят неоплаченные позиции без отмен и аннулирований";
     renderCashKpi(data);
-    renderCashForecast(data);
-    renderCashPie(data);
-    renderCashCalendar(data);
-    renderCashAging(data);
-    renderCashChips(data);
-    renderCashTable(data);
-    renderCashDebtors(data);
+    scheduleCashVisualStages(renderRevision, [
+      () => renderCashForecast(data),
+      () => renderCashPie(data),
+      () => renderCashCalendar(data),
+      () => renderCashAging(data),
+      () => renderCashChips(data),
+      () => renderCashTable(data),
+      () => renderCashDebtors(data),
+    ]);
   }
 
   function renderCashKpi(data) {
@@ -691,16 +727,25 @@
       html += `<button type="button" class="chip active" data-cash-clear="bucket" title="Убрать фильтр">${esc(bucket?.label || f.bucket)} ✕</button>`;
     }
     if (f.customer) html += `<button type="button" class="chip active" data-cash-clear="customer" title="Убрать фильтр">${esc(f.customer)} ✕</button>`;
+    const rows = cashFactVisible(data);
+    const pageCount = Math.max(1, Math.ceil(rows.length / CASH_TABLE_PAGE_SIZE));
+    const page = Math.min(Math.max(1, Number(cashState().tablePage) || 1), pageCount);
+    cashState().tablePage = page;
+    html += cashPaginationHtml(page, pageCount, rows.length);
     $("cash-chips").innerHTML = html;
   }
 
   function renderCashFactTable(data) {
     const rows = cashFactVisible(data);
+    const pageCount = Math.max(1, Math.ceil(rows.length / CASH_TABLE_PAGE_SIZE));
+    const page = Math.min(Math.max(1, Number(cashState().tablePage) || 1), pageCount);
+    cashState().tablePage = page;
+    const pageRows = rows.slice((page - 1) * CASH_TABLE_PAGE_SIZE, page * CASH_TABLE_PAGE_SIZE);
     if (!rows.length) {
       $("cash-table").innerHTML = `<div class="empty">Под выбранный фильтр нет оплат.</div>`;
       return;
     }
-    const body = rows
+    const body = pageRows
       .map((it) => {
         const bucket = CASH_FACT_BUCKETS.find((b) => b.id === cashFactBucket(it, data.terms));
         return `<tr data-cash-line="${esc(it.line.id)}" data-cash-order="${esc(it.order.id)}" data-cash-customer="${esc(it.customer)}">
@@ -789,6 +834,15 @@
     return out.join("\n");
   }
 
+  function scheduleCashVisualStages(revision, stages) {
+    let stageIndex = 0;
+    const renderNextStage = () => {
+      if (revision !== cashRenderRevision || state.view !== "cashflow") return;
+      stages[stageIndex++]();
+      if (stageIndex < stages.length) requestAnimationFrame(renderNextStage);
+    };
+    requestAnimationFrame(renderNextStage);
+  }
   function renderCashFact() {
     const data = cashFactData();
     const terms = $("cash-terms");
@@ -826,13 +880,15 @@
         <div class="sub">${data.items.length} ${posWord(data.items.length)}</div>
       </div>
     `;
-    renderCashFactChart(data);
-    renderCashPie(data);
-    renderCashFactCalendar(data);
-    renderCashFactAging(data);
-    renderCashFactChips(data);
-    renderCashFactTable(data);
-    renderCashFactPayers(data);
+    scheduleCashVisualStages(cashRenderRevision, [
+      () => renderCashFactChart(data),
+      () => renderCashPie(data),
+      () => renderCashFactCalendar(data),
+      () => renderCashFactAging(data),
+      () => renderCashFactChips(data),
+      () => renderCashFactTable(data),
+      () => renderCashFactPayers(data),
+    ]);
   }
 
   function cashDayLabel(key) {
@@ -879,6 +935,11 @@
       html += `<button type="button" class="chip active" data-cash-clear="bucket" title="Убрать фильтр">${esc(bucket?.label || f.bucket)} ✕</button>`;
     }
     if (f.customer) html += `<button type="button" class="chip active" data-cash-clear="customer" title="Убрать фильтр">${esc(f.customer)} ✕</button>`;
+    const rows = cashVisible(data);
+    const pageCount = Math.max(1, Math.ceil(rows.length / CASH_TABLE_PAGE_SIZE));
+    const page = Math.min(Math.max(1, Number(cashState().tablePage) || 1), pageCount);
+    cashState().tablePage = page;
+    html += cashPaginationHtml(page, pageCount, rows.length);
     $("cash-chips").innerHTML = html;
   }
 
@@ -922,11 +983,15 @@
 
   function renderCashTable(data) {
     const rows = sortCashRows(cashVisible(data));
+    const pageCount = Math.max(1, Math.ceil(rows.length / CASH_TABLE_PAGE_SIZE));
+    const page = Math.min(Math.max(1, Number(cashState().tablePage) || 1), pageCount);
+    cashState().tablePage = page;
+    const pageRows = rows.slice((page - 1) * CASH_TABLE_PAGE_SIZE, page * CASH_TABLE_PAGE_SIZE);
     if (!rows.length) {
       $("cash-table").innerHTML = `<div class="empty">Под выбранный фильтр нет позиций.</div>`;
       return;
     }
-    const body = rows
+    const body = pageRows
       .map((it) => {
         const bucket = CASH_BUCKETS.find((b) => b.id === cashBucketId(it));
         const overdueText = it.overdue === null ? "—" : it.overdue > 0 ? `${it.overdue} ${daysWord(it.overdue)}` : `в запасе ${Math.abs(it.overdue)} ${daysWord(it.overdue)}`;
@@ -1185,6 +1250,7 @@
       const key = head.dataset.cashSort;
       if (sort.key === key) sort.direction *= -1;
       else cashState().tableSort = { key, direction: 1 };
+      cashState().tablePage = 1;
       renderCashflow();
     });
     $("cash-table")?.addEventListener("click", onCashTableClick);

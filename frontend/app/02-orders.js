@@ -1244,11 +1244,10 @@
     renderOrders();
   }
 
-  function updateOrdersSummary() {
+  function updateOrdersSummary(orders = filteredOrders()) {
     const el = $("orders-summary");
     if (!el || !state.doc) return;
     if (state.view && state.view !== "orders") return;
-    const orders = filteredOrders();
     const summary = summarize(
       orders.flatMap((o) =>
         (o.lines || [])
@@ -3327,6 +3326,70 @@
     return dateDay(line.order_date) || "";
   }
 
+  function bindPaginationNavigation() {
+    if (document.documentElement.dataset.paginationNavigationBound) return;
+    document.documentElement.dataset.paginationNavigationBound = "1";
+    document.addEventListener("click", (e) => {
+      const toggle = e.target.closest?.("[data-pagination-toggle]");
+      if (toggle) {
+        e.preventDefault();
+        e.stopPropagation();
+        const menu = toggle.parentElement?.querySelector("[data-pagination-menu]");
+        const shouldOpen = menu?.hidden !== false;
+        document.querySelectorAll("[data-pagination-menu]").forEach((item) => { item.hidden = true; item.style.display = "none"; });
+        document.querySelectorAll("[data-pagination-toggle]").forEach((item) => item.setAttribute("aria-expanded", "false"));
+        if (menu && shouldOpen) {
+          menu.hidden = false;
+          menu.style.display = "grid";
+          toggle.setAttribute("aria-expanded", "true");
+        }
+        return;
+      }
+      const pageItem = e.target.closest?.("[data-analytics-page], [data-orders-page], [data-cash-page]");
+      if (!pageItem) {
+        document.querySelectorAll("[data-pagination-menu]").forEach((item) => { item.hidden = true; item.style.display = "none"; });
+        document.querySelectorAll("[data-pagination-toggle]").forEach((item) => item.setAttribute("aria-expanded", "false"));
+        return;
+      }
+      const analyticsButton = e.target.closest?.("[data-analytics-page]");
+      if (analyticsButton && !analyticsButton.disabled) {
+        e.preventDefault();
+        e.stopPropagation();
+        document.querySelectorAll("[data-pagination-menu]").forEach((item) => { item.hidden = true; item.style.display = "none"; });
+        document.querySelectorAll("[data-pagination-toggle]").forEach((item) => item.setAttribute("aria-expanded", "false"));
+        analyticsCurrentPage = Math.max(1, Number(analyticsButton.dataset.analyticsPage) || 1);
+        renderAnalytics();
+        return;
+      }
+      const ordersButton = e.target.closest?.("[data-orders-page]");
+      if (ordersButton && !ordersButton.disabled) {
+        e.preventDefault();
+        e.stopPropagation();
+        document.querySelectorAll("[data-pagination-menu]").forEach((item) => { item.hidden = true; item.style.display = "none"; });
+        document.querySelectorAll("[data-pagination-toggle]").forEach((item) => item.setAttribute("aria-expanded", "false"));
+        ordersCurrentPage = Math.max(1, Number(ordersButton.dataset.ordersPage) || 1);
+        const filtered = filteredOrders();
+        ordersAnchorId = filtered[(ordersCurrentPage - 1) * ORDERS_PAGE_SIZE]?.id || "";
+        ordersAnchorTop = 12;
+        ordersPreservedCard = null;
+        ordersPageNavigationPending = true;
+        renderOrders();
+        return;
+      }
+      const cashButton = e.target.closest?.("[data-cash-page]");
+      if (cashButton && !cashButton.disabled && typeof cashState === "function" && typeof renderCashflow === "function") {
+        e.preventDefault();
+        e.stopPropagation();
+        document.querySelectorAll("[data-pagination-menu]").forEach((item) => { item.hidden = true; item.style.display = "none"; });
+        document.querySelectorAll("[data-pagination-toggle]").forEach((item) => item.setAttribute("aria-expanded", "false"));
+        cashState().tablePage = Math.max(1, Number(cashButton.dataset.cashPage) || 1);
+        renderCashflow();
+      }
+    }, true);
+  }
+
+  bindPaginationNavigation();
+
   function bindPayFact() {
     $("analytics-table")?.addEventListener("click", (e) => {
       const head = e.target.closest?.("[data-analytics-sort]");
@@ -3334,6 +3397,7 @@
       const key = head.dataset.analyticsSort;
       if (analyticsTableSort.key === key) analyticsTableSort.direction *= -1;
       else analyticsTableSort = { key, direction: 1 };
+      analyticsCurrentPage = 1;
       renderAnalytics();
     });
     document.addEventListener("change", (e) => {
@@ -3571,10 +3635,21 @@
     if (!card) return;
     const nextIndex = filteredOrders().findIndex((o) => o.id === orderId);
     if (nextIndex < 0) return;
+    const nextPage = Math.floor(nextIndex / ORDERS_PAGE_SIZE) + 1;
+    if (nextPage !== ordersCurrentPage) {
+      ordersCurrentPage = nextPage;
+      ordersAnchorId = orderId;
+      ordersAnchorTop = 12;
+      ordersPreservedCard = card;
+      ordersPageNavigationPending = true;
+      renderOrders();
+      return;
+    }
+    const pageIndex = nextIndex - (ordersCurrentPage - 1) * ORDERS_PAGE_SIZE;
     const curIndex = cards.indexOf(card);
-    if (curIndex === nextIndex) return;
+    if (curIndex === pageIndex) return;
     const others = cards.filter((el) => el !== card);
-    list.insertBefore(card, others[nextIndex] || null);
+    list.insertBefore(card, others[pageIndex] || null);
     revealOrderCard(orderId);
   }
 
@@ -3612,6 +3687,26 @@
   }
 
   function renderOrders() {
+    const ordersList = $("orders-list");
+    if (!ordersList) return;
+    const ordersContent = document.querySelector(".content");
+    const restoreScrollTop = ordersList.children.length ? ordersContent?.scrollTop || 0 : viewScroll.orders || ordersContent?.scrollTop || 0;
+    const existingCards = [...ordersList.querySelectorAll(":scope > .order-card")];
+    const pageNavigationPending = ordersPageNavigationPending;
+    if (!pageNavigationPending && existingCards.length && ordersContent) {
+      const activeCard = document.activeElement?.closest?.(".order-card");
+      const contentTop = ordersContent.getBoundingClientRect().top;
+      const visibleCard = existingCards.find((card) => card.getBoundingClientRect().bottom > contentTop + 12) || existingCards[0];
+      const anchorCard = activeCard && ordersList.contains(activeCard) ? activeCard : visibleCard;
+      if (anchorCard) {
+        ordersAnchorId = anchorCard.dataset.order || ordersAnchorId;
+        ordersAnchorTop = anchorCard.getBoundingClientRect().top - contentTop;
+      }
+    }
+    ordersPageNavigationPending = false;
+    const ordersPager = $("orders-pagination");
+    if (ordersPager) ordersPager.style.marginLeft = "10px";
+    ordersList.dataset.renderRevision = String(Number(ordersList.dataset.renderRevision || 0) + 1);
     try {
       const savedSort = localStorage.getItem("finmaster.orders.sort");
       const sortSelect = $("order-sort");
@@ -3634,15 +3729,22 @@
     closeProductSuggest();
     (state.doc?.orders || []).forEach((order) => syncOrderEndWithPositions(order));
     const editingId = document.activeElement?.closest?.(".order-card")?.dataset.order || "";
-    const beforeIndex = editingId
-      ? [...($("orders-list")?.querySelectorAll(":scope > .order-card") || [])].findIndex((el) => el.dataset.order === editingId)
-      : -1;
     const orders = filteredOrders();
+    const anchorIndex = ordersAnchorId ? orders.findIndex((order) => order.id === ordersAnchorId) : -1;
+    if (anchorIndex >= 0 && !pageNavigationPending) ordersCurrentPage = Math.floor(anchorIndex / ORDERS_PAGE_SIZE) + 1;
+    const pageCount = Math.max(1, Math.ceil(orders.length / ORDERS_PAGE_SIZE));
+    ordersCurrentPage = Math.min(Math.max(1, ordersCurrentPage), pageCount);
+    const pageOrders = orders.slice((ordersCurrentPage - 1) * ORDERS_PAGE_SIZE, ordersCurrentPage * ORDERS_PAGE_SIZE);
     renderOrderChips();
-    updateOrdersSummary();
+    updateOrdersSummary(orders);
+    const ordersPagination = $("orders-pagination");
+    if (ordersPagination) ordersPagination.innerHTML = ordersPaginationHtml(ordersCurrentPage, pageCount, orders.length);
     if (!orders.length) {
       const filtered = state.orderFilter !== "all" || state.search.trim() || lineFilterActive();
-      $("orders-list").innerHTML = filtered
+      ordersPreservedCard = null;
+      ordersAnchorId = "";
+      if ($("orders-pagination")) $("orders-pagination").innerHTML = "";
+      ordersList.innerHTML = filtered
         ? `<div class="card empty">Под фильтр ничего не подошло. Сбросьте фильтр или поиск.</div>`
         : `<div class="card empty">Нет заказов. Нажмите «+ Заказ», чтобы добавить первый.</div>`;
       return;
@@ -3651,18 +3753,32 @@
     const units = state.doc.units || [];
     const types = typeNames();
     const canExpense = typeNames("expense").length > 0;
-    $("orders-list").innerHTML = orders
-      .map((order) => {
+    const renderOrderCard = (order) => {
         const shown = (order.lines || []).filter((line) => linePasses(order, line));
         const tot = orderTotals({ lines: shown });
-        const { income, expense, frozen } = splitLines(shown);
+        const income = [];
+        const expense = [];
+        const frozen = [];
+        const statusCountsMap = new Map();
+        const typeCountsMap = new Map();
+        let expenseCount = 0;
+        for (const line of shown) {
+          const frozenLine = isFrozenLine(line);
+          const expenseLine = isExpenseLine(line);
+          if (frozenLine) frozen.push(line);
+          else if (expenseLine) expense.push(line);
+          else income.push(line);
+          if (expenseLine) expenseCount += 1;
+          const status = String(line.status || "Без статуса");
+          const type = String(line.order_type || "Без типа");
+          statusCountsMap.set(status, (statusCountsMap.get(status) || 0) + 1);
+          typeCountsMap.set(type, (typeCountsMap.get(type) || 0) + 1);
+        }
+        const statusCounts = [...statusCountsMap];
+        const typeCounts = [...typeCountsMap];
         const cardLinesCompact = ordersLinesCompactOverrides.has(order.id)
           ? ordersLinesCompactOverrides.get(order.id)
           : ordersLinesCompact;
-        const statusCounts = unique(shown.map((line) => String(line.status || "Без статуса")))
-          .map((name) => [name, shown.filter((line) => String(line.status || "Без статуса") === name).length]);
-        const typeCounts = unique(shown.map((line) => String(line.order_type || "Без типа")))
-          .map((name) => [name, shown.filter((line) => String(line.order_type || "Без типа") === name).length]);
         const compactBreakdown = (items) => items.map(([name, count]) => `<span>${esc(name)}: <strong>${count}</strong></span>`).join("");
         const ctx = { statusNames, units, types, order };
         return `<article class="order-card${cardLinesCompact ? " lines-compact" : ""}" data-order="${order.id}">
@@ -3706,7 +3822,7 @@
             <div class="compact-line-summary">
               <span>Всего: <strong>${shown.length}</strong></span>
               <span>Доходных: <strong>${income.length}</strong></span>
-              <span>Расходных: <strong>${shown.filter((line) => isExpenseLine(line)).length}</strong></span>
+              <span>Расходных: <strong>${expenseCount}</strong></span>
               <span>Заморожено: <strong>${frozen.length}</strong> (доходных: ${frozen.filter((line) => !isExpenseLine(line)).length}, расходных: ${frozen.filter((line) => isExpenseLine(line)).length})</span>
             </div>
             <div class="compact-line-summary"><b>По статусам:</b>${compactBreakdown(statusCounts)}</div>
@@ -3742,12 +3858,54 @@
             <div class="totals">${orderTotalsHtml(tot)}</div>
           </div>
         </article>`;
-      })
-      .join("");
-    if (editingId && beforeIndex >= 0) {
-      const afterIndex = [...$("orders-list").querySelectorAll(":scope > .order-card")].findIndex((el) => el.dataset.order === editingId);
-      if (afterIndex >= 0 && afterIndex !== beforeIndex) revealOrderCard(editingId);
-    }
+
+    };
+    const list = $("orders-list");
+    const preservedCard = ordersPreservedCard && pageOrders.some((order) => order.id === ordersPreservedCard.dataset.order) ? ordersPreservedCard : null;
+    ordersPreservedCard = null;
+    list.replaceChildren();
+    const renderRevision = Number(list.dataset.renderRevision || 0);
+    let rendered = 0;
+    const renderPage = () => {
+      if (list.dataset.renderRevision !== String(renderRevision) || state.view !== "orders" || !state.doc) return;
+      let html = "";
+      do {
+        const order = pageOrders[rendered++];
+        if (preservedCard && order.id === preservedCard.dataset.order) {
+          if (html) { list.insertAdjacentHTML("beforeend", html); html = ""; }
+          const holder = document.createElement("div");
+          holder.innerHTML = renderOrderCard(order);
+          const freshCard = holder.firstElementChild;
+          if (freshCard) {
+            preservedCard.className = freshCard.className;
+            preservedCard.innerHTML = freshCard.innerHTML;
+          }
+          list.append(preservedCard);
+        } else {
+          html += renderOrderCard(order);
+        }
+      } while (rendered < pageOrders.length);
+      if (html) list.insertAdjacentHTML("beforeend", html);
+
+      if (ordersAnchorId && ordersContent) {
+        const anchor = orderCardBox(ordersAnchorId);
+        if (anchor) {
+          const currentTop = anchor.getBoundingClientRect().top - ordersContent.getBoundingClientRect().top;
+          ordersContent.scrollTop += currentTop - ordersAnchorTop;
+        } else {
+          ordersContent.scrollTop = restoreScrollTop;
+        }
+      } else if (ordersContent) {
+        ordersContent.scrollTop = restoreScrollTop;
+      }
+      if (!ordersAnchorId && pageOrders[0]) {
+        ordersAnchorId = pageOrders[0].id;
+        const firstCard = orderCardBox(ordersAnchorId);
+        if (firstCard && ordersContent) ordersAnchorTop = firstCard.getBoundingClientRect().top - ordersContent.getBoundingClientRect().top;
+      }
+    };
+    renderPage();
+
   }
 
   function orderTotalsHtml(tot) {
@@ -4631,7 +4789,47 @@
     });
   }
 
+  const ORDERS_PAGE_SIZE = 30;
+  let ordersCurrentPage = 1;
+  let ordersAnchorId = "";
+  let ordersAnchorTop = 12;
+  let ordersPreservedCard = null;
+  let ordersPageNavigationPending = false;
+
+  function paginationControlHtml(kind, page, pageCount, align = "center") {
+    if (pageCount <= 1) return "";
+    const attr = `data-${kind}-page`;
+    const button = (target, label, disabled = false) =>
+      `<button type="button" class="btn small" ${attr}="${target}" ${disabled ? "disabled" : ""}>${label}</button>`;
+    const pageButtons = Array.from({ length: pageCount }, (_, index) => {
+      const number = index + 1;
+      return `<button type="button" class="btn small${number === page ? " primary" : ""}" ${attr}="${number}" aria-current="${number === page ? "page" : "false"}">${number}</button>`;
+    }).join("");
+    return `<div class="table-pagination" style="display:flex;align-items:center;justify-content:${align};gap:5px;margin:0;white-space:nowrap">
+      ${button(1, "&laquo;", page <= 1)}
+      ${button(page - 1, "&lsaquo;", page <= 1)}
+      <span style="position:relative;display:inline-flex">
+        <button type="button" class="btn small primary" data-pagination-toggle aria-expanded="false" aria-haspopup="true">${page}</button>
+        <span data-pagination-menu hidden style="display:none;position:absolute;z-index:1000;top:calc(100% + 6px);left:50%;transform:translateX(-50%);grid-template-columns:repeat(5,minmax(32px,1fr));gap:4px;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--panel, var(--card));box-shadow:0 8px 24px rgba(0,0,0,.24);max-height:240px;overflow:auto">
+          ${pageButtons}
+        </span>
+      </span>
+      ${button(page + 1, "&rsaquo;", page >= pageCount)}
+      ${button(pageCount, "&raquo;", page >= pageCount)}
+    </div>`;
+  }
+
+  function ordersPaginationHtml(page, pageCount) {
+    return paginationControlHtml("orders", page, pageCount);
+  }
+
+  function analyticsPaginationHtml(page, pageCount) {
+    return paginationControlHtml("analytics", page, pageCount);
+  }
+
   let analyticsTableSort = { key: "", direction: 1 };
+  let analyticsCurrentPage = 1;
+  const ANALYTICS_PAGE_SIZE = 100;
   const analyticsTableCollator = new Intl.Collator("ru", { numeric: true, sensitivity: "base" });
 
   function analyticsSortValue(row, key, dateField) {
@@ -4712,11 +4910,16 @@
     });
 
     const tableRows = sortAnalyticsRows(rows, dateField);
+    const analyticsPageCount = Math.max(1, Math.ceil(tableRows.length / ANALYTICS_PAGE_SIZE));
+    analyticsCurrentPage = Math.min(analyticsCurrentPage, analyticsPageCount);
+    const pageRows = tableRows.slice((analyticsCurrentPage - 1) * ANALYTICS_PAGE_SIZE, analyticsCurrentPage * ANALYTICS_PAGE_SIZE);
+    const analyticsPagination = $("analytics-pagination");
+    if (analyticsPagination) analyticsPagination.innerHTML = analyticsPaginationHtml(analyticsCurrentPage, analyticsPageCount, rows.length);
     $("analytics-table").innerHTML = rows.length
       ? `<table class="data"><thead><tr>
           ${analyticsSortHead("number", "№")}${analyticsSortHead("customer", "Заказчик")}${analyticsSortHead("name", "Название")}${analyticsSortHead("type", "Тип")}${analyticsSortHead("product", "Продукт")}${analyticsSortHead("quantity", "Кол-во")}
           ${analyticsSortHead("total", "Итог")}${analyticsSortHead("paid", "Оплачено")}${analyticsSortHead("debt", "Долг")}${analyticsSortHead("date", dateField === "payment_date" ? "Дата оплаты" : "Дата")}${analyticsSortHead("status", "Статус")}
-        </tr></thead><tbody>${tableRows
+        </tr></thead><tbody>${pageRows
           .map(
             ({ order, line, totals }) => `<tr class="${totals.expense ? "is-expense" : ""}">
             <td>${esc(order.number)}</td><td>${esc(order.customer)}</td><td>${esc(order.name)}</td>
