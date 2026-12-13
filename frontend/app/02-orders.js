@@ -3326,13 +3326,44 @@
     return dateDay(line.order_date) || "";
   }
 
+  function bindPaginationNavigation() {
+    if (document.documentElement.dataset.paginationNavigationBound) return;
+    document.documentElement.dataset.paginationNavigationBound = "1";
+    document.addEventListener("click", (e) => {
+      const analyticsButton = e.target.closest?.("[data-analytics-page]");
+      if (analyticsButton && !analyticsButton.disabled) {
+        e.preventDefault();
+        e.stopPropagation();
+        analyticsCurrentPage = Math.max(1, Number(analyticsButton.dataset.analyticsPage) || 1);
+        renderAnalytics();
+        return;
+      }
+      const ordersButton = e.target.closest?.("[data-orders-page]");
+      if (ordersButton && !ordersButton.disabled) {
+        e.preventDefault();
+        e.stopPropagation();
+        ordersCurrentPage = Math.max(1, Number(ordersButton.dataset.ordersPage) || 1);
+        const filtered = filteredOrders();
+        ordersAnchorId = filtered[(ordersCurrentPage - 1) * ORDERS_PAGE_SIZE]?.id || "";
+        ordersAnchorTop = 12;
+        ordersPreservedCard = null;
+        ordersPageNavigationPending = true;
+        renderOrders();
+        return;
+      }
+      const cashButton = e.target.closest?.("[data-cash-page]");
+      if (cashButton && !cashButton.disabled && typeof cashState === "function" && typeof renderCashflow === "function") {
+        e.preventDefault();
+        e.stopPropagation();
+        cashState().tablePage = Math.max(1, Number(cashButton.dataset.cashPage) || 1);
+        renderCashflow();
+      }
+    }, true);
+  }
+
+  bindPaginationNavigation();
+
   function bindPayFact() {
-    $("analytics-pagination")?.addEventListener("click", (e) => {
-      const pageButton = e.target.closest?.("[data-analytics-page]");
-      if (!pageButton || pageButton.disabled) return;
-      analyticsCurrentPage = Math.max(1, Number(pageButton.dataset.analyticsPage) || 1);
-      renderAnalytics();
-    });
     $("analytics-table")?.addEventListener("click", (e) => {
       const head = e.target.closest?.("[data-analytics-sort]");
       if (!head) return;
@@ -3647,20 +3678,7 @@
     }
     ordersPageNavigationPending = false;
     const ordersPager = $("orders-pagination");
-    if (ordersPager && !ordersPager.dataset.paginationBound) {
-      ordersPager.dataset.paginationBound = "1";
-      ordersPager.addEventListener("click", (e) => {
-        const button = e.target.closest?.("[data-orders-page]");
-        if (!button || button.disabled) return;
-        ordersCurrentPage = Math.max(1, Number(button.dataset.ordersPage) || 1);
-        const filtered = filteredOrders();
-        ordersAnchorId = filtered[(ordersCurrentPage - 1) * ORDERS_PAGE_SIZE]?.id || "";
-        ordersAnchorTop = 12;
-        ordersPreservedCard = null;
-        ordersPageNavigationPending = true;
-        renderOrders();
-      });
-    }
+    if (ordersPager) ordersPager.style.marginLeft = "10px";
     ordersList.dataset.renderRevision = String(Number(ordersList.dataset.renderRevision || 0) + 1);
     try {
       const savedSort = localStorage.getItem("finmaster.orders.sort");
@@ -4759,7 +4777,7 @@
     buttons.push(`<button type="button" class="btn small" data-orders-page="${page - 1}" ${page <= 1 ? "disabled" : ""}>‹</button>`);
     for (let n = first; n <= last; n++) buttons.push(`<button type="button" class="btn small${n === page ? " primary" : ""}" data-orders-page="${n}">${n}</button>`);
     buttons.push(`<button type="button" class="btn small" data-orders-page="${page + 1}" ${page >= pageCount ? "disabled" : ""}>›</button>`);
-    return `<div class="table-pagination" style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;margin:14px 0"><span class="hint" style="margin-right:8px">Страница ${page} из ${pageCount} · ${total} заказов</span>${buttons.join("")}</div>`;
+    return `<div class="table-pagination" style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;margin:0">${buttons.join("")}</div>`;
   }
 
   function analyticsPaginationHtml(page, pageCount, total) {
