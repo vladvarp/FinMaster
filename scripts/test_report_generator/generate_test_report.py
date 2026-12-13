@@ -413,6 +413,47 @@ def generate_document(args: argparse.Namespace) -> dict[str, Any]:
             "lines": lines,
         })
 
+    # Не оставляем сотни старых заказов бесконечно активными.
+    # В реалистичном наборе одновременно выполняются не более трёх заказов.
+    active_candidates = [
+        index for index, order in enumerate(orders)
+        if any(
+            line.get("status") == "Выполняется"
+            and line.get("work_start")
+            and date.fromisoformat(line["work_start"]) <= today
+            and not line.get("work_end")
+            for line in order["lines"]
+        )
+    ]
+    rng.shuffle(active_candidates)
+    active_order_indexes = set(active_candidates[:3])
+
+    for order_index, order in enumerate(orders):
+        for line in order["lines"]:
+            if line.get("status") != "Выполняется" or not line.get("work_start") or line.get("work_end"):
+                continue
+            start_day = date.fromisoformat(line["work_start"])
+            if order_index in active_order_indexes and start_day <= today:
+                continue
+            if start_day > today:
+                # Будущая работа ещё не началась — оставляем заказ новым и без полосы выполнения.
+                line["status"] = "Новый заказ"
+                line["work_start"] = ""
+                line["work_end"] = ""
+            else:
+                # Остальные начатые работы завершаются в пределах периода до сегодняшнего дня.
+                finish_day = min(today, start_day + timedelta(days=rng.randint(1, 35)))
+                line["status"] = "Выполнен"
+                line["work_end"] = finish_day.isoformat()
+
+        work_starts = [date.fromisoformat(x["work_start"]) for x in order["lines"] if x.get("work_start")]
+        work_ends = [date.fromisoformat(x["work_end"]) for x in order["lines"] if x.get("work_end")]
+        order["work_start"] = min(work_starts).isoformat() if work_starts else ""
+        order["work_end"] = "" if any(
+            x.get("status") == "Выполняется" and x.get("work_start") and not x.get("work_end")
+            for x in order["lines"]
+        ) else (max(work_ends).isoformat() if work_ends else "")
+
     stamp = datetime.combine(date_to, time(23, 59, 0)).isoformat(timespec="seconds")
     document = empty_document(args.title)
     document.update({
