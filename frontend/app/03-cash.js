@@ -16,14 +16,26 @@
 
   const CASH_TABLE_PAGE_SIZE = 50;
 
-  function cashPaginationHtml(page, pageCount, total) {
+  function cashPaginationHtml(page, pageCount) {
     if (pageCount <= 1) return "";
-    const first = Math.max(1, page - 2);
-    const last = Math.min(pageCount, page + 2);
-    const buttons = [`<button type="button" class="btn small" data-cash-page="${page - 1}" ${page <= 1 ? "disabled" : ""}>‹</button>`];
-    for (let n = first; n <= last; n++) buttons.push(`<button type="button" class="btn small${n === page ? " primary" : ""}" data-cash-page="${n}">${n}</button>`);
-    buttons.push(`<button type="button" class="btn small" data-cash-page="${page + 1}" ${page >= pageCount ? "disabled" : ""}>›</button>`);
-    return `<div class="table-pagination" style="display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px;margin:0 0 0 auto;white-space:nowrap"><span class="hint" style="margin-right:8px">Страница ${page} из ${pageCount} · ${total} строк</span>${buttons.join("")}</div>`;
+    const button = (target, label, disabled = false) =>
+      `<button type="button" class="btn small" data-cash-page="${target}" ${disabled ? "disabled" : ""}>${label}</button>`;
+    const pageButtons = Array.from({ length: pageCount }, (_, index) => {
+      const number = index + 1;
+      return `<button type="button" class="btn small${number === page ? " primary" : ""}" data-cash-page="${number}" aria-current="${number === page ? "page" : "false"}">${number}</button>`;
+    }).join("");
+    return `<div class="table-pagination" style="display:flex;align-items:center;justify-content:flex-end;gap:5px;margin:0 0 0 auto;white-space:nowrap">
+      ${button(1, "&laquo;", page <= 1)}
+      ${button(page - 1, "&lsaquo;", page <= 1)}
+      <span style="position:relative;display:inline-flex">
+        <button type="button" class="btn small primary" data-pagination-toggle aria-expanded="false" aria-haspopup="true">${page}</button>
+        <span data-pagination-menu hidden style="display:none;position:absolute;z-index:1000;top:calc(100% + 6px);left:50%;transform:translateX(-50%);grid-template-columns:repeat(5,minmax(32px,1fr));gap:4px;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--panel, var(--card));box-shadow:0 8px 24px rgba(0,0,0,.24);max-height:240px;overflow:auto">
+          ${pageButtons}
+        </span>
+      </span>
+      ${button(page + 1, "&rsaquo;", page >= pageCount)}
+      ${button(pageCount, "&raquo;", page >= pageCount)}
+    </div>`;
   }
 
   function cashState() {
@@ -1219,12 +1231,6 @@
       renderCashflow();
     });
     $("cash-chips")?.addEventListener("click", (e) => {
-      const pageButton = e.target.closest?.("[data-cash-page]");
-      if (pageButton && !pageButton.disabled) {
-        cashState().tablePage = Math.max(1, Number(pageButton.dataset.cashPage) || 1);
-        renderCashflow();
-        return;
-      }
       const f = cashState();
       const filter = e.target.closest("[data-cash-filter]");
       if (filter) {
