@@ -235,14 +235,14 @@ window.FAQ_TOC = [
         { id: "okno-podklyucheniya", title: "Окно подключения" },
         { id: "kak-vedut-sebya-dva-ekrana", title: "Как ведут себя два экрана" },
       ] },
-      { id: "console", title: "Консоль", keys: "сеть лог диск webview msedgewebview2 запись кэш мост telegram ngrok ctrl ё очистить", subs: [
+      { id: "console", title: "Консоль", keys: "сеть лог диск webview msedgewebview2 запись кэш мост telegram ngrok ctrl ё очистить производительность диагностика тормозит зависает dom cpu ram память heap long tasks кадры json отчёт", subs: [
         { id: "kak-otkryt-i-zakryt", title: "Как открыть и закрыть" },
         { id: "set", title: "Сеть" },
         { id: "log", title: "Лог" },
         { id: "most-tg", title: "Мост TG" },
         { id: "most-ngrok", title: "Мост Ngrok" },
         { id: "disk", title: "Диск" },
-        { id: "webview", title: "WebView" },
+        { id: "webview", title: "WebView" },\n        { id: "performance", title: "Производительность" },
       ] },
       { id: "ngrok", title: "Интернет через ngrok", keys: "токен path store туннель", subs: [
         { id: "postavit-ngrok", title: "Поставить ngrok" },
