@@ -547,6 +547,138 @@
     pane.appendChild(grid);
     const note=document.createElement("p");note.className="perf-note";note.textContent="Сбор активен: "+(perfDiagnostics.active?"да":"нет")+". Системные показатели обновляются раз в 2 секунды.";pane.appendChild(note);
   }
+  function perfFormatNumber(value, digits=1) {
+    if (value == null || !Number.isFinite(Number(value))) return "—";
+    return Number(value).toLocaleString("ru-RU", { maximumFractionDigits: digits });
+  }
+
+  function perfFormatDiagnostics(report) {
+    const lines = [];
+    const add = (...items) => lines.push(...items);
+    const bytes = value => value == null ? "—" : fmtBytes(value);
+    const duration = value => value == null ? "—" : perfFormatNumber(value, 2) + " мс";
+    const current = report.current || {};
+    const peaks = report.peaks || {};
+    const system = report.system_samples || [];
+    const totals = system.map(x => x.totals || {});
+    const maxOf = key => totals.reduce((max, x) => Math.max(max, Number(x[key]) || 0), 0);
+    const latestTotals = totals[totals.length - 1] || {};
+    const tasks = (report.long_tasks || []).slice().sort((a,b) => b.duration_ms-a.duration_ms);
+    const frames = (report.long_frames || []).filter(x => x.kind !== "frame_gap").slice().sort((a,b) => b.duration_ms-a.duration_ms);
+    const gaps = (report.long_frames || []).filter(x => x.kind === "frame_gap").slice().sort((a,b) => b.duration_ms-a.duration_ms);
+    const events = (report.slow_interactions || []).slice().sort((a,b) => b.duration_ms-a.duration_ms);
+    const resources = report.slow_resources || [];
+    const issues = [];
+    if ((peaks.event_loop_lag_ms || 0) >= 1000) issues.push("Критическая задержка интерфейса: " + duration(peaks.event_loop_lag_ms));
+    else if ((peaks.event_loop_lag_ms || 0) >= 200) issues.push("Заметные задержки интерфейса: " + duration(peaks.event_loop_lag_ms));
+    if ((peaks.dom_elements || 0) >= 100000) issues.push("Очень большой DOM: " + perfFormatNumber(peaks.dom_elements, 0) + " элементов");
+    if (tasks.some(x => x.duration_ms >= 1000)) issues.push("Обнаружены задачи JavaScript длительностью более 1 секунды");
+    if (frames.some(x => x.duration_ms >= 500)) issues.push("Обнаружены длительные кадры отрисовки");
+    if (maxOf("process_private_bytes") >= 2 * 1024 * 1024 * 1024) issues.push("Высокое потребление приватной памяти деревом процессов: " + bytes(maxOf("process_private_bytes")));
+    add(
+      "ОТЧЁТ ДИАГНОСТИКИ ПРОИЗВОДИТЕЛЬНОСТИ FINMASTER",
+      "Сформирован: " + new Date(report.captured_at || Date.now()).toLocaleString("ru-RU"),
+      "Длительность записи: " + perfFormatNumber(report.duration_seconds, 0) + " с",
+      "Формат: человекочитаемый отчёт (полные структурированные данные доступны отдельной кнопкой JSON)",
+      "",
+      "1. КРАТКИЙ ИТОГ"
+    );
+    if (issues.length) issues.forEach((item, index) => add((index + 1) + ". " + item));
+    else add("Автоматически выделенных критических признаков по заданным порогам нет.");
+    add(
+      "",
+      "2. СОСТОЯНИЕ ИНТЕРФЕЙСА",
+      "DOM сейчас: " + perfFormatNumber(current.dom_elements, 0) + " элементов",
+      "Максимум DOM: " + perfFormatNumber(peaks.dom_elements, 0),
+      "Заказы в DOM (максимум): " + perfFormatNumber(peaks.order_nodes, 0),
+      "Строки позиций (максимум): " + perfFormatNumber(peaks.line_nodes, 0),
+      "Строки таблиц (максимум): " + perfFormatNumber(peaks.table_rows, 0),
+      "Максимальная задержка event loop: " + duration(peaks.event_loop_lag_ms),
+      "Изменения DOM за запись: добавлено " + perfFormatNumber(report.dom_mutations?.totals?.added || 0, 0) + ", удалено " + perfFormatNumber(report.dom_mutations?.totals?.removed || 0, 0),
+      "",
+      "3. ПАМЯТЬ"
+    );
+    add(
+      "JS Heap сейчас: " + bytes(current.js_heap_used_bytes),
+      "JS Heap максимум: " + bytes(peaks.js_heap_used_bytes),
+      "JS Heap всего выделено сейчас: " + bytes(current.js_heap_total_bytes),
+      "Лимит JS Heap: " + bytes(current.js_heap_limit_bytes),
+      "Память процессов сейчас (Working Set): " + bytes(latestTotals.process_working_set_bytes),
+      "Приватная память процессов сейчас: " + bytes(latestTotals.process_private_bytes),
+      "RAM системы сейчас: " + bytes(latestTotals.ram_used_bytes) + " из " + bytes(latestTotals.ram_total_bytes),
+      "RAM системы доступно: " + bytes(latestTotals.ram_available_bytes),
+      "Максимум Working Set дерева процессов: " + bytes(maxOf("process_working_set_bytes")),
+      "Максимум приватной памяти дерева процессов: " + bytes(maxOf("process_private_bytes")),
+      "",
+      "4. CPU И ДИСКОВЫЙ I/O",
+      "Максимальная загрузка CPU системы: " + perfFormatNumber(maxOf("cpu_percent"), 2) + "%",
+      "Максимальная загрузка CPU дерева FinMaster/WebView2: " + perfFormatNumber(maxOf("app_cpu_percent"), 2) + "%",
+      "Максимальная скорость чтения процессов: " + bytes(maxOf("read_bytes_per_sec")) + "/с",
+      "Максимальная скорость записи процессов: " + bytes(maxOf("write_bytes_per_sec")) + "/с",
+      "Количество процессов в последнем замере: " + perfFormatNumber(latestTotals.process_count, 0),
+      "Примечание: CPU нормирован на все логические процессоры. Процессный I/O — счётчики процессов, а не физическая загрузка или задержка накопителя.",
+      "",
+      "5. ДЛИТЕЛЬНЫЕ ЗАДАЧИ JAVASCRIPT (" + tasks.length + ")"
+    );
+    if (tasks.length) tasks.slice(0, 12).forEach((x,i) => add((i+1)+". " + duration(x.duration_ms) + " · начало " + perfFormatNumber(x.start_ms,0) + " мс · источники: " + ((x.attribution_types||[]).join(", ") || "не определены")));
+    else add("Длительных задач не зафиксировано.");
+    add("", "6. ДЛИТЕЛЬНЫЕ КАДРЫ (" + frames.length + ")");
+    if (frames.length) frames.slice(0, 10).forEach((x,i) => {
+      add((i+1)+". " + duration(x.duration_ms) + " · блокировка " + duration(x.blocking_duration_ms) + " · начало " + perfFormatNumber(x.start_ms,0) + " мс");
+      (x.scripts || []).slice(0,3).forEach(script => add("   Скрипт: " + (script.function_name || "имя функции неизвестно") + " · " + duration(script.duration_ms) + " · " + (script.invoker_type || "тип вызова неизвестен")));
+    });
+    else add("Длительных кадров по Long Animation Frames API не зафиксировано.");
+    add("", "Пропуски кадров по rAF: " + gaps.length);
+    gaps.slice(0,5).forEach((x,i) => add((i+1)+". " + duration(x.duration_ms) + " · начало " + perfFormatNumber(x.start_ms,0) + " мс"));
+    add("", "7. МЕДЛЕННЫЕ ДЕЙСТВИЯ ПОЛЬЗОВАТЕЛЯ (" + events.length + ")");
+    if (events.length) events.slice(0,10).forEach((x,i) => add((i+1)+". " + (x.event || "событие") + " · всего " + duration(x.duration_ms) + " · ожидание " + duration(x.input_delay_ms) + " · обработчик " + duration(x.processing_ms)));
+    else add("Медленные действия не зафиксированы.");
+    add("", "8. СЕТЕВЫЕ ЗАПРОСЫ");
+    if (resources.length) resources.slice(0,12).forEach((x,i) => add(
+      (i+1)+". " + (x.resource || "ресурс") + " · всего " + duration(x.duration_ms) +
+      " · ожидание ответа " + duration(x.request_wait_ms) +
+      " · загрузка " + duration(x.download_ms) +
+      " · передано " + bytes(x.transfer_bytes) +
+      " · инициатор " + (x.initiator || "неизвестен")
+    ));
+    else add("Медленных сетевых ресурсов не зафиксировано.");
+    if (report.navigation) add("", "Навигация: DNS " + duration(report.navigation.dns_ms) + ", соединение " + duration(report.navigation.connect_ms) + ", ожидание сервера " + duration(report.navigation.server_wait_ms) + ", загрузка " + duration(report.navigation.download_ms) + ".");
+    add("", "9. СДВИГИ МАКЕТА И ОШИБКИ");
+    add("Сдвигов макета: " + (report.layout_shifts || []).length);
+    (report.layout_shifts || []).slice(0,8).forEach((x,i) => add((i+1)+". значение " + perfFormatNumber(x.value,4) + " · " + perfFormatNumber(x.start_ms,0) + " мс"));
+    add("Ошибок выполнения: " + (report.runtime_errors || []).length);
+    (report.runtime_errors || []).slice(0,10).forEach(x => add("· " + (x.type || "ошибка") + " (" + (x.error_name || "тип неизвестен") + ")"));
+    if ((report.unsupported || []).length) add("Недоступные API: " + report.unsupported.join("; "));
+    add(
+      "",
+      "10. СРЕДА",
+      "Движок: " + (report.environment?.browser_engine || "—"),
+      "Логических процессоров: " + (report.environment?.hardware_concurrency ?? "—"),
+      "Экран: " + (report.environment?.viewport ? report.environment.viewport.width + "×" + report.environment.viewport.height + " @ " + report.environment.viewport.dpr + "x" : "—"),
+      "Состояние окна: " + (report.environment?.visibility || "—"),
+      "",
+      "ОГРАНИЧЕНИЯ И ПРИВАТНОСТЬ",
+      "Содержимое отчёта, имена заказчиков и заказов, локальные пути, текст DOM и параметры запросов в отчёт не включаются.",
+      ...(report.limitations || []).map(x => "· " + x)
+    );
+    return lines.join("\n");
+  }
+
+  async function copyPerfFormattedDiagnostics() {
+    const status = $("perf-copy-status");
+    const text = perfFormatDiagnostics(perfReport());
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; }
+    catch {
+      const area = document.createElement("textarea");
+      area.value = text; area.style.position = "fixed"; area.style.opacity = "0";
+      document.body.appendChild(area); area.select();
+      try { ok = document.execCommand("copy"); } catch {}
+      area.remove();
+    }
+    if (status) status.textContent = ok ? "Отчёт скопирован." : "Не удалось скопировать: проверьте разрешение буфера обмена.";
+  }
+
   async function copyPerfDiagnostics(){
     const data=JSON.stringify(perfReport(),null,2),status=$("perf-copy-status");
     try{await navigator.clipboard.writeText(data);if(status)status.textContent="Скопировано в буфер обмена.";}
@@ -576,7 +708,18 @@
       setConsoleView(btn.dataset.consoleView);
     });
     document.addEventListener("click", () => closeConsoleMenu());
-    $("perf-copy")?.addEventListener("click", () => copyPerfDiagnostics());
+    const perfJsonButton = $("perf-copy");
+    if (perfJsonButton) {
+      perfJsonButton.textContent = "Копировать JSON";
+      const formattedButton = document.createElement("button");
+      formattedButton.type = "button";
+      formattedButton.className = "net-console-tool";
+      formattedButton.id = "perf-copy-formatted";
+      formattedButton.textContent = "Копировать отчёт";
+      perfJsonButton.after(formattedButton);
+      formattedButton.addEventListener("click", () => copyPerfFormattedDiagnostics());
+      perfJsonButton.addEventListener("click", () => copyPerfDiagnostics());
+    }
     $("remote-console-open")?.addEventListener("click", () => toggleNetConsole(true));
     $("net-console-close")?.addEventListener("click", () => closeNetConsole());
     $("net-console-fold")?.addEventListener("click", () => toggleNetConsoleFold());
