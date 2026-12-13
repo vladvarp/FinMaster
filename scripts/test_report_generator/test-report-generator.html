@@ -27,6 +27,7 @@ input:focus,select:focus{outline:2px solid #0f9b8e;outline-offset:1px}.wide{grid
 <label>Seed<input name="seed" value="42"><span class="hint">Число или random для случайного набора</span></label>
 <label>Минимум заказов в день<input name="orders_per_day_min" type="number" min="0" value="0"></label>
 <label>Максимум заказов в день<input name="orders_per_day_max" type="number" min="0" value="3"><span class="hint">0 — без ограничения</span></label>
+<label>Максимальный возраст незавершённого заказа, дней<input name="max_unfinished_days" type="number" min="0" value="30"><span class="hint">Старше этого срока заказ автоматически завершается</span></label>
 </div></section>
 <section class="panel"><h2>Структура заказов и позиций</h2><div class="fields">
 <label>Позиций в заказе — минимум<input name="lines_min" type="number" min="1" value="1"></label>
@@ -57,7 +58,7 @@ input:focus,select:focus{outline:2px solid #0f9b8e;outline-offset:1px}.wide{grid
 </form></main>
 <script>
 const form=document.querySelector('#settings'), result=document.querySelector('#result'), error=document.querySelector('#error'), button=document.querySelector('#generate');
-const numeric=['customers','orders','orders_per_day_min','orders_per_day_max','lines_min','lines_max','product_types','cost_product_types','tax_product_types','quantity_min','quantity_max','price_min','price_max','paid_share','discount_probability','tax_percent','payment_lag_max','money_decimals'];
+const numeric=['customers','orders','orders_per_day_min','orders_per_day_max','lines_min','lines_max','product_types','cost_product_types','tax_product_types','quantity_min','quantity_max','price_min','price_max','paid_share','discount_probability','tax_percent','payment_lag_max','max_unfinished_days','money_decimals'];
 function values(){const d=Object.fromEntries(new FormData(form).entries());for(const k of numeric)d[k]=Number(d[k]);d.paid_share/=100;d.discount_probability/=100;return d}
 function update(){const d=values(), days=Math.max(0,Math.floor((new Date(d.date_to||new Date().toISOString().slice(0,10))-new Date(d.date_from))/86400000)+1);const vals=[d.customers,d.orders,d.orders*((d.lines_min+d.lines_max)/2),days];document.querySelectorAll('.metric b').forEach((el,i)=>el.textContent=Math.round(vals[i]).toLocaleString('ru-RU'))}
 form.addEventListener('input',update);form.addEventListener('reset',()=>setTimeout(update));document.querySelector('#random-seed').onclick=()=>form.elements.seed.value=Math.floor(Math.random()*2147483647);

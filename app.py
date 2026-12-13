@@ -825,7 +825,7 @@ def api_test_report_generate():
         args.date_to = test_report_generator.parse_date(data["date_to"]) if data.get("date_to") else date.today()
         for name in ("customers", "orders", "orders_per_day_min", "orders_per_day_max",
                      "lines_min", "lines_max", "product_types", "cost_product_types",
-                     "tax_product_types", "payment_lag_max", "money_decimals"):
+                     "tax_product_types", "payment_lag_max", "max_unfinished_days", "money_decimals"):
             setattr(args, name, int(data.get(name, getattr(args, name))))
         for name in ("quantity_min", "quantity_max", "price_min", "price_max",
                      "paid_share", "discount_probability", "tax_percent"):
@@ -854,6 +854,8 @@ def api_test_report_generate():
             raise ValueError("Ограничения плотности не могут быть отрицательными.")
         if args.orders_per_day_min and args.orders_per_day_max and args.orders_per_day_min > args.orders_per_day_max:
             raise ValueError("Минимум заказов в день больше максимума.")
+        if args.max_unfinished_days < 0:
+            raise ValueError("Максимальный возраст незавершённого заказа не может быть отрицательным.")
         if args.payment_lag_max < 0 or args.tax_percent < 0 or not 0 <= args.money_decimals <= 4:
             raise ValueError("Проверьте ставку налога, задержку оплаты и точность валюты.")
 

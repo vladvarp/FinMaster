@@ -413,11 +413,12 @@ def generate_document(args: argparse.Namespace) -> dict[str, Any]:
             "lines": lines,
         })
 
-    # Не оставляем сотни старых заказов бесконечно активными.
-    # В реалистичном наборе одновременно выполняются не более трёх заказов.
+    # Незавершёнными могут оставаться только свежие заказы.
+    # Дополнительно ограничиваем число одновременно активных заказов.
     active_candidates = [
         index for index, order in enumerate(orders)
-        if any(
+        if (today - date.fromisoformat(str(order["created_at"])[:10])).days <= args.max_unfinished_days
+        and any(
             line.get("status") == "Выполняется"
             and line.get("work_start")
             and date.fromisoformat(line["work_start"]) <= today
@@ -433,15 +434,15 @@ def generate_document(args: argparse.Namespace) -> dict[str, Any]:
             if line.get("status") != "Выполняется" or not line.get("work_start") or line.get("work_end"):
                 continue
             start_day = date.fromisoformat(line["work_start"])
-            if order_index in active_order_indexes and start_day <= today:
+            order_day = date.fromisoformat(str(order["created_at"])[:10])
+            is_fresh = (today - order_day).days <= args.max_unfinished_days
+            if order_index in active_order_indexes and is_fresh and start_day <= today:
                 continue
             if start_day > today:
-                # Будущая работа ещё не началась — оставляем заказ новым и без полосы выполнения.
                 line["status"] = "Новый заказ"
                 line["work_start"] = ""
                 line["work_end"] = ""
             else:
-                # Остальные начатые работы завершаются в пределах периода до сегодняшнего дня.
                 finish_day = min(today, start_day + timedelta(days=rng.randint(1, 35)))
                 line["status"] = "Выполнен"
                 line["work_end"] = finish_day.isoformat()
@@ -533,6 +534,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--price-max", type=float, default=25000.0, help="Максимальная цена единицы")
     parser.add_argument("--tax-percent", type=float, default=6.0, help="Ставка налога для позиций с процентным режимом")
     parser.add_argument("--payment-lag-max", type=int, default=90, help="Максимальная задержка оплаты в днях")
+    parser.add_argument("--max-unfinished-days", type=int, default=30, help="Максимальный возраст незавершённого заказа в днях")
     parser.add_argument("--status-weights", default=None, help="Веса статусов, например «Оплачено:50,Выполняется:20,Выполнен:20,Новый заказ:8,Отменено:2»")
     parser.add_argument("--currency", default="₽", help="Валюта отчёта")
     parser.add_argument("--money-decimals", type=int, choices=range(0, 5), default=2, help="Количество знаков после запятой")
@@ -557,6 +559,8 @@ def main() -> int:
         parser.error("Неверный диапазон цены")
     if args.orders_per_day_min < 0 or args.orders_per_day_max < 0:
         parser.error("Ограничения плотности не могут быть отрицательными")
+    if args.max_unfinished_days < 0:
+        parser.error("--max-unfinished-days не может быть отрицательным")
     if args.payment_lag_max < 0 or args.tax_percent < 0:
         parser.error("--payment-lag-max и --tax-percent не могут быть отрицательными")
     if args.orders_per_day_min and args.orders_per_day_max and args.orders_per_day_min > args.orders_per_day_max:
