@@ -242,7 +242,8 @@ window.FAQ_TOC = [
         { id: "most-tg", title: "Мост TG" },
         { id: "most-ngrok", title: "Мост Ngrok" },
         { id: "disk", title: "Диск" },
-        { id: "webview", title: "WebView" },\n        { id: "performance", title: "Производительность" },
+        { id: "webview", title: "WebView" },
+        { id: "performance", title: "Производительность" },
       ] },
       { id: "ngrok", title: "Интернет через ngrok", keys: "токен path store туннель", subs: [
         { id: "postavit-ngrok", title: "Поставить ngrok" },
