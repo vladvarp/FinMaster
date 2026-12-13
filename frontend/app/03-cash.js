@@ -221,7 +221,10 @@
     return "платит в срок";
   }
 
+  let cashRenderRevision = 0;
+
   function renderCashflow() {
+    const renderRevision = ++cashRenderRevision;
     paintPayFact("cash");
     const fact = payFactOn("cash");
     paintCashHorizonLabels(fact);
@@ -239,13 +242,15 @@
         ? `Отменённые и аннулированные позиции на ${money(data.cancelledDebt)} в дебиторку не входят`
         : "В дебиторку входят неоплаченные позиции без отмен и аннулирований";
     renderCashKpi(data);
-    renderCashForecast(data);
-    renderCashPie(data);
-    renderCashCalendar(data);
-    renderCashAging(data);
-    renderCashChips(data);
-    renderCashTable(data);
-    renderCashDebtors(data);
+    scheduleCashVisualStages(renderRevision, [
+      () => renderCashForecast(data),
+      () => renderCashPie(data),
+      () => renderCashCalendar(data),
+      () => renderCashAging(data),
+      () => renderCashChips(data),
+      () => renderCashTable(data),
+      () => renderCashDebtors(data),
+    ]);
   }
 
   function renderCashKpi(data) {
@@ -789,6 +794,15 @@
     return out.join("\n");
   }
 
+  function scheduleCashVisualStages(revision, stages) {
+    let stageIndex = 0;
+    const renderNextStage = () => {
+      if (revision !== cashRenderRevision || state.view !== "cashflow") return;
+      stages[stageIndex++]();
+      if (stageIndex < stages.length) requestAnimationFrame(renderNextStage);
+    };
+    requestAnimationFrame(renderNextStage);
+  }
   function renderCashFact() {
     const data = cashFactData();
     const terms = $("cash-terms");
@@ -826,13 +840,15 @@
         <div class="sub">${data.items.length} ${posWord(data.items.length)}</div>
       </div>
     `;
-    renderCashFactChart(data);
-    renderCashPie(data);
-    renderCashFactCalendar(data);
-    renderCashFactAging(data);
-    renderCashFactChips(data);
-    renderCashFactTable(data);
-    renderCashFactPayers(data);
+    scheduleCashVisualStages(cashRenderRevision, [
+      () => renderCashFactChart(data),
+      () => renderCashPie(data),
+      () => renderCashFactCalendar(data),
+      () => renderCashFactAging(data),
+      () => renderCashFactChips(data),
+      () => renderCashFactTable(data),
+      () => renderCashFactPayers(data),
+    ]);
   }
 
   function cashDayLabel(key) {

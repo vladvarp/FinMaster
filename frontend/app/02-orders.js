@@ -3611,6 +3611,13 @@
   }
 
   function renderOrders() {
+    const ordersList = $("orders-list");
+    if (!ordersList) return;
+    const ordersContent = document.querySelector(".content");
+    const restoreScrollTop = ordersList.children.length
+      ? ordersContent?.scrollTop || 0
+      : viewScroll.orders || ordersContent?.scrollTop || 0;
+    ordersList.dataset.renderRevision = String(Number(ordersList.dataset.renderRevision || 0) + 1);
     try {
       const savedSort = localStorage.getItem("finmaster.orders.sort");
       const sortSelect = $("order-sort");
@@ -3641,7 +3648,7 @@
     updateOrdersSummary(orders);
     if (!orders.length) {
       const filtered = state.orderFilter !== "all" || state.search.trim() || lineFilterActive();
-      $("orders-list").innerHTML = filtered
+      ordersList.innerHTML = filtered
         ? `<div class="card empty">Под фильтр ничего не подошло. Сбросьте фильтр или поиск.</div>`
         : `<div class="card empty">Нет заказов. Нажмите «+ Заказ», чтобы добавить первый.</div>`;
       return;
@@ -3650,8 +3657,7 @@
     const units = state.doc.units || [];
     const types = typeNames();
     const canExpense = typeNames("expense").length > 0;
-    $("orders-list").innerHTML = orders
-      .map((order) => {
+    const renderOrderCard = (order) => {
         const shown = (order.lines || []).filter((line) => linePasses(order, line));
         const tot = orderTotals({ lines: shown });
         const income = [];
@@ -3756,12 +3762,32 @@
             <div class="totals">${orderTotalsHtml(tot)}</div>
           </div>
         </article>`;
-      })
-      .join("");
-    if (editingId && beforeIndex >= 0) {
-      const afterIndex = [...$("orders-list").querySelectorAll(":scope > .order-card")].findIndex((el) => el.dataset.order === editingId);
-      if (afterIndex >= 0 && afterIndex !== beforeIndex) revealOrderCard(editingId);
-    }
+
+    };
+    const list = $("orders-list");
+    list.replaceChildren();
+    const renderRevision = Number(list.dataset.renderRevision || 0);
+    let rendered = 0;
+    const renderBatch = () => {
+      if (list.dataset.renderRevision !== String(renderRevision) || state.view !== "orders" || !state.doc) return;
+      const frameStart = performance.now();
+      let html = "";
+      do {
+        html += renderOrderCard(orders[rendered++]);
+      } while (rendered < orders.length && performance.now() - frameStart < 8);
+      if (html) list.insertAdjacentHTML("beforeend", html);
+      if (rendered < orders.length) {
+        requestAnimationFrame(renderBatch);
+        return;
+      }
+      if (editingId && beforeIndex >= 0) {
+        const afterIndex = [...list.querySelectorAll(":scope > .order-card")].findIndex((el) => el.dataset.order === editingId);
+        if (afterIndex >= 0 && afterIndex !== beforeIndex) revealOrderCard(editingId);
+      }
+      if (ordersContent) ordersContent.scrollTop = restoreScrollTop;
+    };
+    requestAnimationFrame(renderBatch);
+
   }
 
   function orderTotalsHtml(tot) {

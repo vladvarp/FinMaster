@@ -1601,6 +1601,16 @@
   function setView(name) {
     const content = document.querySelector(".content");
     if (content && VIEW_SCROLL.has(state.view)) viewScroll[state.view] = content.scrollTop;
+    if (state.view === "orders" && name !== "orders") {
+      const ordersList = document.getElementById("orders-list");
+      if (ordersList) {
+        ordersList.dataset.renderRevision = String(Number(ordersList.dataset.renderRevision || 0) + 1);
+        ordersList.replaceChildren();
+      }
+    }
+    if (state.view === "cashflow" && name !== "cashflow") {
+      ["cash-kpi", "cash-calendar", "cash-aging", "cash-chips", "cash-table", "cash-debtors"].forEach((id) => document.getElementById(id)?.replaceChildren());
+    }
     closeProductSuggest();
     if (name !== "cloud") orderCloud?.stopTour();
     if (name !== "calculator") {
