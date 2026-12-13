@@ -20,6 +20,7 @@
       { group: "Разделы", ico: "⌖", title: "Карта", sub: "адреса заказов и заказчиков, личные метки и маршруты", keys: "карта адреса метки маршрут 2гис", run: () => setView("map") },
       { group: "Разделы", ico: "⚙", title: "Справочники", sub: "статусы, единицы, продукты", run: () => setView("catalogs") },
 
+      { group: "Действия", ico: "⚗", title: "Генератор тестовых отчётов", searchOnly: true, sub: "создать синтетический .fmaster с настраиваемыми данными", keys: "тестирование генератор тестовый отчёт нагрузка", run: () => { const api = window.pywebview?.api; if (api?.test_report_open) api.test_report_open(); else toast("Окно генератора недоступно в текущем режиме запуска"); } },
       {
         group: "Действия",
         ico: "+",
@@ -524,7 +525,7 @@
       .filter(Boolean);
     const all = [...paletteCommands(), ...paletteDataItems(), ...dictionaryPaletteItems(tokens.join(" "))];
     const limit = tokens.length ? 16 : 5;
-    let ranked = all.map((item, index) => ({ item, index, score: paletteScore(item, tokens) }));
+    let ranked = all.filter((item) => tokens.length || !item.searchOnly).map((item, index) => ({ item, index, score: paletteScore(item, tokens) }));
     if (tokens.length) {
       ranked = ranked.filter((row) => row.score > 0).sort((a, b) => b.score - a.score || a.index - b.index);
     }
