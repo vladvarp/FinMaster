@@ -1244,11 +1244,10 @@
     renderOrders();
   }
 
-  function updateOrdersSummary() {
+  function updateOrdersSummary(orders = filteredOrders()) {
     const el = $("orders-summary");
     if (!el || !state.doc) return;
     if (state.view && state.view !== "orders") return;
-    const orders = filteredOrders();
     const summary = summarize(
       orders.flatMap((o) =>
         (o.lines || [])
@@ -3639,7 +3638,7 @@
       : -1;
     const orders = filteredOrders();
     renderOrderChips();
-    updateOrdersSummary();
+    updateOrdersSummary(orders);
     if (!orders.length) {
       const filtered = state.orderFilter !== "all" || state.search.trim() || lineFilterActive();
       $("orders-list").innerHTML = filtered
@@ -3655,14 +3654,29 @@
       .map((order) => {
         const shown = (order.lines || []).filter((line) => linePasses(order, line));
         const tot = orderTotals({ lines: shown });
-        const { income, expense, frozen } = splitLines(shown);
+        const income = [];
+        const expense = [];
+        const frozen = [];
+        const statusCountsMap = new Map();
+        const typeCountsMap = new Map();
+        let expenseCount = 0;
+        for (const line of shown) {
+          const frozenLine = isFrozenLine(line);
+          const expenseLine = isExpenseLine(line);
+          if (frozenLine) frozen.push(line);
+          else if (expenseLine) expense.push(line);
+          else income.push(line);
+          if (expenseLine) expenseCount += 1;
+          const status = String(line.status || "Без статуса");
+          const type = String(line.order_type || "Без типа");
+          statusCountsMap.set(status, (statusCountsMap.get(status) || 0) + 1);
+          typeCountsMap.set(type, (typeCountsMap.get(type) || 0) + 1);
+        }
+        const statusCounts = [...statusCountsMap];
+        const typeCounts = [...typeCountsMap];
         const cardLinesCompact = ordersLinesCompactOverrides.has(order.id)
           ? ordersLinesCompactOverrides.get(order.id)
           : ordersLinesCompact;
-        const statusCounts = unique(shown.map((line) => String(line.status || "Без статуса")))
-          .map((name) => [name, shown.filter((line) => String(line.status || "Без статуса") === name).length]);
-        const typeCounts = unique(shown.map((line) => String(line.order_type || "Без типа")))
-          .map((name) => [name, shown.filter((line) => String(line.order_type || "Без типа") === name).length]);
         const compactBreakdown = (items) => items.map(([name, count]) => `<span>${esc(name)}: <strong>${count}</strong></span>`).join("");
         const ctx = { statusNames, units, types, order };
         return `<article class="order-card${cardLinesCompact ? " lines-compact" : ""}" data-order="${order.id}">
@@ -3706,7 +3720,7 @@
             <div class="compact-line-summary">
               <span>Всего: <strong>${shown.length}</strong></span>
               <span>Доходных: <strong>${income.length}</strong></span>
-              <span>Расходных: <strong>${shown.filter((line) => isExpenseLine(line)).length}</strong></span>
+              <span>Расходных: <strong>${expenseCount}</strong></span>
               <span>Заморожено: <strong>${frozen.length}</strong> (доходных: ${frozen.filter((line) => !isExpenseLine(line)).length}, расходных: ${frozen.filter((line) => isExpenseLine(line)).length})</span>
             </div>
             <div class="compact-line-summary"><b>По статусам:</b>${compactBreakdown(statusCounts)}</div>
