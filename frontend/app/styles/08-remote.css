@@ -1162,3 +1162,24 @@ html.fm-pc-locked .palette {
 .net-console.is-collapsed #net-console-close {
   display: none !important;
 }
+
+
+/* ==== Диагностика производительности ==== */
+.perf-console-pane { display:flex; flex-direction:column; gap:12px; color:var(--ink); font-family:var(--sans); }
+.perf-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; }
+.perf-kpi { min-width:0; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--bg); display:flex; flex-direction:column; gap:5px; }
+.perf-kpi span { color:var(--muted); font-size:11px; }
+.perf-kpi strong { font:700 16px var(--mono); overflow-wrap:anywhere; }
+.perf-section-title { margin:4px 0 0; font:700 12px var(--sans); }
+.perf-task-list { display:flex; flex-direction:column; gap:5px; }
+.perf-task { display:flex; justify-content:space-between; gap:12px; padding:8px 10px; border-radius:8px; background:var(--bg); font-size:11px; }
+.perf-task strong { flex:0 0 auto; color:var(--warn); font-family:var(--mono); }
+.perf-task span { min-width:0; color:var(--muted); text-align:right; overflow-wrap:anywhere; }
+.perf-note { margin:0; color:var(--muted); font-size:11px; line-height:1.5; }
+.perf-copy-tools { display:inline-flex; align-items:center; gap:6px; min-width:0; }
+#perf-copy-status { color:var(--ok); font:11px var(--sans); }
+@media (max-width:700px) {
+  .perf-task { flex-direction:column; gap:3px; }
+  .perf-task span { text-align:left; }
+  .perf-copy-tools #perf-copy-status { display:none; }
+}

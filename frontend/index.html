@@ -1523,6 +1523,7 @@
           <button type="button" role="option" data-console-view="ngrok">Мост Ngrok</button>
           <button type="button" role="option" data-console-view="disk">Диск</button>
           <button type="button" role="option" data-console-view="edge">WebView</button>
+          <button type="button" role="option" data-console-view="perf">Производительность</button>
         </div>
       </div>
       <span class="net-console-hint"><kbd>Ctrl</kbd><kbd>Ё</kbd></span>
@@ -1532,6 +1533,7 @@
         <button type="button" class="net-console-tool" id="net-console-cal-next" title="Сдвинуть «сегодня» календаря на один день">+1 день</button>
         <button type="button" class="net-console-tool" id="net-console-cal-reset" title="Вернуть настоящий сегодняшний день">Сброс</button>
       </span>
+      <span class="perf-copy-tools" data-console-only="perf" hidden><button type="button" class="net-console-tool" id="perf-copy">Копировать диагностику</button><span id="perf-copy-status" aria-live="polite"></span></span>
       <button type="button" class="net-console-tool" id="net-console-clear">Очистить</button>
       <button type="button" class="net-console-tool net-console-fold" id="net-console-fold" title="Свернуть консоль" aria-label="Свернуть консоль" aria-expanded="true">—</button>
       <button type="button" class="net-console-tool" id="net-console-close" title="Закрыть" aria-label="Закрыть">✕</button>
@@ -1553,6 +1555,7 @@
       <div class="app-console-log" id="disk-console-log" data-console-pane="disk" hidden></div>
       <div class="edge-console-summary" id="edge-console-summary" data-console-only="edge" hidden></div>
       <div class="app-console-log" id="edge-console-log" data-console-pane="edge" hidden></div>
+      <section class="perf-console-pane" id="perf-console-pane" data-console-pane="perf" hidden></section>
     </div>
     <div class="net-console-resize" id="net-console-resize"></div>
   </div>
