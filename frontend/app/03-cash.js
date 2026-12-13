@@ -23,7 +23,7 @@
     const buttons = [`<button type="button" class="btn small" data-cash-page="${page - 1}" ${page <= 1 ? "disabled" : ""}>‹</button>`];
     for (let n = first; n <= last; n++) buttons.push(`<button type="button" class="btn small${n === page ? " primary" : ""}" data-cash-page="${n}">${n}</button>`);
     buttons.push(`<button type="button" class="btn small" data-cash-page="${page + 1}" ${page >= pageCount ? "disabled" : ""}>›</button>`);
-    return `<div class="table-pagination" style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;margin:14px 0"><span class="hint" style="margin-right:8px">Страница ${page} из ${pageCount} · ${total} строк</span>${buttons.join("")}</div>`;
+    return `<div class="table-pagination" style="display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px;margin:0 0 0 auto;white-space:nowrap"><span class="hint" style="margin-right:8px">Страница ${page} из ${pageCount} · ${total} строк</span>${buttons.join("")}</div>`;
   }
 
   function cashState() {
@@ -715,6 +715,11 @@
       html += `<button type="button" class="chip active" data-cash-clear="bucket" title="Убрать фильтр">${esc(bucket?.label || f.bucket)} ✕</button>`;
     }
     if (f.customer) html += `<button type="button" class="chip active" data-cash-clear="customer" title="Убрать фильтр">${esc(f.customer)} ✕</button>`;
+    const rows = cashFactVisible(data);
+    const pageCount = Math.max(1, Math.ceil(rows.length / CASH_TABLE_PAGE_SIZE));
+    const page = Math.min(Math.max(1, Number(cashState().tablePage) || 1), pageCount);
+    cashState().tablePage = page;
+    html += cashPaginationHtml(page, pageCount, rows.length);
     $("cash-chips").innerHTML = html;
   }
 
@@ -750,7 +755,7 @@
         <td colspan="3">Итого ${rows.length} ${posWord(rows.length)}</td>
         <td class="num">${esc(money(cashSum(rows)))}</td>
         <td colspan="4"></td>
-      </tr></tfoot></table>${cashPaginationHtml(page, pageCount, rows.length)}`;
+      </tr></tfoot></table>`;
   }
 
   function renderCashFactPayers(data) {
@@ -918,6 +923,11 @@
       html += `<button type="button" class="chip active" data-cash-clear="bucket" title="Убрать фильтр">${esc(bucket?.label || f.bucket)} ✕</button>`;
     }
     if (f.customer) html += `<button type="button" class="chip active" data-cash-clear="customer" title="Убрать фильтр">${esc(f.customer)} ✕</button>`;
+    const rows = cashVisible(data);
+    const pageCount = Math.max(1, Math.ceil(rows.length / CASH_TABLE_PAGE_SIZE));
+    const page = Math.min(Math.max(1, Number(cashState().tablePage) || 1), pageCount);
+    cashState().tablePage = page;
+    html += cashPaginationHtml(page, pageCount, rows.length);
     $("cash-chips").innerHTML = html;
   }
 
@@ -998,7 +1008,7 @@
         <td colspan="3">Итого ${rows.length} ${posWord(rows.length)}</td>
         <td class="num">${esc(money(cashSum(rows)))}</td>
         <td colspan="5"></td>
-      </tr></tfoot></table>${cashPaginationHtml(page, pageCount, rows.length)}`;
+      </tr></tfoot></table>`;
   }
 
   function renderCashDebtors(data) {
@@ -1209,6 +1219,12 @@
       renderCashflow();
     });
     $("cash-chips")?.addEventListener("click", (e) => {
+      const pageButton = e.target.closest?.("[data-cash-page]");
+      if (pageButton && !pageButton.disabled) {
+        cashState().tablePage = Math.max(1, Number(pageButton.dataset.cashPage) || 1);
+        renderCashflow();
+        return;
+      }
       const f = cashState();
       const filter = e.target.closest("[data-cash-filter]");
       if (filter) {
@@ -1222,12 +1238,6 @@
       renderCashflow();
     });
     $("cash-table")?.addEventListener("click", (e) => {
-      const pageButton = e.target.closest?.("[data-cash-page]");
-      if (pageButton) {
-        cashState().tablePage = Math.max(1, Number(pageButton.dataset.cashPage) || 1);
-        renderCashflow();
-        return;
-      }
       const head = e.target.closest?.("[data-cash-sort]");
       if (!head) return;
       const sort = cashState().tableSort;

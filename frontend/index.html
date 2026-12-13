@@ -338,6 +338,7 @@
               <button class="btn icon" type="button" id="btn-orders-lines-compact" title="Свернуть позиции заказов" aria-label="Свернуть позиции заказов" aria-pressed="false">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h10M4 20h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m17 16 3 3-3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </button>
+              <div id="orders-pagination"></div>
             </div>
             <div class="right" id="orders-summary"></div>
           </div>
@@ -420,7 +421,7 @@
             </div>
           </div>
           <div class="card" style="margin-top:12px">
-            <h3>Найденные позиции</h3>
+            <div class="chart-head"><h3>Найденные позиции</h3><div id="analytics-pagination"></div></div>
             <div class="table-wrap" id="analytics-table"></div>
           </div>
         </div>

@@ -3327,13 +3327,13 @@
   }
 
   function bindPayFact() {
-    $("analytics-table")?.addEventListener("click", (e) => {
+    $("analytics-pagination")?.addEventListener("click", (e) => {
       const pageButton = e.target.closest?.("[data-analytics-page]");
-      if (pageButton) {
-        analyticsCurrentPage = Math.max(1, Number(pageButton.dataset.analyticsPage) || 1);
-        renderAnalytics();
-        return;
-      }
+      if (!pageButton || pageButton.disabled) return;
+      analyticsCurrentPage = Math.max(1, Number(pageButton.dataset.analyticsPage) || 1);
+      renderAnalytics();
+    });
+    $("analytics-table")?.addEventListener("click", (e) => {
       const head = e.target.closest?.("[data-analytics-sort]");
       if (!head) return;
       const key = head.dataset.analyticsSort;
@@ -3646,9 +3646,10 @@
       }
     }
     ordersPageNavigationPending = false;
-    if (!ordersList.dataset.paginationBound) {
-      ordersList.dataset.paginationBound = "1";
-      ordersList.addEventListener("click", (e) => {
+    const ordersPager = $("orders-pagination");
+    if (ordersPager && !ordersPager.dataset.paginationBound) {
+      ordersPager.dataset.paginationBound = "1";
+      ordersPager.addEventListener("click", (e) => {
         const button = e.target.closest?.("[data-orders-page]");
         if (!button || button.disabled) return;
         ordersCurrentPage = Math.max(1, Number(button.dataset.ordersPage) || 1);
@@ -3691,10 +3692,13 @@
     const pageOrders = orders.slice((ordersCurrentPage - 1) * ORDERS_PAGE_SIZE, ordersCurrentPage * ORDERS_PAGE_SIZE);
     renderOrderChips();
     updateOrdersSummary(orders);
+    const ordersPagination = $("orders-pagination");
+    if (ordersPagination) ordersPagination.innerHTML = ordersPaginationHtml(ordersCurrentPage, pageCount, orders.length);
     if (!orders.length) {
       const filtered = state.orderFilter !== "all" || state.search.trim() || lineFilterActive();
       ordersPreservedCard = null;
       ordersAnchorId = "";
+      if ($("orders-pagination")) $("orders-pagination").innerHTML = "";
       ordersList.innerHTML = filtered
         ? `<div class="card empty">Под фильтр ничего не подошло. Сбросьте фильтр или поиск.</div>`
         : `<div class="card empty">Нет заказов. Нажмите «+ Заказ», чтобы добавить первый.</div>`;
@@ -3817,9 +3821,8 @@
     list.replaceChildren();
     const renderRevision = Number(list.dataset.renderRevision || 0);
     let rendered = 0;
-    const renderBatch = () => {
+    const renderPage = () => {
       if (list.dataset.renderRevision !== String(renderRevision) || state.view !== "orders" || !state.doc) return;
-      const frameStart = performance.now();
       let html = "";
       do {
         const order = pageOrders[rendered++];
@@ -3836,13 +3839,9 @@
         } else {
           html += renderOrderCard(order);
         }
-      } while (rendered < pageOrders.length && performance.now() - frameStart < 8);
+      } while (rendered < pageOrders.length);
       if (html) list.insertAdjacentHTML("beforeend", html);
-      if (rendered < pageOrders.length) {
-        requestAnimationFrame(renderBatch);
-        return;
-      }
-      list.insertAdjacentHTML("beforeend", ordersPaginationHtml(ordersCurrentPage, pageCount, orders.length));
+
       if (ordersAnchorId && ordersContent) {
         const anchor = orderCardBox(ordersAnchorId);
         if (anchor) {
@@ -3860,7 +3859,7 @@
         if (firstCard && ordersContent) ordersAnchorTop = firstCard.getBoundingClientRect().top - ordersContent.getBoundingClientRect().top;
       }
     };
-    requestAnimationFrame(renderBatch);
+    renderPage();
 
   }
 
@@ -4859,6 +4858,8 @@
     const analyticsPageCount = Math.max(1, Math.ceil(tableRows.length / ANALYTICS_PAGE_SIZE));
     analyticsCurrentPage = Math.min(analyticsCurrentPage, analyticsPageCount);
     const pageRows = tableRows.slice((analyticsCurrentPage - 1) * ANALYTICS_PAGE_SIZE, analyticsCurrentPage * ANALYTICS_PAGE_SIZE);
+    const analyticsPagination = $("analytics-pagination");
+    if (analyticsPagination) analyticsPagination.innerHTML = analyticsPaginationHtml(analyticsCurrentPage, analyticsPageCount, rows.length);
     $("analytics-table").innerHTML = rows.length
       ? `<table class="data"><thead><tr>
           ${analyticsSortHead("number", "№")}${analyticsSortHead("customer", "Заказчик")}${analyticsSortHead("name", "Название")}${analyticsSortHead("type", "Тип")}${analyticsSortHead("product", "Продукт")}${analyticsSortHead("quantity", "Кол-во")}
@@ -4901,7 +4902,7 @@
           </table>
           <p class="hint">Найдено ${rows.length} позиций, ${s.orderCount} заказов, сумма ${money(s.after)}, долг ${money(s.unpaid)}${
             s.cost ? `, расход ${money(s.cost)}, чистыми ${money(s.net)}` : ""
-          }</p>${analyticsPaginationHtml(analyticsCurrentPage, analyticsPageCount, rows.length)}`
+          }</p>`
       : `<div class="empty">Ничего не найдено — ослабьте фильтры.</div>`;
   }
 
