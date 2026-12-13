@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("finmaster.theme")==="dark"?"dark":"light"}catch(e){}</script>
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="stage.css">
+<style>
+body{padding:0}
+.net-console{position:relative!important;right:auto!important;bottom:auto!important;display:flex!important;width:100%!important;height:auto!important;min-height:0!important;margin:0}
+.net-console-head{gap:8px;flex-wrap:wrap}
+.net-console-body{padding:12px;max-height:none!important;overflow:visible!important}
+.perf-console-pane{display:block!important;width:100%}
+.perf-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.perf-kpi{display:flex;flex-direction:column;gap:6px;min-width:0;padding:10px 12px;border:1px solid var(--line,#334155);border-radius:10px;background:var(--panel,#172033)}
+.perf-kpi span{font-size:11px;color:var(--muted,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.perf-kpi strong{font-size:17px;font-weight:650;color:var(--text,#e5e7eb);font-variant-numeric:tabular-nums}
+.perf-note{margin:12px 2px 2px;color:var(--muted,#94a3b8);font-size:12px}
+.faq-demo-caption{margin:0 0 10px;color:var(--muted,#94a3b8);font-size:12px}
+@media(max-width:620px){.perf-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<p class="faq-demo-caption">Пример интерфейса. Числа условные и не являются результатом замера этого компьютера.</p>
+<div class="net-console">
+  <div class="net-console-head">
+    <div class="nc-switch"><button type="button" class="nc-switch-btn" tabindex="-1"><span>Производительность</span><span class="nc-switch-caret" aria-hidden="true"></span></button></div>
+    <span class="net-console-hint"><kbd>Ctrl</kbd><kbd>Ё</kbd></span>
+    <span class="net-console-spacer"></span>
+    <button type="button" class="net-console-tool" tabindex="-1">Копировать диагностику</button>
+    <button type="button" class="net-console-tool net-console-fold" tabindex="-1">—</button>
+    <button type="button" class="net-console-tool" tabindex="-1">✕</button>
+  </div>
+  <div class="net-console-body">
+    <section class="perf-console-pane">
+      <div class="perf-summary">
+        <div class="perf-kpi"><span>DOM</span><strong>82 416</strong></div>
+        <div class="perf-kpi"><span>Заказы</span><strong>1 240</strong></div>
+        <div class="perf-kpi"><span>Строки</span><strong>3 680</strong></div>
+        <div class="perf-kpi"><span>JS Heap</span><strong>42,6 МБ</strong></div>
+        <div class="perf-kpi"><span>CPU системы</span><strong>18,4%</strong></div>
+        <div class="perf-kpi"><span>RAM системы</span><strong>21,8 ГБ</strong></div>
+        <div class="perf-kpi"><span>CPU FinMaster</span><strong>4,2%</strong></div>
+        <div class="perf-kpi"><span>RAM процессов</span><strong>846 МБ</strong></div>
+        <div class="perf-kpi"><span>I/O чтение</span><strong>128 КБ/с</strong></div>
+        <div class="perf-kpi"><span>I/O запись</span><strong>16 КБ/с</strong></div>
+        <div class="perf-kpi"><span>Задержка</span><strong>186 мс</strong></div>
+        <div class="perf-kpi"><span>Long Tasks</span><strong>3</strong></div>
+        <div class="perf-kpi"><span>Долгие кадры</span><strong>2</strong></div>
+        <div class="perf-kpi"><span>Медленные действия</span><strong>1</strong></div>
+      </div>
+      <p class="perf-note">Сбор активен: да. Системные показатели обновляются раз в 2 секунды.</p>
+    </section>
+  </div>
+</div>
+</body>
+</html>
