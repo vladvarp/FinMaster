@@ -1605,7 +1605,21 @@
       const ordersList = document.getElementById("orders-list");
       if (ordersList) {
         ordersList.dataset.renderRevision = String(Number(ordersList.dataset.renderRevision || 0) + 1);
-        ordersList.replaceChildren();
+        const contentTop = content?.getBoundingClientRect().top || 0;
+        const cards = [...ordersList.querySelectorAll(":scope > .order-card")];
+        const activeCard = document.activeElement?.closest?.(".order-card");
+        const anchor = activeCard && ordersList.contains(activeCard)
+          ? activeCard
+          : cards.find((card) => card.getBoundingClientRect().bottom > contentTop + 12) || cards[0];
+        if (anchor) {
+          ordersAnchorId = anchor.dataset.order || "";
+          ordersAnchorTop = anchor.getBoundingClientRect().top - contentTop;
+          ordersPreservedCard = anchor;
+          ordersList.replaceChildren(anchor);
+        } else {
+          ordersPreservedCard = null;
+          ordersList.replaceChildren();
+        }
       }
     }
     if (state.view === "cashflow" && name !== "cashflow") {

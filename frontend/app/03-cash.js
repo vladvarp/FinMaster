@@ -14,9 +14,22 @@
   const dayShortFmt = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short" });
   const dayLongFmt = new Intl.DateTimeFormat("ru-RU", { weekday: "short", day: "numeric", month: "short" });
 
+  const CASH_TABLE_PAGE_SIZE = 50;
+
+  function cashPaginationHtml(page, pageCount, total) {
+    if (pageCount <= 1) return "";
+    const first = Math.max(1, page - 2);
+    const last = Math.min(pageCount, page + 2);
+    const buttons = [`<button type="button" class="btn small" data-cash-page="${page - 1}" ${page <= 1 ? "disabled" : ""}>‹</button>`];
+    for (let n = first; n <= last; n++) buttons.push(`<button type="button" class="btn small${n === page ? " primary" : ""}" data-cash-page="${n}">${n}</button>`);
+    buttons.push(`<button type="button" class="btn small" data-cash-page="${page + 1}" ${page >= pageCount ? "disabled" : ""}>›</button>`);
+    return `<div class="table-pagination" style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;margin:14px 0"><span class="hint" style="margin-right:8px">Страница ${page} из ${pageCount} · ${total} строк</span>${buttons.join("")}</div>`;
+  }
+
   function cashState() {
-    if (!state.cash) state.cash = { filter: "all", day: "", bucket: "", customer: "", tableSort: { key: "", direction: 1 } };
+    if (!state.cash) state.cash = { filter: "all", day: "", bucket: "", customer: "", tableSort: { key: "", direction: 1 }, tablePage: 1 };
     if (!state.cash.tableSort) state.cash.tableSort = { key: "", direction: 1 };
+    if (!Number.isFinite(Number(state.cash.tablePage))) state.cash.tablePage = 1;
     return state.cash;
   }
 
@@ -225,6 +238,12 @@
 
   function renderCashflow() {
     const renderRevision = ++cashRenderRevision;
+    const filters = cashState();
+    const filterKey = JSON.stringify([payFactOn("cash"), filters.filter, filters.day, filters.bucket, filters.customer]);
+    if (filters.tableFilterKey !== filterKey) {
+      filters.tableFilterKey = filterKey;
+      filters.tablePage = 1;
+    }
     paintPayFact("cash");
     const fact = payFactOn("cash");
     paintCashHorizonLabels(fact);
@@ -701,11 +720,15 @@
 
   function renderCashFactTable(data) {
     const rows = cashFactVisible(data);
+    const pageCount = Math.max(1, Math.ceil(rows.length / CASH_TABLE_PAGE_SIZE));
+    const page = Math.min(Math.max(1, Number(cashState().tablePage) || 1), pageCount);
+    cashState().tablePage = page;
+    const pageRows = rows.slice((page - 1) * CASH_TABLE_PAGE_SIZE, page * CASH_TABLE_PAGE_SIZE);
     if (!rows.length) {
       $("cash-table").innerHTML = `<div class="empty">Под выбранный фильтр нет оплат.</div>`;
       return;
     }
-    const body = rows
+    const body = pageRows
       .map((it) => {
         const bucket = CASH_FACT_BUCKETS.find((b) => b.id === cashFactBucket(it, data.terms));
         return `<tr data-cash-line="${esc(it.line.id)}" data-cash-order="${esc(it.order.id)}" data-cash-customer="${esc(it.customer)}">
@@ -727,7 +750,7 @@
         <td colspan="3">Итого ${rows.length} ${posWord(rows.length)}</td>
         <td class="num">${esc(money(cashSum(rows)))}</td>
         <td colspan="4"></td>
-      </tr></tfoot></table>`;
+      </tr></tfoot></table>${cashPaginationHtml(page, pageCount, rows.length)}`;
   }
 
   function renderCashFactPayers(data) {
@@ -938,11 +961,15 @@
 
   function renderCashTable(data) {
     const rows = sortCashRows(cashVisible(data));
+    const pageCount = Math.max(1, Math.ceil(rows.length / CASH_TABLE_PAGE_SIZE));
+    const page = Math.min(Math.max(1, Number(cashState().tablePage) || 1), pageCount);
+    cashState().tablePage = page;
+    const pageRows = rows.slice((page - 1) * CASH_TABLE_PAGE_SIZE, page * CASH_TABLE_PAGE_SIZE);
     if (!rows.length) {
       $("cash-table").innerHTML = `<div class="empty">Под выбранный фильтр нет позиций.</div>`;
       return;
     }
-    const body = rows
+    const body = pageRows
       .map((it) => {
         const bucket = CASH_BUCKETS.find((b) => b.id === cashBucketId(it));
         const overdueText = it.overdue === null ? "—" : it.overdue > 0 ? `${it.overdue} ${daysWord(it.overdue)}` : `в запасе ${Math.abs(it.overdue)} ${daysWord(it.overdue)}`;
@@ -971,7 +998,7 @@
         <td colspan="3">Итого ${rows.length} ${posWord(rows.length)}</td>
         <td class="num">${esc(money(cashSum(rows)))}</td>
         <td colspan="5"></td>
-      </tr></tfoot></table>`;
+      </tr></tfoot></table>${cashPaginationHtml(page, pageCount, rows.length)}`;
   }
 
   function renderCashDebtors(data) {
@@ -1195,12 +1222,19 @@
       renderCashflow();
     });
     $("cash-table")?.addEventListener("click", (e) => {
+      const pageButton = e.target.closest?.("[data-cash-page]");
+      if (pageButton) {
+        cashState().tablePage = Math.max(1, Number(pageButton.dataset.cashPage) || 1);
+        renderCashflow();
+        return;
+      }
       const head = e.target.closest?.("[data-cash-sort]");
       if (!head) return;
       const sort = cashState().tableSort;
       const key = head.dataset.cashSort;
       if (sort.key === key) sort.direction *= -1;
       else cashState().tableSort = { key, direction: 1 };
+      cashState().tablePage = 1;
       renderCashflow();
     });
     $("cash-table")?.addEventListener("click", onCashTableClick);

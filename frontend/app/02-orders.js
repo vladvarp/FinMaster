@@ -3328,11 +3328,18 @@
 
   function bindPayFact() {
     $("analytics-table")?.addEventListener("click", (e) => {
+      const pageButton = e.target.closest?.("[data-analytics-page]");
+      if (pageButton) {
+        analyticsCurrentPage = Math.max(1, Number(pageButton.dataset.analyticsPage) || 1);
+        renderAnalytics();
+        return;
+      }
       const head = e.target.closest?.("[data-analytics-sort]");
       if (!head) return;
       const key = head.dataset.analyticsSort;
       if (analyticsTableSort.key === key) analyticsTableSort.direction *= -1;
       else analyticsTableSort = { key, direction: 1 };
+      analyticsCurrentPage = 1;
       renderAnalytics();
     });
     document.addEventListener("change", (e) => {
@@ -3570,10 +3577,21 @@
     if (!card) return;
     const nextIndex = filteredOrders().findIndex((o) => o.id === orderId);
     if (nextIndex < 0) return;
+    const nextPage = Math.floor(nextIndex / ORDERS_PAGE_SIZE) + 1;
+    if (nextPage !== ordersCurrentPage) {
+      ordersCurrentPage = nextPage;
+      ordersAnchorId = orderId;
+      ordersAnchorTop = 12;
+      ordersPreservedCard = card;
+      ordersPageNavigationPending = true;
+      renderOrders();
+      return;
+    }
+    const pageIndex = nextIndex - (ordersCurrentPage - 1) * ORDERS_PAGE_SIZE;
     const curIndex = cards.indexOf(card);
-    if (curIndex === nextIndex) return;
+    if (curIndex === pageIndex) return;
     const others = cards.filter((el) => el !== card);
-    list.insertBefore(card, others[nextIndex] || null);
+    list.insertBefore(card, others[pageIndex] || null);
     revealOrderCard(orderId);
   }
 
@@ -3614,9 +3632,34 @@
     const ordersList = $("orders-list");
     if (!ordersList) return;
     const ordersContent = document.querySelector(".content");
-    const restoreScrollTop = ordersList.children.length
-      ? ordersContent?.scrollTop || 0
-      : viewScroll.orders || ordersContent?.scrollTop || 0;
+    const restoreScrollTop = ordersList.children.length ? ordersContent?.scrollTop || 0 : viewScroll.orders || ordersContent?.scrollTop || 0;
+    const existingCards = [...ordersList.querySelectorAll(":scope > .order-card")];
+    const pageNavigationPending = ordersPageNavigationPending;
+    if (!pageNavigationPending && existingCards.length && ordersContent) {
+      const activeCard = document.activeElement?.closest?.(".order-card");
+      const contentTop = ordersContent.getBoundingClientRect().top;
+      const visibleCard = existingCards.find((card) => card.getBoundingClientRect().bottom > contentTop + 12) || existingCards[0];
+      const anchorCard = activeCard && ordersList.contains(activeCard) ? activeCard : visibleCard;
+      if (anchorCard) {
+        ordersAnchorId = anchorCard.dataset.order || ordersAnchorId;
+        ordersAnchorTop = anchorCard.getBoundingClientRect().top - contentTop;
+      }
+    }
+    ordersPageNavigationPending = false;
+    if (!ordersList.dataset.paginationBound) {
+      ordersList.dataset.paginationBound = "1";
+      ordersList.addEventListener("click", (e) => {
+        const button = e.target.closest?.("[data-orders-page]");
+        if (!button || button.disabled) return;
+        ordersCurrentPage = Math.max(1, Number(button.dataset.ordersPage) || 1);
+        const filtered = filteredOrders();
+        ordersAnchorId = filtered[(ordersCurrentPage - 1) * ORDERS_PAGE_SIZE]?.id || "";
+        ordersAnchorTop = 12;
+        ordersPreservedCard = null;
+        ordersPageNavigationPending = true;
+        renderOrders();
+      });
+    }
     ordersList.dataset.renderRevision = String(Number(ordersList.dataset.renderRevision || 0) + 1);
     try {
       const savedSort = localStorage.getItem("finmaster.orders.sort");
@@ -3640,14 +3683,18 @@
     closeProductSuggest();
     (state.doc?.orders || []).forEach((order) => syncOrderEndWithPositions(order));
     const editingId = document.activeElement?.closest?.(".order-card")?.dataset.order || "";
-    const beforeIndex = editingId
-      ? [...($("orders-list")?.querySelectorAll(":scope > .order-card") || [])].findIndex((el) => el.dataset.order === editingId)
-      : -1;
     const orders = filteredOrders();
+    const anchorIndex = ordersAnchorId ? orders.findIndex((order) => order.id === ordersAnchorId) : -1;
+    if (anchorIndex >= 0 && !pageNavigationPending) ordersCurrentPage = Math.floor(anchorIndex / ORDERS_PAGE_SIZE) + 1;
+    const pageCount = Math.max(1, Math.ceil(orders.length / ORDERS_PAGE_SIZE));
+    ordersCurrentPage = Math.min(Math.max(1, ordersCurrentPage), pageCount);
+    const pageOrders = orders.slice((ordersCurrentPage - 1) * ORDERS_PAGE_SIZE, ordersCurrentPage * ORDERS_PAGE_SIZE);
     renderOrderChips();
     updateOrdersSummary(orders);
     if (!orders.length) {
       const filtered = state.orderFilter !== "all" || state.search.trim() || lineFilterActive();
+      ordersPreservedCard = null;
+      ordersAnchorId = "";
       ordersList.innerHTML = filtered
         ? `<div class="card empty">Под фильтр ничего не подошло. Сбросьте фильтр или поиск.</div>`
         : `<div class="card empty">Нет заказов. Нажмите «+ Заказ», чтобы добавить первый.</div>`;
@@ -3765,6 +3812,8 @@
 
     };
     const list = $("orders-list");
+    const preservedCard = ordersPreservedCard && pageOrders.some((order) => order.id === ordersPreservedCard.dataset.order) ? ordersPreservedCard : null;
+    ordersPreservedCard = null;
     list.replaceChildren();
     const renderRevision = Number(list.dataset.renderRevision || 0);
     let rendered = 0;
@@ -3773,18 +3822,43 @@
       const frameStart = performance.now();
       let html = "";
       do {
-        html += renderOrderCard(orders[rendered++]);
-      } while (rendered < orders.length && performance.now() - frameStart < 8);
+        const order = pageOrders[rendered++];
+        if (preservedCard && order.id === preservedCard.dataset.order) {
+          if (html) { list.insertAdjacentHTML("beforeend", html); html = ""; }
+          const holder = document.createElement("div");
+          holder.innerHTML = renderOrderCard(order);
+          const freshCard = holder.firstElementChild;
+          if (freshCard) {
+            preservedCard.className = freshCard.className;
+            preservedCard.innerHTML = freshCard.innerHTML;
+          }
+          list.append(preservedCard);
+        } else {
+          html += renderOrderCard(order);
+        }
+      } while (rendered < pageOrders.length && performance.now() - frameStart < 8);
       if (html) list.insertAdjacentHTML("beforeend", html);
-      if (rendered < orders.length) {
+      if (rendered < pageOrders.length) {
         requestAnimationFrame(renderBatch);
         return;
       }
-      if (editingId && beforeIndex >= 0) {
-        const afterIndex = [...list.querySelectorAll(":scope > .order-card")].findIndex((el) => el.dataset.order === editingId);
-        if (afterIndex >= 0 && afterIndex !== beforeIndex) revealOrderCard(editingId);
+      list.insertAdjacentHTML("beforeend", ordersPaginationHtml(ordersCurrentPage, pageCount, orders.length));
+      if (ordersAnchorId && ordersContent) {
+        const anchor = orderCardBox(ordersAnchorId);
+        if (anchor) {
+          const currentTop = anchor.getBoundingClientRect().top - ordersContent.getBoundingClientRect().top;
+          ordersContent.scrollTop += currentTop - ordersAnchorTop;
+        } else {
+          ordersContent.scrollTop = restoreScrollTop;
+        }
+      } else if (ordersContent) {
+        ordersContent.scrollTop = restoreScrollTop;
       }
-      if (ordersContent) ordersContent.scrollTop = restoreScrollTop;
+      if (!ordersAnchorId && pageOrders[0]) {
+        ordersAnchorId = pageOrders[0].id;
+        const firstCard = orderCardBox(ordersAnchorId);
+        if (firstCard && ordersContent) ordersAnchorTop = firstCard.getBoundingClientRect().top - ordersContent.getBoundingClientRect().top;
+      }
     };
     requestAnimationFrame(renderBatch);
 
@@ -4671,7 +4745,37 @@
     });
   }
 
+  const ORDERS_PAGE_SIZE = 30;
+  let ordersCurrentPage = 1;
+  let ordersAnchorId = "";
+  let ordersAnchorTop = 12;
+  let ordersPreservedCard = null;
+  let ordersPageNavigationPending = false;
+
+  function ordersPaginationHtml(page, pageCount, total) {
+    if (pageCount <= 1) return "";
+    const first = Math.max(1, page - 2);
+    const last = Math.min(pageCount, page + 2);
+    const buttons = [];
+    buttons.push(`<button type="button" class="btn small" data-orders-page="${page - 1}" ${page <= 1 ? "disabled" : ""}>‹</button>`);
+    for (let n = first; n <= last; n++) buttons.push(`<button type="button" class="btn small${n === page ? " primary" : ""}" data-orders-page="${n}">${n}</button>`);
+    buttons.push(`<button type="button" class="btn small" data-orders-page="${page + 1}" ${page >= pageCount ? "disabled" : ""}>›</button>`);
+    return `<div class="table-pagination" style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;margin:14px 0"><span class="hint" style="margin-right:8px">Страница ${page} из ${pageCount} · ${total} заказов</span>${buttons.join("")}</div>`;
+  }
+
+  function analyticsPaginationHtml(page, pageCount, total) {
+    if (pageCount <= 1) return "";
+    const first = Math.max(1, page - 2);
+    const last = Math.min(pageCount, page + 2);
+    const buttons = [`<button type="button" class="btn small" data-analytics-page="${page - 1}" ${page <= 1 ? "disabled" : ""}>‹</button>`];
+    for (let n = first; n <= last; n++) buttons.push(`<button type="button" class="btn small${n === page ? " primary" : ""}" data-analytics-page="${n}">${n}</button>`);
+    buttons.push(`<button type="button" class="btn small" data-analytics-page="${page + 1}" ${page >= pageCount ? "disabled" : ""}>›</button>`);
+    return `<div class="table-pagination" style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;margin:14px 0"><span class="hint" style="margin-right:8px">Страница ${page} из ${pageCount} · ${total} позиций</span>${buttons.join("")}</div>`;
+  }
+
   let analyticsTableSort = { key: "", direction: 1 };
+  let analyticsCurrentPage = 1;
+  const ANALYTICS_PAGE_SIZE = 100;
   const analyticsTableCollator = new Intl.Collator("ru", { numeric: true, sensitivity: "base" });
 
   function analyticsSortValue(row, key, dateField) {
@@ -4752,11 +4856,14 @@
     });
 
     const tableRows = sortAnalyticsRows(rows, dateField);
+    const analyticsPageCount = Math.max(1, Math.ceil(tableRows.length / ANALYTICS_PAGE_SIZE));
+    analyticsCurrentPage = Math.min(analyticsCurrentPage, analyticsPageCount);
+    const pageRows = tableRows.slice((analyticsCurrentPage - 1) * ANALYTICS_PAGE_SIZE, analyticsCurrentPage * ANALYTICS_PAGE_SIZE);
     $("analytics-table").innerHTML = rows.length
       ? `<table class="data"><thead><tr>
           ${analyticsSortHead("number", "№")}${analyticsSortHead("customer", "Заказчик")}${analyticsSortHead("name", "Название")}${analyticsSortHead("type", "Тип")}${analyticsSortHead("product", "Продукт")}${analyticsSortHead("quantity", "Кол-во")}
           ${analyticsSortHead("total", "Итог")}${analyticsSortHead("paid", "Оплачено")}${analyticsSortHead("debt", "Долг")}${analyticsSortHead("date", dateField === "payment_date" ? "Дата оплаты" : "Дата")}${analyticsSortHead("status", "Статус")}
-        </tr></thead><tbody>${tableRows
+        </tr></thead><tbody>${pageRows
           .map(
             ({ order, line, totals }) => `<tr class="${totals.expense ? "is-expense" : ""}">
             <td>${esc(order.number)}</td><td>${esc(order.customer)}</td><td>${esc(order.name)}</td>
@@ -4794,7 +4901,7 @@
           </table>
           <p class="hint">Найдено ${rows.length} позиций, ${s.orderCount} заказов, сумма ${money(s.after)}, долг ${money(s.unpaid)}${
             s.cost ? `, расход ${money(s.cost)}, чистыми ${money(s.net)}` : ""
-          }</p>`
+          }</p>${analyticsPaginationHtml(analyticsCurrentPage, analyticsPageCount, rows.length)}`
       : `<div class="empty">Ничего не найдено — ослабьте фильтры.</div>`;
   }
 
