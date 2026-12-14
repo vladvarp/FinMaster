@@ -3,7 +3,8 @@
   "use strict";
 
   let api = null;
-  const session = { bound: false, filter: "all", draftType: "in", draftDate: "", chartOpen: false, chartMode: "balance", chartSave: true, zoom: null, zoomPreset: "all", chartYear: "" };
+  const TABLE_PAGE_SIZE = 50;
+  const session = { bound: false, filter: "all", tablePage: 1, draftType: "in", draftDate: "", chartOpen: false, chartMode: "balance", chartSave: true, zoom: null, zoomPreset: "all", chartYear: "" };
   const CHART_COLORS = { hand: "#0f766e", save: "#eab308", in: "#22c55e", out: "#ef4444" };
   const MONTHS_SHORT = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
 
@@ -190,17 +191,40 @@
     const counts = { all: page.rows.length, in: 0, out: 0, save: 0 };
     page.rows.forEach((r) => (counts[r.type] = (counts[r.type] || 0) + 1));
     const filter = session.filter;
-    const rows = chronological(page.rows)
+    const filteredRows = chronological(page.rows)
       .reverse()
       .filter((r) => filter === "all" || r.type === filter);
+    const pageCount = Math.max(1, Math.ceil(filteredRows.length / TABLE_PAGE_SIZE));
+    session.tablePage = Math.min(Math.max(1, Number(session.tablePage) || 1), pageCount);
+    const pageRows = filteredRows.slice((session.tablePage - 1) * TABLE_PAGE_SIZE, session.tablePage * TABLE_PAGE_SIZE);
+    const pagination = pageCount > 1 ? (() => {
+      const button = (target, label, disabled = false) =>
+        `<button type="button" class="btn small" data-vault-page-index="${target}" ${disabled ? "disabled" : ""}>${label}</button>`;
+      const pageButtons = Array.from({ length: pageCount }, (_, index) => {
+        const number = index + 1;
+        return `<button type="button" class="btn small${number === session.tablePage ? " primary" : ""}" data-vault-page-index="${number}" aria-current="${number === session.tablePage ? "page" : "false"}">${number}</button>`;
+      }).join("");
+      return `<div class="table-pagination" style="display:flex;align-items:center;gap:5px;white-space:nowrap">
+        ${button(1, "&laquo;", session.tablePage <= 1)}
+        ${button(session.tablePage - 1, "&lsaquo;", session.tablePage <= 1)}
+        <span style="position:relative;display:inline-flex">
+          <button type="button" class="btn small primary" data-vault-pagination-toggle aria-expanded="false" aria-haspopup="true">${session.tablePage}</button>
+          <span data-vault-pagination-menu hidden style="display:none;position:absolute;z-index:1000;top:calc(100% + 6px);left:50%;transform:translateX(-50%);grid-template-columns:repeat(5,minmax(32px,1fr));gap:4px;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--panel, var(--card));box-shadow:0 8px 24px rgba(0,0,0,.24);max-height:240px;overflow:auto">
+            ${pageButtons}
+          </span>
+        </span>
+        ${button(session.tablePage + 1, "&rsaquo;", session.tablePage >= pageCount)}
+        ${button(pageCount, "&raquo;", session.tablePage >= pageCount)}
+      </div>`;
+    })() : "";
     const chips = [["all", "Все"], ...Object.entries(TYPES).map(([id, m]) => [id, m.plural])]
       .map(
         ([id, label]) =>
           `<button type="button" class="vault-chip ${id === filter ? "active" : ""}" data-vault-filter="${id}">${esc(label)} <em>${counts[id] || 0}</em></button>`
       )
       .join("");
-    const body = rows.length
-      ? rows
+    const body = pageRows.length
+      ? pageRows
           .map((row) => {
             const bal = balances.get(row.id) || { hand: 0, save: 0 };
             const amount = row.type === "save" ? Number(row.amount) || 0 : Math.abs(Number(row.amount) || 0);
@@ -220,11 +244,12 @@
           })
           .join("")
       : `<tr><td colspan="7" class="empty-cell">${
-          page.rows.length ? "Под фильтр ничего не подошло." : "Строк пока нет. Добавьте первое пополнение выше."
+          filteredRows.length ? "На этой странице пока нет строк." : page.rows.length ? "Под фильтр ничего не подошло." : "Строк пока нет. Добавьте первое пополнение выше."
         }</td></tr>`;
     return `
       <div class="vault-list-head">
         <h3>Движение денег</h3>
+        ${pagination}
         <div class="vault-filter">${chips}</div>
       </div>
       <div class="table-wrap">
@@ -668,6 +693,7 @@
       if (!vault || vault.active === tab.dataset.vaultPage) return;
       vault.active = tab.dataset.vaultPage;
       session.filter = "all";
+      session.tablePage = 1;
       session.zoom = null;
       session.zoomPreset = "all";
       session.chartYear = "";
@@ -722,9 +748,29 @@
         render();
         return;
       }
+      const paginationToggle = e.target.closest("[data-vault-pagination-toggle]");
+      if (paginationToggle) {
+        const menu = paginationToggle.parentElement?.querySelector("[data-vault-pagination-menu]");
+        const shouldOpen = menu?.hidden !== false;
+        document.querySelectorAll("[data-vault-pagination-menu]").forEach((item) => { item.hidden = true; item.style.display = "none"; });
+        document.querySelectorAll("[data-vault-pagination-toggle]").forEach((item) => item.setAttribute("aria-expanded", "false"));
+        if (menu && shouldOpen) {
+          menu.hidden = false;
+          menu.style.display = "grid";
+          paginationToggle.setAttribute("aria-expanded", "true");
+        }
+        return;
+      }
+      const pageButton = e.target.closest("[data-vault-page-index]");
+      if (pageButton && !pageButton.disabled) {
+        session.tablePage = Math.max(1, Number(pageButton.dataset.vaultPageIndex) || 1);
+        render();
+        return;
+      }
       const chip = e.target.closest("[data-vault-filter]");
       if (chip) {
         session.filter = chip.dataset.vaultFilter;
+        session.tablePage = 1;
         render();
         return;
       }
