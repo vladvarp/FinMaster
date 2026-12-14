@@ -3188,6 +3188,8 @@ def api_console_clear():
         return jsonify(disklog.clear())
     if view == "edge":
         return jsonify(disklog.edge_clear())
+    if view == "perf":
+        return jsonify(disklog.performance_clear())
     return jsonify(netlog.clear())
 
 

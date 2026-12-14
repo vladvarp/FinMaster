@@ -89,6 +89,7 @@ _NTDLL.NtQueryInformationProcess.argtypes=[ctypes.c_void_p,ctypes.c_uint32,ctype
 _NTDLL.NtQueryInformationProcess.restype=ctypes.c_long
 
 _EDGE_PREV:dict[int,tuple[tuple,int,float]]={}
+_EDGE_BASELINES:dict[int,tuple[tuple,int,int]]={}
 _LOCAL_EDGE_ROOT=os.path.join(os.environ.get("LOCALAPPDATA") or "","pywebview","EBWebView")
 
 def _process_command_line(handle)->str:
@@ -162,22 +163,32 @@ def edge_since(after:int=0)->dict:
     now=time.monotonic();processes=[];total_delta=total_rate=total_written=total_read=total_ops=0;alive=set()
     for item in _edge_now():
         pid=item["pid"];alive.add(pid);signature=(item["ppid"],item["command_line"])
+        raw_write=int(item["write_bytes"]);raw_read=int(item["read_bytes"])
+        baseline=_EDGE_BASELINES.get(pid)
+        base_write,base_read=(baseline[1],baseline[2]) if baseline and baseline[0]==signature else (0,0)
         previous=_EDGE_PREV.get(pid);delta=0;elapsed=0.0
         if previous and previous[0]==signature:
-            delta=max(0,item["write_bytes"]-previous[1]);elapsed=max(.001,now-previous[2])
+            delta=max(0,raw_write-previous[1]);elapsed=max(.001,now-previous[2])
         rate=int(delta/elapsed) if elapsed else 0
-        _EDGE_PREV[pid]=(signature,item["write_bytes"],now)
+        _EDGE_PREV[pid]=(signature,raw_write,now)
+        item["write_bytes"]=max(0,raw_write-base_write);item["read_bytes"]=max(0,raw_read-base_read)
         item["write_delta"]=delta;item["write_rate"]=rate
         total_delta+=delta;total_rate+=rate;total_written+=item["write_bytes"];total_read+=item["read_bytes"];total_ops+=item["write_ops"]
         processes.append(item)
     for pid in list(_EDGE_PREV):
         if pid not in alive:_EDGE_PREV.pop(pid,None)
+    for pid in list(_EDGE_BASELINES):
+        if pid not in alive:_EDGE_BASELINES.pop(pid,None)
     return {"ok":True,"sampled_at":time.time(),"processes":processes,
       "totals":{"process_count":len(processes),"write_delta":total_delta,"write_rate":total_rate,
       "written":total_written,"read":total_read,"write_ops":total_ops},"last_id":0}
 
 def edge_clear()->dict:
     _EDGE_PREV.clear()
+    _EDGE_BASELINES.clear()
+    for item in _edge_now():
+        signature=(item["ppid"],item["command_line"])
+        _EDGE_BASELINES[item["pid"]]=(signature,int(item["write_bytes"]),int(item["read_bytes"]))
     return {"ok":True,"last_id":0}
 
 
@@ -201,6 +212,15 @@ _K32.GetProcessTimes.restype=ctypes.c_int
 _PERF_PREV_SYSTEM=None
 _PERF_PREV_PROCESSES={}
 _PERF_LAST_AT=0.0
+
+def performance_clear()->dict:
+    """Сбрасывает базовые системные счётчики для новой серии замеров."""
+    global _PERF_PREV_SYSTEM,_PERF_PREV_PROCESSES,_PERF_LAST_AT
+    _PERF_PREV_SYSTEM=None
+    _PERF_PREV_PROCESSES={}
+    _PERF_LAST_AT=0.0
+    return {"ok":True}
+
 
 def performance_snapshot()->dict:
     """Системные CPU/RAM и I/O-счётчики дерева процессов FinMaster."""

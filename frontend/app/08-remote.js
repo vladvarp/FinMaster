@@ -435,7 +435,7 @@
   }
 
 
-  const perfDiagnostics = { active:false, startedAt:0, lastTick:0, timer:0, systemTimer:0, systemPending:false, observer:null, observers:[], samples:[], tasks:[], frames:[], events:[], shifts:[], errors:[], unsupported:[], system:[], mutationObserver:null, rafId:0, lastFrame:0, mutationCounts:{added:0,removed:0} };
+  const perfDiagnostics = { active:false, startedAt:0, lastTick:0, timer:0, systemTimer:0, systemPending:false, generation:0, observersPrimed:false, observer:null, observers:[], samples:[], tasks:[], frames:[], events:[], shifts:[], errors:[], unsupported:[], system:[], mutationObserver:null, rafId:0, lastFrame:0, mutationCounts:{added:0,removed:0} };
   function perfSample() {
     const now=performance.now(), memory=performance.memory||null;
     let orderNodes=0,lineNodes=0,tableRows=0;
@@ -469,10 +469,11 @@
   }
   async function perfSystemSample(){
     if(!perfDiagnostics.active||perfDiagnostics.systemPending)return;
+    const generation=perfDiagnostics.generation;
     perfDiagnostics.systemPending=true;
-    try{const data=await apiGet("/api/console?view=perf-system");if(data&&data.ok){perfDiagnostics.system.push(data);if(perfDiagnostics.system.length>120)perfDiagnostics.system.shift();}}
-    catch{if(!perfDiagnostics.unsupported.includes("Системные счётчики недоступны"))perfDiagnostics.unsupported.push("Системные счётчики недоступны");}
-    finally{perfDiagnostics.systemPending=false;}
+    try{const data=await apiGet("/api/console?view=perf-system");if(data&&data.ok&&generation===perfDiagnostics.generation){perfDiagnostics.system.push(data);if(perfDiagnostics.system.length>120)perfDiagnostics.system.shift();}}
+    catch{if(generation===perfDiagnostics.generation&&!perfDiagnostics.unsupported.includes("Системные счётчики недоступны"))perfDiagnostics.unsupported.push("Системные счётчики недоступны");}
+    finally{if(generation===perfDiagnostics.generation)perfDiagnostics.systemPending=false;}
   }
   function perfStart(){
     if(perfDiagnostics.active)return;
@@ -483,11 +484,15 @@
       window.addEventListener("unhandledrejection",e=>{perfDiagnostics.errors.push({type:"unhandledrejection",error_name:String(e.reason?.name||"PromiseRejection")});if(perfDiagnostics.errors.length>30)perfDiagnostics.errors.shift();});
       document.addEventListener("visibilitychange",()=>{perfDiagnostics.lastTick=performance.now();perfDiagnostics.lastFrame=0;});
     }
+    perfDiagnostics.lastTick=performance.now();
+    perfDiagnostics.lastFrame=0;
+    const buffered=!perfDiagnostics.observersPrimed;
     const add=(list,item,limit=120)=>{list.push(item);if(list.length>limit)list.shift();};
-    if(!perfObserve("longtask",entries=>entries.forEach(e=>add(perfDiagnostics.tasks,{start_ms:Math.round(e.startTime),duration_ms:Math.round(e.duration*100)/100,attribution_types:(e.attribution||[]).slice(0,4).map(a=>String(a.containerType||"unknown"))})),{buffered:true}))perfDiagnostics.unsupported.push("Long Tasks API недоступен");
-    if(!perfObserve("long-animation-frame",entries=>entries.forEach(e=>add(perfDiagnostics.frames,{start_ms:Math.round(e.startTime),duration_ms:Math.round(e.duration*100)/100,blocking_duration_ms:Math.round(e.blockingDuration||0),render_start_ms:Math.round(e.renderStart||0),style_layout_start_ms:Math.round(e.styleAndLayoutStart||0),scripts:(e.scripts||[]).slice(0,5).map(s=>({duration_ms:Math.round(s.duration*100)/100,execution_start_ms:Math.round(s.executionStart||0),invoker_type:String(s.invokerType||""),function_name:String(s.sourceFunctionName||"").slice(0,80)}))})),{buffered:true}))perfDiagnostics.unsupported.push("Long Animation Frames API недоступен");
-    if(!perfObserve("event",entries=>entries.forEach(e=>add(perfDiagnostics.events,{event:String(e.name||"").slice(0,32),start_ms:Math.round(e.startTime),duration_ms:Math.round(e.duration*100)/100,input_delay_ms:Math.max(0,Math.round((e.processingStart-e.startTime)*100)/100),processing_ms:Math.max(0,Math.round((e.processingEnd-e.processingStart)*100)/100)})),{buffered:true,durationThreshold:16}))perfDiagnostics.unsupported.push("Event Timing API недоступен");
-    if(!perfObserve("layout-shift",entries=>entries.forEach(e=>add(perfDiagnostics.shifts,{start_ms:Math.round(e.startTime),value:Math.round(e.value*10000)/10000,had_recent_input:!!e.hadRecentInput})),{buffered:true}))perfDiagnostics.unsupported.push("Layout Shift API недоступен");
+    if(!perfObserve("longtask",entries=>entries.forEach(e=>add(perfDiagnostics.tasks,{start_ms:Math.round(e.startTime),duration_ms:Math.round(e.duration*100)/100,attribution_types:(e.attribution||[]).slice(0,4).map(a=>String(a.containerType||"unknown"))})),{buffered}))perfDiagnostics.unsupported.push("Long Tasks API недоступен");
+    if(!perfObserve("long-animation-frame",entries=>entries.forEach(e=>add(perfDiagnostics.frames,{start_ms:Math.round(e.startTime),duration_ms:Math.round(e.duration*100)/100,blocking_duration_ms:Math.round(e.blockingDuration||0),render_start_ms:Math.round(e.renderStart||0),style_layout_start_ms:Math.round(e.styleAndLayoutStart||0),scripts:(e.scripts||[]).slice(0,5).map(s=>({duration_ms:Math.round(s.duration*100)/100,execution_start_ms:Math.round(s.executionStart||0),invoker_type:String(s.invokerType||""),function_name:String(s.sourceFunctionName||"").slice(0,80)}))})),{buffered}))perfDiagnostics.unsupported.push("Long Animation Frames API недоступен");
+    if(!perfObserve("event",entries=>entries.forEach(e=>add(perfDiagnostics.events,{event:String(e.name||"").slice(0,32),start_ms:Math.round(e.startTime),duration_ms:Math.round(e.duration*100)/100,input_delay_ms:Math.max(0,Math.round((e.processingStart-e.startTime)*100)/100),processing_ms:Math.max(0,Math.round((e.processingEnd-e.processingStart)*100)/100)})),{buffered,durationThreshold:16}))perfDiagnostics.unsupported.push("Event Timing API недоступен");
+    if(!perfObserve("layout-shift",entries=>entries.forEach(e=>add(perfDiagnostics.shifts,{start_ms:Math.round(e.startTime),value:Math.round(e.value*10000)/10000,had_recent_input:!!e.hadRecentInput})),{buffered}))perfDiagnostics.unsupported.push("Layout Shift API недоступен");
+    perfDiagnostics.observersPrimed=true;
     if(typeof MutationObserver!=="undefined"){
       try{perfDiagnostics.mutationObserver=new MutationObserver(records=>records.forEach(r=>{perfDiagnostics.mutationCounts.added+=r.addedNodes?.length||0;perfDiagnostics.mutationCounts.removed+=r.removedNodes?.length||0;}));perfDiagnostics.mutationObserver.observe(document.documentElement,{subtree:true,childList:true});}catch{perfDiagnostics.unsupported.push("MutationObserver недоступен");}
     }
@@ -498,6 +503,20 @@
     perfDiagnostics.timer=setInterval(()=>{if(!perfDiagnostics.active||document.hidden)return;perfSample();renderPerfDiagnostics();},1000);
     perfDiagnostics.systemTimer=setInterval(()=>{if(!document.hidden)perfSystemSample();},2000);
   }
+  async function perfReset(){
+    perfDiagnostics.generation++;
+    perfDiagnostics.systemPending=false;
+    for(const key of ["samples","tasks","frames","events","shifts","errors","system"])perfDiagnostics[key].length=0;
+    perfDiagnostics.startedAt=Date.now();
+    perfDiagnostics.lastTick=performance.now();
+    perfDiagnostics.lastFrame=0;
+    perfDiagnostics.mutationCounts={added:0,removed:0};
+    try{performance.clearResourceTimings();}catch{}
+    try{await apiPost("/api/console/clear",{view:"perf"});}catch{}
+    if(perfDiagnostics.active)await perfSystemSample();
+    renderPerfDiagnostics();
+  }
+
   function perfStop(){
     perfDiagnostics.active=false;
     if(perfDiagnostics.timer)clearInterval(perfDiagnostics.timer);
@@ -728,6 +747,10 @@
     paintClockOffset();
     $("net-console-clear")?.addEventListener("click", async () => {
       const view = netConsole.view;
+      if (view === "perf") {
+        await perfReset();
+        return;
+      }
       try {
         await apiPost("/api/console/clear", { view });
       } catch {
