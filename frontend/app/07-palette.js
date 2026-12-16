@@ -641,8 +641,10 @@
   }
 
   function orbPoint() {
+    const sidebar = $("app-shell")?.querySelector(".sidebar");
+    const edge = sidebar?.getBoundingClientRect().right ?? 300;
     return {
-      x: 22,
+      x: Math.max(0, Math.round(edge + 12)),
       y: Math.max(8, window.innerHeight - 22 - ASSISTANT_ORB),
       w: ASSISTANT_ORB,
       h: ASSISTANT_ORB,
@@ -672,7 +674,7 @@
   function placeAssistant(frame) {
     const box = $("palette");
     if (!box || !frame) return;
-    box.style.left = `${Math.round(frame.x)}px`;
+    box.style.setProperty("left", `${Math.round(frame.x)}px`, "important");
     box.style.top = `${Math.round(frame.y)}px`;
     box.style.right = "auto";
     box.style.bottom = "auto";
@@ -800,13 +802,44 @@
   }
 
   function assistantDockPoint() {
+    const sidebar = $("app-shell")?.querySelector(".sidebar");
+    const edge = sidebar?.getBoundingClientRect().right ?? 300;
     return {
-      x: 0,
+      x: Math.max(0, Math.round(edge)),
       y: Math.max(8, window.innerHeight - 22 - 44),
       w: 22,
       h: 44,
       radius: 0,
     };
+  }
+
+  let assistantSidebarTrackFrame = 0;
+
+  function repositionAssistantDock() {
+    const box = $("palette");
+    if (!box) return;
+    if (box.classList.contains("is-dock")) placeAssistant(assistantDockPoint());
+    else if (box.classList.contains("is-min")) placeAssistant(orbPoint());
+  }
+
+  function trackAssistantSidebarTransition() {
+    if (assistantSidebarTrackFrame) cancelAnimationFrame(assistantSidebarTrackFrame);
+    const started = performance.now();
+    let previousX = NaN;
+    let stableFrames = 0;
+    const track = () => {
+      assistantSidebarTrackFrame = 0;
+      repositionAssistantDock();
+      const sidebar = $("app-shell")?.querySelector(".sidebar");
+      const x = sidebar?.getBoundingClientRect().right ?? 300;
+      if (Math.abs(x - previousX) < 0.1) stableFrames += 1;
+      else stableFrames = 0;
+      previousX = x;
+      if (stableFrames < 4 && performance.now() - started < 1200) {
+        assistantSidebarTrackFrame = requestAnimationFrame(track);
+      }
+    };
+    assistantSidebarTrackFrame = requestAnimationFrame(track);
   }
 
   function showAssistantOrb() {
@@ -845,6 +878,12 @@
     const grip = $("palette-resize");
     if (!box || !head || box.dataset.bound) return;
     box.dataset.bound = "1";
+    window.addEventListener("resize", trackAssistantSidebarTransition);
+    const shell = $("app-shell");
+    if (shell && typeof MutationObserver !== "undefined") {
+      const sidebarObserver = new MutationObserver(trackAssistantSidebarTransition);
+      sidebarObserver.observe(shell, { attributes: true, attributeFilter: ["class"] });
+    }
     $("palette-min")?.addEventListener("click", (e) => {
       e.stopPropagation();
       setAssistantMin(true);
