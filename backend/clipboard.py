@@ -117,3 +117,38 @@ def copy_text_to_clipboard(text: str) -> None:
             os.remove(path)
         except OSError:
             pass
+
+
+def read_text_from_clipboard() -> str:
+    """Читает текст из системного буфера Windows без браузерных разрешений."""
+    if os.name != "nt":
+        raise RuntimeError("Системный буфер обмена доступен только в Windows.")
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    user32.OpenClipboard.argtypes = [ctypes.c_void_p]
+    user32.OpenClipboard.restype = ctypes.c_int
+    user32.GetClipboardData.argtypes = [ctypes.c_uint]
+    user32.GetClipboardData.restype = ctypes.c_void_p
+    user32.CloseClipboard.argtypes = []
+    user32.CloseClipboard.restype = ctypes.c_int
+    kernel32.GlobalLock.argtypes = [ctypes.c_void_p]
+    kernel32.GlobalLock.restype = ctypes.c_void_p
+    kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+    kernel32.GlobalUnlock.restype = ctypes.c_int
+
+    if not user32.OpenClipboard(None):
+        raise RuntimeError("Не удалось открыть системный буфер обмена.")
+    try:
+        handle = user32.GetClipboardData(13)
+        if not handle:
+            return ""
+        pointer = kernel32.GlobalLock(handle)
+        if not pointer:
+            raise RuntimeError("Не удалось прочитать системный буфер обмена.")
+        try:
+            return ctypes.wstring_at(pointer)
+        finally:
+            kernel32.GlobalUnlock(handle)
+    finally:
+        user32.CloseClipboard()

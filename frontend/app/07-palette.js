@@ -19,6 +19,7 @@
       { group: "Разделы", ico: "◉", title: "Заказчики", sub: "контакты и рейтинг", run: () => setView("customers") },
       { group: "Разделы", ico: "⌖", title: "Карта", sub: "адреса заказов и заказчиков, личные метки и маршруты", keys: "карта адреса метки маршрут 2гис", run: () => setView("map") },
       { group: "Разделы", ico: "⚙", title: "Справочники", sub: "статусы, единицы, продукты", run: () => setView("catalogs") },
+      { group: "Мини-приложения", ico: "▦", title: "Классический калькулятор", sub: "отдельное плавающее окно", keys: "калькулятор обычный классический мини приложение", run: openTypescriptCalculator },
 
       { group: "Действия", ico: "⚗", title: "Генератор тестовых отчётов", searchOnly: true, sub: "создать синтетический .fmaster с настраиваемыми данными", keys: "тестирование генератор тестовый отчёт нагрузка", run: () => { const api = window.pywebview?.api; if (api?.test_report_open) api.test_report_open(); else toast("Окно генератора недоступно в текущем режиме запуска"); } },
       {
@@ -1659,6 +1660,49 @@
 
 
 
+  function openTypescriptCalculator() {
+    let panel = $("typescript-calculator-panel");
+    if (!panel) {
+      panel = document.createElement("section");
+      panel.id = "typescript-calculator-panel";
+      panel.className = "mini-app-float";
+      panel.setAttribute("role", "dialog");
+      panel.setAttribute("aria-label", "Классический калькулятор");
+      panel.innerHTML = `
+        <header class="mini-app-float__bar">
+          <span class="mini-app-float__title"><span class="mini-app-float__mark" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><rect x="7" y="5.5" width="10" height="4" rx=".8"/><path d="M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01"/></svg></span> Классический калькулятор</span>
+          <button type="button" class="mini-app-float__close" aria-label="Закрыть калькулятор" title="Закрыть">×</button>
+        </header>
+        <iframe class="mini-app-float__content" src="/typescript-calculator" title="Классический калькулятор"></iframe>
+      `;
+      document.body.appendChild(panel);
+      panel.querySelector(".mini-app-float__close")?.addEventListener("click", () => panel.remove());
+
+      const bar = panel.querySelector(".mini-app-float__bar");
+      let drag = null;
+      bar?.addEventListener("pointerdown", (event) => {
+        if (event.target.closest("button")) return;
+        const rect = panel.getBoundingClientRect();
+        drag = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+        bar.setPointerCapture(event.pointerId);
+      });
+      bar?.addEventListener("pointermove", (event) => {
+        if (!drag) return;
+        const left = Math.max(0, Math.min(window.innerWidth - panel.offsetWidth, event.clientX - drag.x));
+        const top = Math.max(0, Math.min(window.innerHeight - 48, event.clientY - drag.y));
+        panel.style.left = `${left}px`;
+        panel.style.top = `${top}px`;
+        panel.style.right = "auto";
+      });
+      const stopDrag = () => { drag = null; };
+      bar?.addEventListener("pointerup", stopDrag);
+      bar?.addEventListener("pointercancel", stopDrag);
+    }
+    panel.hidden = false;
+    panel.style.display = "flex";
+    panel.style.zIndex = "2147483000";
+  }
+
   function initSidebarQuickbar() {
     const host = $("sidebar-quickbar");
     const toggle = $("sidebar-quickbar-toggle");
@@ -1674,6 +1718,20 @@
       popover.appendChild(clone);
       return clone;
     });
+
+
+    const enableHorizontalWheel = (element) => {
+      element.addEventListener("wheel", (event) => {
+        if (element.scrollWidth <= element.clientWidth + 1) return;
+        const delta = Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+        if (!delta) return;
+        event.preventDefault();
+        element.scrollLeft += delta;
+      }, { passive: false });
+    };
+    const quickbarItems = host.querySelector(".sidebar-quickbar-items");
+    if (quickbarItems) enableHorizontalWheel(quickbarItems);
+    enableHorizontalWheel(popover);
 
     popover.classList.add("is-portal");
     document.body.appendChild(popover);
@@ -1717,6 +1775,7 @@
       if (action === "console") $("remote-console-open")?.click();
       else if (action === "dictionary") $("dictionary-open")?.click();
       else if (action === "search") $("palette-ask")?.click();
+      else if (action === "typescript-calculator") openTypescriptCalculator();
     };
 
     actions.forEach((button) => button.addEventListener("click", () => run(button)));

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Классический калькулятор — FinMaster</title>
+  <link rel="stylesheet" href="/mini-apps/typescript-calculator/style.css" />
+</head>
+<body>
+  <main class="calculator" aria-label="Классический калькулятор">
+    <section class="display" aria-live="polite" aria-atomic="true">
+      <div class="expression" id="expression"></div>
+      <output class="value" id="display">0</output>
+    </section>
+
+    <div class="clipboard-tools" aria-label="Буфер обмена">
+      <button type="button" class="clipboard-button" id="copy-value" aria-live="polite" title="Скопировать результат"><span class="clipboard-icon" aria-hidden="true">⧉</span><span>Копировать</span></button>
+      <button type="button" class="clipboard-button" id="paste-value" aria-live="polite" title="Вставить число"><span class="clipboard-icon" aria-hidden="true">⇩</span><span>Вставить</span></button>
+    </div>
+
+    <section class="keys" id="keys" aria-label="Клавиши калькулятора">
+      <button class="key utility" data-action="clear">C</button>
+      <button class="key utility" data-action="sign">±</button>
+      <button class="key utility" data-action="percent">%</button>
+      <button class="key operator" data-action="operator" data-value="÷">÷</button>
+
+      <button class="key" data-action="digit" data-value="7">7</button>
+      <button class="key" data-action="digit" data-value="8">8</button>
+      <button class="key" data-action="digit" data-value="9">9</button>
+      <button class="key operator" data-action="operator" data-value="×">×</button>
+
+      <button class="key" data-action="digit" data-value="4">4</button>
+      <button class="key" data-action="digit" data-value="5">5</button>
+      <button class="key" data-action="digit" data-value="6">6</button>
+      <button class="key operator" data-action="operator" data-value="−">−</button>
+
+      <button class="key" data-action="digit" data-value="1">1</button>
+      <button class="key" data-action="digit" data-value="2">2</button>
+      <button class="key" data-action="digit" data-value="3">3</button>
+      <button class="key operator" data-action="operator" data-value="+">+</button>
+
+      <button class="key zero" data-action="digit" data-value="0">0</button>
+      <button class="key" data-action="decimal">,</button>
+      <button class="key equals" data-action="equals">=</button>
+    </section>
+  </main>
+  <script>function syncCalculatorTheme(){try{const theme=parent.document.documentElement.dataset.theme;if(theme==="light"||theme==="dark")document.documentElement.dataset.theme=theme}catch(e){}}syncCalculatorTheme();try{new MutationObserver(syncCalculatorTheme).observe(parent.document.documentElement,{attributes:true,attributeFilter:["data-theme"]})}catch(e){}window.addEventListener("message",event=>{if(event.data?.type==="faq-theme"&&(event.data.theme==="light"||event.data.theme==="dark"))document.documentElement.dataset.theme=event.data.theme});</script>
+  <script src="/mini-apps/typescript-calculator/calculator.js"></script>
+</body>
+</html>

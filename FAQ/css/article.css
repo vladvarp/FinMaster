@@ -175,3 +175,7 @@ html[data-theme="dark"] mark.hit { background: #854d0e; color: #fff7ed; }
   font-size: 14px;
 }
 .seealso a { font-weight: 650; }
+
+/* Демонстрация классического калькулятора занимает только ширину самого интерфейса. */
+.doc .calculator-shot { width: min(360px, 100%); background: transparent; }
+.doc .calculator-shot .live { background: transparent; }
