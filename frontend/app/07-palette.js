@@ -805,7 +805,7 @@
     const sidebar = $("app-shell")?.querySelector(".sidebar");
     const edge = sidebar?.getBoundingClientRect().right ?? 300;
     return {
-      x: Math.max(0, Math.round(edge + 12)),
+      x: Math.max(0, Math.round(edge)),
       y: Math.max(8, window.innerHeight - 22 - 44),
       w: 22,
       h: 44,
