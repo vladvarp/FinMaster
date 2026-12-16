@@ -1657,3 +1657,89 @@
     openAskModal(String($("palette-input")?.value || "").trim());
   }
 
+
+
+  function initSidebarQuickbar() {
+    const host = $("sidebar-quickbar");
+    const toggle = $("sidebar-quickbar-toggle");
+    const popover = $("sidebar-quickbar-popover");
+    if (!host || !toggle || !popover || host.dataset.bound) return;
+    host.dataset.bound = "1";
+
+    const actions = [...host.querySelectorAll("[data-quick-action]")];
+    const popoverActions = actions.map((button) => {
+      const clone = button.cloneNode(true);
+      clone.removeAttribute("id");
+      clone.setAttribute("tabindex", "0");
+      popover.appendChild(clone);
+      return clone;
+    });
+
+    popover.classList.add("is-portal");
+    document.body.appendChild(popover);
+
+    const placePopover = () => {
+      const rect = toggle.getBoundingClientRect();
+      const width = Math.min(popover.scrollWidth || 260, window.innerWidth - 88);
+      const left = Math.max(8, Math.min(rect.right + 12, window.innerWidth - width - 8));
+      const height = popover.offsetHeight || 74;
+      const top = Math.max(8, rect.top - height - 10);
+      popover.style.left = left + "px";
+      popover.style.top = top + "px";
+    };
+
+    const close = () => {
+      if (popover.hidden) return;
+      popover.classList.remove("is-open");
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.setAttribute("aria-label", "Открыть палитру быстрых действий");
+      const finish = (event) => {
+        if (event && event.target !== popover) return;
+        popover.removeEventListener("transitionend", finish);
+        if (!popover.classList.contains("is-open")) popover.hidden = true;
+      };
+      popover.addEventListener("transitionend", finish);
+    };
+    const open = () => {
+      popover.hidden = false;
+      placePopover();
+      requestAnimationFrame(() => {
+        placePopover();
+        popover.classList.add("is-open");
+      });
+      toggle.setAttribute("aria-expanded", "true");
+      toggle.setAttribute("aria-label", "Закрыть палитру быстрых действий");
+    };
+    const run = (button) => {
+      const action = button?.dataset.quickAction;
+      close();
+      if (action === "console") $("remote-console-open")?.click();
+      else if (action === "dictionary") $("dictionary-open")?.click();
+      else if (action === "search") $("palette-ask")?.click();
+    };
+
+    actions.forEach((button) => button.addEventListener("click", () => run(button)));
+    popoverActions.forEach((button) => button.addEventListener("click", () => run(button)));
+    toggle.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (popover.hidden || !popover.classList.contains("is-open")) open();
+      else close();
+    });
+    document.addEventListener("pointerdown", (event) => {
+      if (!host.contains(event.target) && !popover.contains(event.target)) close();
+    });
+    window.addEventListener("resize", () => {
+      if (!popover.hidden) placePopover();
+    });
+    window.addEventListener("scroll", () => {
+      if (!popover.hidden) placePopover();
+    }, true);
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !popover.hidden) {
+        close();
+        toggle.focus();
+      }
+    });
+  }
+
+  initSidebarQuickbar();
