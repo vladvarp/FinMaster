@@ -1684,6 +1684,7 @@
       const left = Math.max(8, Math.min(rect.right + 12, window.innerWidth - width - 8));
       const height = popover.offsetHeight || 74;
       const top = Math.max(8, rect.top - height - 10);
+      popover.classList.toggle("has-overflow", popover.scrollWidth > popover.clientWidth + 1);
       popover.style.left = left + "px";
       popover.style.top = top + "px";
     };

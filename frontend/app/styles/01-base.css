@@ -4303,7 +4303,9 @@ body.map-panel-resizing { cursor:col-resize!important; user-select:none!importan
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x;
-  padding: 0 1px 4px;
+  padding: 5px 1px 5px;
+  margin-top: -5px;
+  margin-bottom: -1px;
 }
 .sidebar-quickbar-items::-webkit-scrollbar { display: none; }
 .sidebar-quick-action {
@@ -4388,6 +4390,7 @@ body.map-panel-resizing { cursor:col-resize!important; user-select:none!importan
   z-index: 2147482000;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   width: max-content;
   max-width: min(520px, calc(100vw - 88px));
@@ -4410,6 +4413,7 @@ body.map-panel-resizing { cursor:col-resize!important; user-select:none!importan
   clip-path: inset(45% 45% 45% 0 round 14px);
   transition: transform .32s cubic-bezier(.22,1,.36,1), opacity .2s ease, clip-path .32s cubic-bezier(.22,1,.36,1);
 }
+.sidebar-quickbar-popover.is-portal.has-overflow { justify-content: flex-start; }
 .sidebar-quickbar-popover.is-portal::-webkit-scrollbar { display: none; }
 .sidebar-quickbar-popover[hidden] { display: none; }
 .sidebar-quickbar-popover.is-portal.is-open {
