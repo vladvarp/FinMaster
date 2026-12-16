@@ -1666,13 +1666,13 @@
       panel.id = "typescript-calculator-panel";
       panel.className = "mini-app-float";
       panel.setAttribute("role", "dialog");
-      panel.setAttribute("aria-label", "Калькулятор");
+      panel.setAttribute("aria-label", "Классический калькулятор");
       panel.innerHTML = `
         <header class="mini-app-float__bar">
-          <span class="mini-app-float__title"><span class="mini-app-float__mark" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><rect x="7" y="5.5" width="10" height="4" rx=".8"/><path d="M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01"/></svg></span> Калькулятор</span>
+          <span class="mini-app-float__title"><span class="mini-app-float__mark" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><rect x="7" y="5.5" width="10" height="4" rx=".8"/><path d="M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01"/></svg></span> Классический калькулятор</span>
           <button type="button" class="mini-app-float__close" aria-label="Закрыть калькулятор" title="Закрыть">×</button>
         </header>
-        <iframe class="mini-app-float__content" src="/typescript-calculator" title="Калькулятор"></iframe>
+        <iframe class="mini-app-float__content" src="/typescript-calculator" title="Классический калькулятор"></iframe>
       `;
       document.body.appendChild(panel);
       panel.querySelector(".mini-app-float__close")?.addEventListener("click", () => panel.remove());

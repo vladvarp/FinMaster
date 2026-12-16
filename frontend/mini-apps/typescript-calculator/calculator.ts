@@ -10,14 +10,80 @@ class TypeScriptCalculator {
   private readonly display = document.querySelector<HTMLOutputElement>("#display");
   private readonly expressionDisplay = document.querySelector<HTMLElement>("#expression");
   private readonly keys = document.querySelector<HTMLElement>("#keys");
+  private readonly copyButton = document.querySelector<HTMLButtonElement>("#copy-value");
+  private readonly pasteButton = document.querySelector<HTMLButtonElement>("#paste-value");
+
 
   public constructor() {
     if (!this.display || !this.expressionDisplay || !this.keys) {
       throw new Error("Не найдены элементы интерфейса калькулятора.");
     }
     this.keys.addEventListener("click", (event: MouseEvent) => this.handleClick(event));
+    this.copyButton?.addEventListener("click", () => void this.copyValue());
+    this.pasteButton?.addEventListener("click", () => void this.pasteValue());
     document.addEventListener("keydown", (event: KeyboardEvent) => this.handleKeyboard(event));
+    this.keys.addEventListener("pointerdown", (event: PointerEvent) => this.showPressed(event));
+    this.keys.addEventListener("pointerup", () => this.clearPressed());
+    this.keys.addEventListener("pointercancel", () => this.clearPressed());
+    this.keys.addEventListener("pointerleave", () => this.clearPressed());
     this.render();
+  }
+
+  private showPressed(event: PointerEvent): void {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const button = target.closest<HTMLButtonElement>("button.key");
+    this.clearPressed();
+    button?.classList.add("pressed");
+  }
+
+  private clearPressed(): void {
+    this.keys?.querySelectorAll(".pressed").forEach((button) => button.classList.remove("pressed"));
+  }
+
+  private showClipboardFeedback(button: HTMLButtonElement | null, kind: "success" | "error", message: string): void {
+    if (!button) return;
+    button.classList.remove("success", "error");
+    button.classList.add(kind);
+    const label = button.querySelector("span:last-child");
+    if (label) label.textContent = message;
+    window.setTimeout(() => {
+      button.classList.remove("success", "error");
+      if (label) label.textContent = button.id === "copy-value" ? "Копировать" : "Вставить";
+    }, 1800);
+  }
+
+  private async copyValue(): Promise<void> {
+    if (this.entry === "Ошибка" || !Number.isFinite(Number(this.entry))) {
+      this.showClipboardFeedback(this.copyButton, "error", "Нет числа");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(this.entry.replace(".", ","));
+      this.showClipboardFeedback(this.copyButton, "success", "Скопировано");
+    } catch {
+      this.showClipboardFeedback(this.copyButton, "error", "Не удалось");
+    }
+  }
+
+  private async pasteValue(): Promise<void> {
+    try {
+      const raw = await navigator.clipboard.readText();
+      const normalized = raw.trim().replace(/\s+/g, "").replace(",", ".");
+      if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized) || !Number.isFinite(Number(normalized))) {
+        this.showClipboardFeedback(this.pasteButton, "error", "Неверный формат");
+        return;
+      }
+      this.entry = this.toEntry(Number(normalized));
+      this.storedValue = null;
+      this.pendingOperator = null;
+      this.waitingForOperand = false;
+      this.expression = "";
+      this.render();
+      this.showClipboardFeedback(this.pasteButton, "success", "Вставлено");
+    } catch {
+      this.showClipboardFeedback(this.pasteButton, "error", "Нет доступа");
+    }
   }
 
   private handleClick(event: MouseEvent): void {
