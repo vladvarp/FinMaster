@@ -1778,8 +1778,15 @@
     diffTypes(rows, a.order_types, b.order_types);
     diffProducts(rows, a.products, b.products);
     diffMapData(rows, a, b);
+    const favoriteNames = { USD:"доллар США",EUR:"евро",GBP:"фунт стерлингов",JPY:"японская иена",CHF:"швейцарский франк",CNY:"китайский юань",CZK:"чешская крона",PLN:"польский злотый",RUB:"российский рубль",CAD:"канадский доллар",AUD:"австралийский доллар",NZD:"новозеландский доллар",TRY:"турецкая лира",AED:"дирхам ОАЭ",INR:"индийская рупия",BRL:"бразильский реал",KRW:"южнокорейская вона",SEK:"шведская крона",NOK:"норвежская крона",DKK:"датская крона",HUF:"венгерский форинт",RON:"румынский лей",BGN:"болгарский лев",ISK:"исландская крона",MXN:"мексиканское песо",ZAR:"южноафриканский рэнд",SGD:"сингапурский доллар",HKD:"гонконгский доллар",THB:"тайский бат",IDR:"индонезийская рупия",ILS:"израильский шекель",MYR:"малайзийский ринггит",PHP:"филиппинское песо",CLP:"чилийское песо",COP:"колумбийское песо",ARS:"аргентинское песо",UAH:"украинская гривна",GEL:"грузинский лари",KZT:"казахстанский тенге",EGP:"египетский фунт",MAD:"марокканский дирхам",TWD:"тайваньский доллар" };
+    const favoriteText = (items) => (Array.isArray(items) ? [...new Set(items.filter(code => typeof code === "string"))] : [])
+      .map(code => code + " — " + (favoriteNames[code] || "валюта"))
+      .join(", ") || "Нет избранных валют";
+    if (!diffSame(a.currency_favorites, b.currency_favorites)) {
+      diffPush(rows, "Избранные валюты", favoriteText(a.currency_favorites), favoriteText(b.currency_favorites));
+    }
     diffUi(rows, a.ui, b.ui);
-    diffRest(rows, "", a, b, new Set(["title", "currency", "money_decimals", "orders", "customers", "statuses", "units", "order_types", "products", "ui", "map_addresses", "map_custom_addresses", "map_customer_addresses", "map_address_folders", "map_routes", "map_route_folders", "modified_at", "created_at", "version", "id"]));
+    diffRest(rows, "", a, b, new Set(["title", "currency", "money_decimals", "orders", "customers", "statuses", "units", "order_types", "products", "ui", "map_addresses", "map_custom_addresses", "map_customer_addresses", "map_address_folders", "map_routes", "map_route_folders", "currency_favorites", "modified_at", "created_at", "version", "id"]));
     return rows;
   }
 

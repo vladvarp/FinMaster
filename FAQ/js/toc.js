@@ -159,9 +159,21 @@ window.FAQ_TOC = [
   {
     title: "Мини-приложения",
     items: [
-      { id: "mini-apps", title: "Мини-приложения", keys: "плавающее окно палитра калькулятор курсы валют конвертер избранное", subs: [
-        { id: "classic-calculator", title: "Классический калькулятор" },
-        { id: "currency-rates", title: "Курсы валют" },
+      { id: "mini-apps", title: "Обзор мини-приложений", keys: "плавающие окна палитра быстрый доступ инструменты", subs: [] },
+      { id: "classic-calculator", title: "Классический калькулятор", keys: "арифметика буфер обмена отдельное окно размер фокус", subs: [
+        { id: "interface", title: "Интерфейс и запуск" },
+        { id: "operations", title: "Операции и ввод" },
+        { id: "clipboard", title: "Буфер обмена" },
+        { id: "window", title: "Плавающее окно" },
+      ] },
+      { id: "currency-rates", title: "Курсы валют", keys: "валюты курс флаг конвертер избранное история поиск фильтр", subs: [
+        { id: "overview", title: "Обзор и каталог" },
+        { id: "source", title: "Источник и актуальность" },
+        { id: "favorites", title: "Избранное и сохранение" },
+        { id: "catalog", title: "Поиск, фильтры и флаги" },
+        { id: "converter", title: "Конвертер" },
+        { id: "history", title: "История курса" },
+        { id: "window", title: "Тема и окно" },
       ] },
     ],
   },

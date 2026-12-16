@@ -1661,6 +1661,19 @@
 
 
 
+  let miniAppZIndex = 2147483000;
+  function focusMiniApp(panel) {
+    if (!panel || panel.hidden) return;
+    miniAppZIndex = Math.min(2147483640, miniAppZIndex + 1);
+    panel.style.zIndex = String(miniAppZIndex);
+  }
+  window.addEventListener("message", (event) => {
+    if (event.data?.type !== "finmaster-mini-app-focus") return;
+    const id = event.data.app === "currency-rates" ? "currency-rates-panel" : event.data.app === "typescript-calculator" ? "typescript-calculator-panel" : "";
+    const panel = id ? document.getElementById(id) : null;
+    if (panel && event.source === panel.querySelector("iframe")?.contentWindow) focusMiniApp(panel);
+  });
+
   function openTypescriptCalculator() {
     let panel = $("typescript-calculator-panel");
     if (!panel) {
@@ -1677,7 +1690,8 @@
         <iframe class="mini-app-float__content" src="/typescript-calculator" title="Классический калькулятор"></iframe>
       `;
       document.body.appendChild(panel);
-      panel.querySelector(".mini-app-float__close")?.addEventListener("click", () => panel.remove());
+      panel.addEventListener("pointerdown", () => focusMiniApp(panel), true);
+      panel.querySelector(".mini-app-float__close")?.addEventListener("click", () => { panel.hidden = true; panel.style.display = "none"; });
 
       const bar = panel.querySelector(".mini-app-float__bar");
       let drag = null;
@@ -1701,7 +1715,7 @@
     }
     panel.hidden = false;
     panel.style.display = "flex";
-    panel.style.zIndex = "2147483000";
+    focusMiniApp(panel);
   }
 
   function openCurrencyRates() {
@@ -1717,10 +1731,46 @@
           <span class="mini-app-float__title"><span class="mini-app-float__mark" aria-hidden="true">💱</span> Курсы валют</span>
           <button type="button" class="mini-app-float__close" aria-label="Закрыть курсы валют" title="Закрыть">×</button>
         </header>
-        <iframe class="mini-app-float__content" src="/currency-rates" title="Курсы валют"></iframe>`;
+        <iframe class="mini-app-float__content" src="/currency-rates" title="Курсы валют"></iframe><div class="mini-app-float__resize" role="separator" aria-label="Изменить размер окна"></div>`;
       document.body.appendChild(panel);
+      panel.addEventListener("pointerdown", () => focusMiniApp(panel), true);
       const frame = panel.querySelector("iframe");
-      panel.querySelector(".mini-app-float__close")?.addEventListener("click", () => panel.remove());
+      const grip = panel.querySelector(".mini-app-float__resize");
+      const sizeKey = "finmaster.currency.window";
+      try {
+        const saved = JSON.parse(localStorage.getItem(sizeKey) || "null");
+        if (saved && Number.isFinite(Number(saved.w)) && Number.isFinite(Number(saved.h))) {
+          const maxW = Math.max(280, window.innerWidth - 24);
+          panel.style.width = Math.min(maxW, Math.max(Math.min(680, maxW), Number(saved.w))) + "px";
+          panel.style.height = Math.min(Math.max(360, window.innerHeight - 24), Math.max(360, Number(saved.h))) + "px";
+        }
+      } catch (_) {}
+      let resize = null;
+      grip?.addEventListener("pointerdown", event => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const rect = panel.getBoundingClientRect();
+        resize = { x: event.clientX, y: event.clientY, w: rect.width, h: rect.height };
+        grip.setPointerCapture(event.pointerId);
+        focusMiniApp(panel);
+      });
+      grip?.addEventListener("pointermove", event => {
+        if (!resize) return;
+        const maxW = Math.max(280, window.innerWidth - 24), maxH = Math.max(360, window.innerHeight - 24), minW = Math.min(680, maxW);
+        panel.style.width = Math.min(maxW, Math.max(minW, resize.w + event.clientX - resize.x)) + "px";
+        panel.style.height = Math.min(maxH, Math.max(360, resize.h + event.clientY - resize.y)) + "px";
+      });
+      const stopResize = () => {
+        if (!resize) return;
+        const rect = panel.getBoundingClientRect();
+        try { localStorage.setItem(sizeKey, JSON.stringify({ w: Math.round(rect.width), h: Math.round(rect.height) })); } catch (_) {}
+        resize = null;
+      };
+      grip?.addEventListener("pointerup", stopResize);
+      grip?.addEventListener("pointercancel", stopResize);
+
+      panel.querySelector(".mini-app-float__close")?.addEventListener("click", () => { panel.hidden = true; panel.style.display = "none"; });
       window.addEventListener("message", (event) => {
         if (event.source !== frame.contentWindow || !event.data) return;
         if (event.data.type === "finmaster-currency-request" || event.data.type === "finmaster-currency-ready") {
@@ -1739,7 +1789,7 @@
       bar?.addEventListener("pointermove", (event) => { if (!drag) return; panel.style.left=Math.max(0,Math.min(window.innerWidth-panel.offsetWidth,event.clientX-drag.x))+"px"; panel.style.top=Math.max(0,Math.min(window.innerHeight-48,event.clientY-drag.y))+"px"; panel.style.right="auto"; });
       const stop=()=>{drag=null}; bar?.addEventListener("pointerup",stop); bar?.addEventListener("pointercancel",stop);
     }
-    panel.hidden=false; panel.style.display="flex"; panel.style.zIndex="2147483000";
+    panel.hidden=false; panel.style.display="flex"; focusMiniApp(panel);
   }
 
   function initSidebarQuickbar() {
