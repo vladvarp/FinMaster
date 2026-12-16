@@ -69,6 +69,15 @@ app = Flask(__name__, static_folder=FRONTEND, static_url_path="")
 class DesktopBridge:
     """Локальные функции для интерфейса pywebview."""
 
+    def clipboard_read_text(self) -> str:
+        from backend.clipboard import read_text_from_clipboard
+        return read_text_from_clipboard()
+
+    def clipboard_write_text(self, text: str) -> bool:
+        from backend.clipboard import copy_text_to_clipboard
+        copy_text_to_clipboard(str(text))
+        return True
+
     def test_report_open(self) -> bool:
         """Открывает штатное окно генератора тестовых отчётов."""
         return _open_test_report_window()
