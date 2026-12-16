@@ -20,6 +20,7 @@
       { group: "Разделы", ico: "⌖", title: "Карта", sub: "адреса заказов и заказчиков, личные метки и маршруты", keys: "карта адреса метки маршрут 2гис", run: () => setView("map") },
       { group: "Разделы", ico: "⚙", title: "Справочники", sub: "статусы, единицы, продукты", run: () => setView("catalogs") },
       { group: "Мини-приложения", ico: "▦", title: "Классический калькулятор", sub: "отдельное плавающее окно", keys: "калькулятор обычный классический мини приложение", run: openTypescriptCalculator },
+      { group: "Мини-приложения", ico: "💱", title: "Курсы валют", sub: "актуальные справочные курсы, избранное и конвертер", keys: "валюты валюта курс обменник конвертер доллар евро фунт крона", run: openCurrencyRates },
 
       { group: "Действия", ico: "⚗", title: "Генератор тестовых отчётов", searchOnly: true, sub: "создать синтетический .fmaster с настраиваемыми данными", keys: "тестирование генератор тестовый отчёт нагрузка", run: () => { const api = window.pywebview?.api; if (api?.test_report_open) api.test_report_open(); else toast("Окно генератора недоступно в текущем режиме запуска"); } },
       {
@@ -1703,6 +1704,44 @@
     panel.style.zIndex = "2147483000";
   }
 
+  function openCurrencyRates() {
+    let panel = $("currency-rates-panel");
+    if (!panel) {
+      panel = document.createElement("section");
+      panel.id = "currency-rates-panel";
+      panel.className = "mini-app-float";
+      panel.setAttribute("role", "dialog");
+      panel.setAttribute("aria-label", "Курсы валют");
+      panel.innerHTML = `
+        <header class="mini-app-float__bar">
+          <span class="mini-app-float__title"><span class="mini-app-float__mark" aria-hidden="true">💱</span> Курсы валют</span>
+          <button type="button" class="mini-app-float__close" aria-label="Закрыть курсы валют" title="Закрыть">×</button>
+        </header>
+        <iframe class="mini-app-float__content" src="/currency-rates" title="Курсы валют"></iframe>`;
+      document.body.appendChild(panel);
+      const frame = panel.querySelector("iframe");
+      panel.querySelector(".mini-app-float__close")?.addEventListener("click", () => panel.remove());
+      window.addEventListener("message", (event) => {
+        if (event.source !== frame.contentWindow || !event.data) return;
+        if (event.data.type === "finmaster-currency-request" || event.data.type === "finmaster-currency-ready") {
+          frame.contentWindow.postMessage({ type: "finmaster-currency-init", favorites: Array.isArray(state.doc?.currency_favorites) ? state.doc.currency_favorites : ["USD", "GBP", "CZK", "RUB"] }, "*");
+        } else if (event.data.type === "finmaster-currency-favorites" && state.doc && Array.isArray(event.data.favorites)) {
+          const clean = [...new Set(event.data.favorites.filter(code => typeof code === "string" && /^[A-Z]{3}$/.test(code)))].slice(0, 80);
+          if (JSON.stringify(clean) !== JSON.stringify(state.doc.currency_favorites || [])) {
+            state.doc.currency_favorites = clean;
+            markDirty();
+          }
+        }
+      });
+      const bar = panel.querySelector(".mini-app-float__bar");
+      let drag = null;
+      bar?.addEventListener("pointerdown", (event) => { if (event.target.closest("button")) return; const rect=panel.getBoundingClientRect(); drag={x:event.clientX-rect.left,y:event.clientY-rect.top}; bar.setPointerCapture(event.pointerId); });
+      bar?.addEventListener("pointermove", (event) => { if (!drag) return; panel.style.left=Math.max(0,Math.min(window.innerWidth-panel.offsetWidth,event.clientX-drag.x))+"px"; panel.style.top=Math.max(0,Math.min(window.innerHeight-48,event.clientY-drag.y))+"px"; panel.style.right="auto"; });
+      const stop=()=>{drag=null}; bar?.addEventListener("pointerup",stop); bar?.addEventListener("pointercancel",stop);
+    }
+    panel.hidden=false; panel.style.display="flex"; panel.style.zIndex="2147483000";
+  }
+
   function initSidebarQuickbar() {
     const host = $("sidebar-quickbar");
     const toggle = $("sidebar-quickbar-toggle");
@@ -1776,6 +1815,7 @@
       else if (action === "dictionary") $("dictionary-open")?.click();
       else if (action === "search") $("palette-ask")?.click();
       else if (action === "typescript-calculator") openTypescriptCalculator();
+      else if (action === "currency-rates") openCurrencyRates();
     };
 
     actions.forEach((button) => button.addEventListener("click", () => run(button)));

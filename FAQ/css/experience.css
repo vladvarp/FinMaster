@@ -452,3 +452,15 @@ html.is-returning .link-map {
 @media (max-width: 600px) {
   .map-subtree li { grid-template-columns: minmax(0, 1fr); gap: 1px; }
 }
+
+/* Демонстрация мини-приложения «Курсы валют» в справке. */
+.currency-demo{padding:16px;background:var(--card);color:var(--ink);font:13px/1.4 "Segoe UI",Arial,sans-serif}
+.demo-top,.demo-tabs,.demo-title,.demo-hero,.demo-cards,.demo-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.demo-top{padding:2px 0 12px;border-bottom:1px solid var(--line);font-size:14px}.demo-top span{font-size:10px;color:var(--accent)}
+.demo-tabs{justify-content:flex-start;padding:10px 0;color:var(--muted);font-size:11px;border-bottom:1px solid var(--line)}.demo-tabs b{color:var(--accent);padding-bottom:8px;border-bottom:2px solid var(--accent)}
+.demo-hero{margin:12px 0;align-items:stretch}.demo-hero>div{flex:1;min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--kbd)}
+.demo-hero small,.demo-hero span,.demo-cards small{display:block;color:var(--muted);font-size:9px}.demo-hero strong{display:block;font-size:23px;margin:5px 0}.demo-hero span{font-size:10px}
+.demo-title{margin:13px 0 8px;font-size:12px}.demo-title span{font-size:9px;color:var(--muted)}
+.demo-cards{align-items:stretch}.demo-cards>div{flex:1;min-width:0;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--kbd);font-size:12px}.demo-cards strong{display:block;margin:7px 0 3px;font-size:17px}
+.demo-row{padding:9px 2px;border-bottom:1px solid var(--line);font-size:10px}.demo-row span{color:var(--accent);white-space:nowrap}
+@media(max-width:540px){.currency-demo{padding:10px}.demo-hero{gap:6px}.demo-hero>div{padding:8px}.demo-cards{gap:5px}.demo-cards>div{padding:7px}.demo-title{align-items:flex-start;flex-direction:column;gap:2px}}

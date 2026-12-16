@@ -381,7 +381,7 @@ def _is_local() -> bool:
 
 
 def _is_public_asset(path: str) -> bool:
-    if path in MOBILE_FILES:
+    if path in MOBILE_FILES or path == "/currency-rates" or path.startswith("/mini-apps/currency-rates/"):
         return True
     name = path.rsplit("/", 1)[-1].lower()
     return name.startswith("favicon") or name.startswith("apple-touch-icon") or name == "robots.txt"
@@ -444,7 +444,7 @@ def _desk_page(path: str) -> bool:
 
 
 def _desk_asset(path: str) -> bool:
-    if path in _DESK_FILES or path.startswith("/api/pdf-font/"):
+    if path in _DESK_FILES or path == "/currency-rates" or path.startswith("/mini-apps/currency-rates/") or path.startswith("/api/pdf-font/"):
         return True
     name = path.rsplit("/", 1)[-1].lower()
     return name.startswith("favicon") or name.startswith("apple-touch-icon")
@@ -825,6 +825,13 @@ def test_report_generator_page():
 def typescript_calculator_page():
     """Страница демонстрационного калькулятора на TypeScript."""
     folder = os.path.join(FRONTEND, "mini-apps", "typescript-calculator")
+    return _no_cache(send_from_directory(folder, "index.html"))
+
+
+@app.get("/currency-rates")
+def currency_rates_page():
+    """Самостоятельная страница мини-приложения курсов валют."""
+    folder = os.path.join(FRONTEND, "mini-apps", "currency-rates")
     return _no_cache(send_from_directory(folder, "index.html"))
 
 
