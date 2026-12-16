@@ -64,8 +64,8 @@ class TypeScriptCalculator {
     async pasteValue() {
         try {
             const raw = await navigator.clipboard.readText();
-            const normalized = raw.trim().replace(/\\s+/g, "").replace(",", ".");
-            if (!/^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)$/.test(normalized) || !Number.isFinite(Number(normalized))) {
+            const normalized = raw.trim().replace(/\s+/g, "").replace(",", ".");
+            if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized) || !Number.isFinite(Number(normalized))) {
                 this.showClipboardFeedback(this.pasteButton, "error", "Неверный формат");
                 return;
             }
