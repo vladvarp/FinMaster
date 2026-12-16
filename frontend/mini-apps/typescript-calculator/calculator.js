@@ -66,7 +66,7 @@ class TypeScriptCalculator {
     }
     async pasteValue() {
         try {
-            const api = window.pywebview?.api;
+            const api = window.pywebview?.api ?? window.parent.pywebview?.api;
             if (!api?.clipboard_read_text)
                 throw new Error("Системный буфер обмена недоступен.");
             const raw = await api.clipboard_read_text();
