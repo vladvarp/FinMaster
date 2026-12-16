@@ -4359,17 +4359,32 @@ body.map-panel-resizing { cursor:col-resize!important; user-select:none!importan
 .sidebar-quickbar-popover { display: none; }
 
 .app.sidebar-collapsed .sidebar-quickbar {
+  display: flex;
+  flex: 0 0 auto;
   width: 100%;
-  padding-top: 8px;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  box-sizing: border-box;
+  padding: 8px 0 0;
 }
 .app.sidebar-collapsed .sidebar-quickbar-items { display: none; }
 .app.sidebar-collapsed .sidebar-quickbar-toggle {
   appearance: none;
   display: grid;
   place-items: center;
+  flex: 0 0 42px;
   width: 42px;
+  min-width: 42px;
   height: 42px;
-  margin: 0 auto;
+  margin: 0;
+  align-self: center;
+  position: relative;
+  left: auto;
+  right: auto;
+  transform: none;
+  box-sizing: border-box;
   padding: 0;
   border: 1px solid color-mix(in srgb, var(--accent-2) 30%, var(--side-line));
   border-radius: 12px;
