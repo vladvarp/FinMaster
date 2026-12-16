@@ -2782,6 +2782,22 @@ th[data-col="drag"] { padding: 0; }
 .app.sidebar-collapsed .sidebar-core { max-height: none; overflow: visible; width: 100%; }
 .app.sidebar-collapsed .brand-wrap { flex: 0 0 auto; overflow: visible; }
 .app.sidebar-collapsed .brand { width: auto; padding: 4px; justify-content: center; }
+.app.sidebar-collapsed .brand {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  box-sizing: border-box;
+}
+.app.sidebar-collapsed .brand > img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: block;
+  flex: 0 0 38px;
+  margin: 0;
+  transform: translate(-50%, -50%);
+}
 .app.sidebar-collapsed .file-menu {
   left: calc(100% + 8px);
   top: 0;
