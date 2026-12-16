@@ -1659,6 +1659,49 @@
 
 
 
+  function openTypescriptCalculator() {
+    let panel = $("typescript-calculator-panel");
+    if (!panel) {
+      panel = document.createElement("section");
+      panel.id = "typescript-calculator-panel";
+      panel.className = "mini-app-float";
+      panel.setAttribute("role", "dialog");
+      panel.setAttribute("aria-label", "TypeScript-калькулятор");
+      panel.innerHTML = `
+        <header class="mini-app-float__bar">
+          <span class="mini-app-float__title"><span class="mini-app-float__mark">TS</span> TypeScript-калькулятор</span>
+          <button type="button" class="mini-app-float__close" aria-label="Закрыть калькулятор" title="Закрыть">×</button>
+        </header>
+        <iframe class="mini-app-float__content" src="/typescript-calculator" title="TypeScript-калькулятор"></iframe>
+      `;
+      document.body.appendChild(panel);
+      panel.querySelector(".mini-app-float__close")?.addEventListener("click", () => panel.remove());
+
+      const bar = panel.querySelector(".mini-app-float__bar");
+      let drag = null;
+      bar?.addEventListener("pointerdown", (event) => {
+        if (event.target.closest("button")) return;
+        const rect = panel.getBoundingClientRect();
+        drag = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+        bar.setPointerCapture(event.pointerId);
+      });
+      bar?.addEventListener("pointermove", (event) => {
+        if (!drag) return;
+        const left = Math.max(0, Math.min(window.innerWidth - panel.offsetWidth, event.clientX - drag.x));
+        const top = Math.max(0, Math.min(window.innerHeight - 48, event.clientY - drag.y));
+        panel.style.left = `${left}px`;
+        panel.style.top = `${top}px`;
+        panel.style.right = "auto";
+      });
+      const stopDrag = () => { drag = null; };
+      bar?.addEventListener("pointerup", stopDrag);
+      bar?.addEventListener("pointercancel", stopDrag);
+    }
+    panel.hidden = false;
+    panel.style.display = "flex";
+    panel.style.zIndex = "2147483000";
+  }
+
   function initSidebarQuickbar() {
     const host = $("sidebar-quickbar");
     const toggle = $("sidebar-quickbar-toggle");
@@ -1674,6 +1717,20 @@
       popover.appendChild(clone);
       return clone;
     });
+
+
+    const enableHorizontalWheel = (element) => {
+      element.addEventListener("wheel", (event) => {
+        if (element.scrollWidth <= element.clientWidth + 1) return;
+        const delta = Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+        if (!delta) return;
+        event.preventDefault();
+        element.scrollLeft += delta;
+      }, { passive: false });
+    };
+    const quickbarItems = host.querySelector(".sidebar-quickbar-items");
+    if (quickbarItems) enableHorizontalWheel(quickbarItems);
+    enableHorizontalWheel(popover);
 
     popover.classList.add("is-portal");
     document.body.appendChild(popover);
@@ -1717,11 +1774,7 @@
       if (action === "console") $("remote-console-open")?.click();
       else if (action === "dictionary") $("dictionary-open")?.click();
       else if (action === "search") $("palette-ask")?.click();
-      else if (action === "typescript-calculator") {
-        const api = window.pywebview?.api;
-        if (api?.typescript_calculator_open) api.typescript_calculator_open();
-        else window.open("/typescript-calculator", "finmaster-typescript-calculator", "width=380,height=580");
-      }
+      else if (action === "typescript-calculator") openTypescriptCalculator();
     };
 
     actions.forEach((button) => button.addEventListener("click", () => run(button)));
