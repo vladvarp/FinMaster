@@ -641,8 +641,10 @@
   }
 
   function orbPoint() {
+    const sidebar = $("app-shell")?.querySelector(".sidebar");
+    const edge = sidebar?.getBoundingClientRect().right ?? 300;
     return {
-      x: 22,
+      x: Math.max(0, Math.round(edge)),
       y: Math.max(8, window.innerHeight - 22 - ASSISTANT_ORB),
       w: ASSISTANT_ORB,
       h: ASSISTANT_ORB,
@@ -813,7 +815,9 @@
 
   function repositionAssistantDock() {
     const box = $("palette");
-    if (box?.classList.contains("is-dock")) placeAssistant(assistantDockPoint());
+    if (!box) return;
+    if (box.classList.contains("is-dock")) placeAssistant(assistantDockPoint());
+    else if (box.classList.contains("is-min")) placeAssistant(orbPoint());
   }
 
   function showAssistantOrb() {
