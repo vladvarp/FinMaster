@@ -1717,6 +1717,11 @@
       if (action === "console") $("remote-console-open")?.click();
       else if (action === "dictionary") $("dictionary-open")?.click();
       else if (action === "search") $("palette-ask")?.click();
+      else if (action === "typescript-calculator") {
+        const api = window.pywebview?.api;
+        if (api?.typescript_calculator_open) api.typescript_calculator_open();
+        else window.open("/typescript-calculator", "finmaster-typescript-calculator", "width=380,height=580");
+      }
     };
 
     actions.forEach((button) => button.addEventListener("click", () => run(button)));

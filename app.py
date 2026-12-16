@@ -73,6 +73,10 @@ class DesktopBridge:
         """Открывает штатное окно генератора тестовых отчётов."""
         return _open_test_report_window()
 
+    def typescript_calculator_open(self) -> bool:
+        """Открывает демонстрационный калькулятор, собранный из TypeScript."""
+        return _open_typescript_calculator_window()
+
     def ngrok_process_running(self) -> bool:
         return ngrok_process_running()
 
@@ -107,6 +111,7 @@ class DesktopBridge:
 WINDOW = None
 GUIDE_WINDOW = None
 TEST_REPORT_WINDOW = None
+TYPESCRIPT_CALCULATOR_WINDOW = None
 MAP_CONTROL = None
 MAP_READY = False
 MAP_PENDING_URL = "https://2gis.ru"
@@ -140,6 +145,39 @@ def _open_test_report_window() -> bool:
         return True
     except Exception:
         TEST_REPORT_WINDOW = None
+        return False
+
+
+def _open_typescript_calculator_window() -> bool:
+    """Открывает отдельное окно демонстрационного TypeScript-калькулятора."""
+    global TYPESCRIPT_CALCULATOR_WINDOW
+    if TYPESCRIPT_CALCULATOR_WINDOW is not None:
+        try:
+            TYPESCRIPT_CALCULATOR_WINDOW.show()
+            TYPESCRIPT_CALCULATOR_WINDOW.restore()
+            TYPESCRIPT_CALCULATOR_WINDOW.focus()
+            return True
+        except Exception:
+            TYPESCRIPT_CALCULATOR_WINDOW = None
+    try:
+        import webview
+        TYPESCRIPT_CALCULATOR_WINDOW = webview.create_window(
+            "FinMaster — TypeScript-калькулятор",
+            f"http://127.0.0.1:{SERVER_PORT}/typescript-calculator",
+            width=360,
+            height=560,
+            min_size=(320, 460),
+            background_color="#111827",
+        )
+
+        def clear_window():
+            global TYPESCRIPT_CALCULATOR_WINDOW
+            TYPESCRIPT_CALCULATOR_WINDOW = None
+
+        TYPESCRIPT_CALCULATOR_WINDOW.events.closed += clear_window
+        return True
+    except Exception:
+        TYPESCRIPT_CALCULATOR_WINDOW = None
         return False
 
 
@@ -810,6 +848,13 @@ def log_remote_http(response):
 @app.get("/test-report-generator")
 def test_report_generator_page():
     return _no_cache(send_from_directory(os.path.join(ROOT, "scripts", "test_report_generator"), "test-report-generator.html"))
+
+
+@app.get("/typescript-calculator")
+def typescript_calculator_page():
+    """Страница демонстрационного калькулятора на TypeScript."""
+    folder = os.path.join(FRONTEND, "mini-apps", "typescript-calculator")
+    return _no_cache(send_from_directory(folder, "index.html"))
 
 
 @app.post("/api/test-report-generator/generate")

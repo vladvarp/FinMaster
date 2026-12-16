@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>TypeScript-калькулятор — FinMaster</title>
+  <link rel="stylesheet" href="/mini-apps/typescript-calculator/style.css" />
+</head>
+<body>
+  <main class="calculator" aria-label="Калькулятор">
+    <header class="window-heading">
+      <span class="app-mark" aria-hidden="true">∑</span>
+      <div>
+        <h1>Калькулятор</h1>
+        <p>Мини-приложение на TypeScript</p>
+      </div>
+      <span class="language-tag">TS</span>
+    </header>
+
+    <section class="display" aria-live="polite" aria-atomic="true">
+      <div class="expression" id="expression"></div>
+      <output class="value" id="display">0</output>
+    </section>
+
+    <section class="keys" id="keys" aria-label="Клавиши калькулятора">
+      <button class="key utility" data-action="clear">C</button>
+      <button class="key utility" data-action="sign">±</button>
+      <button class="key utility" data-action="percent">%</button>
+      <button class="key operator" data-action="operator" data-value="÷">÷</button>
+
+      <button class="key" data-action="digit" data-value="7">7</button>
+      <button class="key" data-action="digit" data-value="8">8</button>
+      <button class="key" data-action="digit" data-value="9">9</button>
+      <button class="key operator" data-action="operator" data-value="×">×</button>
+
+      <button class="key" data-action="digit" data-value="4">4</button>
+      <button class="key" data-action="digit" data-value="5">5</button>
+      <button class="key" data-action="digit" data-value="6">6</button>
+      <button class="key operator" data-action="operator" data-value="−">−</button>
+
+      <button class="key" data-action="digit" data-value="1">1</button>
+      <button class="key" data-action="digit" data-value="2">2</button>
+      <button class="key" data-action="digit" data-value="3">3</button>
+      <button class="key operator" data-action="operator" data-value="+">+</button>
+
+      <button class="key zero" data-action="digit" data-value="0">0</button>
+      <button class="key" data-action="decimal">,</button>
+      <button class="key equals" data-action="equals">=</button>
+    </section>
+    <footer class="hint">Клавиатура: цифры · Enter · Backspace · Esc</footer>
+  </main>
+  <script src="/mini-apps/typescript-calculator/calculator.js"></script>
+</body>
+</html>
