@@ -2799,7 +2799,7 @@ th[data-col="drag"] { padding: 0; }
   transform: translate(-50%, -50%);
 }
 .app.sidebar-collapsed .file-menu {
-  left: calc(100% + 8px);
+  left: calc(100% + 28px);
   top: 0;
 }
 
