@@ -4487,8 +4487,8 @@ body.map-panel-resizing { cursor:col-resize!important; user-select:none!importan
   z-index: 2147483000;
   display: flex;
   flex-direction: column;
-  width: 380px;
-  height: 590px;
+  width: 340px;
+  height: 520px;
   max-width: calc(100vw - 24px);
   max-height: calc(100vh - 24px);
   overflow: hidden;
@@ -4522,6 +4522,7 @@ body.map-panel-resizing { cursor:col-resize!important; user-select:none!importan
   color: #ccfbf1;
   font: 700 10px Consolas, monospace;
 }
+.mini-app-float__mark svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .mini-app-float__close {
   display: grid;
   place-items: center;
@@ -4538,5 +4539,5 @@ body.map-panel-resizing { cursor:col-resize!important; user-select:none!importan
 .mini-app-float__close:hover { background: var(--side-hover); color: var(--ink); }
 .mini-app-float__content { flex: 1 1 auto; width: 100%; min-height: 0; border: 0; background: #111827; }
 @media (max-width: 520px) {
-  .mini-app-float { top: 12px; right: 12px; width: calc(100vw - 24px); height: min(590px, calc(100vh - 24px)); }
+  .mini-app-float { top: 12px; right: 12px; width: calc(100vw - 24px); height: min(520px, calc(100vh - 24px)); }
 }

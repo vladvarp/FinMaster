@@ -4,20 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark" />
-  <title>TypeScript-калькулятор — FinMaster</title>
+  <title>Калькулятор — FinMaster</title>
   <link rel="stylesheet" href="/mini-apps/typescript-calculator/style.css" />
 </head>
 <body>
   <main class="calculator" aria-label="Калькулятор">
-    <header class="window-heading">
-      <span class="app-mark" aria-hidden="true">∑</span>
-      <div>
-        <h1>Калькулятор</h1>
-        <p>Мини-приложение на TypeScript</p>
-      </div>
-      <span class="language-tag">TS</span>
-    </header>
-
     <section class="display" aria-live="polite" aria-atomic="true">
       <div class="expression" id="expression"></div>
       <output class="value" id="display">0</output>
@@ -48,7 +39,6 @@
       <button class="key" data-action="decimal">,</button>
       <button class="key equals" data-action="equals">=</button>
     </section>
-    <footer class="hint">Клавиатура: цифры · Enter · Backspace · Esc</footer>
   </main>
   <script src="/mini-apps/typescript-calculator/calculator.js"></script>
 </body>
