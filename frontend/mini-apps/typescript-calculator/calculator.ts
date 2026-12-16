@@ -59,7 +59,7 @@ class TypeScriptCalculator {
       return;
     }
     try {
-      const api = (window as Window & { pywebview?: { api?: { clipboard_write_text?: (text: string) => Promise<boolean> } } }).pywebview?.api;
+      const api = ((window as Window & { pywebview?: { api?: { clipboard_write_text?: (text: string) => Promise<boolean> } } }).pywebview?.api ?? (window.parent as Window & { pywebview?: { api?: { clipboard_write_text?: (text: string) => Promise<boolean> } } }).pywebview?.api);
       if (!api?.clipboard_write_text) throw new Error("Системный буфер обмена недоступен.");
       await api.clipboard_write_text(this.entry.replace(".", ","));
       this.showClipboardFeedback(this.copyButton, "success", "Скопировано");
@@ -70,7 +70,7 @@ class TypeScriptCalculator {
 
   private async pasteValue(): Promise<void> {
     try {
-      const api = (window as Window & { pywebview?: { api?: { clipboard_read_text?: () => Promise<string> } } }).pywebview?.api;
+      const api = ((window as Window & { pywebview?: { api?: { clipboard_read_text?: () => Promise<string> } } }).pywebview?.api ?? (window.parent as Window & { pywebview?: { api?: { clipboard_read_text?: () => Promise<string> } } }).pywebview?.api);
       if (!api?.clipboard_read_text) throw new Error("Системный буфер обмена недоступен.");
       const raw = await api.clipboard_read_text();
       const normalized = raw.trim().replace(/\s+/g, "").replace(",", ".");

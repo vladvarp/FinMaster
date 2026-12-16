@@ -54,7 +54,7 @@ class TypeScriptCalculator {
             return;
         }
         try {
-            const api = window.pywebview?.api;
+            const api = window.pywebview?.api ?? window.parent.pywebview?.api;
             if (!api?.clipboard_write_text)
                 throw new Error("Системный буфер обмена недоступен.");
             await api.clipboard_write_text(this.entry.replace(".", ","));
