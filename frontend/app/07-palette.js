@@ -672,7 +672,7 @@
   function placeAssistant(frame) {
     const box = $("palette");
     if (!box || !frame) return;
-    box.style.left = `${Math.round(frame.x)}px`;
+    box.style.setProperty("left", `${Math.round(frame.x)}px`, "important");
     box.style.top = `${Math.round(frame.y)}px`;
     box.style.right = "auto";
     box.style.bottom = "auto";
@@ -800,13 +800,20 @@
   }
 
   function assistantDockPoint() {
+    const sidebar = $("app-shell")?.querySelector(".sidebar");
+    const edge = sidebar?.getBoundingClientRect().right ?? 300;
     return {
-      x: 0,
+      x: Math.max(0, Math.round(edge)),
       y: Math.max(8, window.innerHeight - 22 - 44),
       w: 22,
       h: 44,
       radius: 0,
     };
+  }
+
+  function repositionAssistantDock() {
+    const box = $("palette");
+    if (box?.classList.contains("is-dock")) placeAssistant(assistantDockPoint());
   }
 
   function showAssistantOrb() {
@@ -845,6 +852,12 @@
     const grip = $("palette-resize");
     if (!box || !head || box.dataset.bound) return;
     box.dataset.bound = "1";
+    window.addEventListener("resize", repositionAssistantDock);
+    const shell = $("app-shell");
+    if (shell && typeof MutationObserver !== "undefined") {
+      const sidebarObserver = new MutationObserver(repositionAssistantDock);
+      sidebarObserver.observe(shell, { attributes: true, attributeFilter: ["class"] });
+    }
     $("palette-min")?.addEventListener("click", (e) => {
       e.stopPropagation();
       setAssistantMin(true);
