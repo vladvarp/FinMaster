@@ -183,21 +183,21 @@
             (row[0] === "add" ? "+ " : row[0] === "del" ? "- " : "  ") + row[1]
         ).join("\n");
 
-        if ($("view").value === "unified") {
-            $("diff").innerHTML = rows.map((row, index) =>
-                '<div class="diff-row ' + row[0] + '" data-line="' + (row[2] || row[3] || index + 1) + '">' +
+        $("diff").innerHTML = rows.map((row, index) => {
+            let otherText = "";
+
+            if (row[0] === "del" && rows[index + 1]?.[0] === "add") {
+                otherText = rows[index + 1][1];
+            } else if (row[0] === "add" && rows[index - 1]?.[0] === "del") {
+                otherText = rows[index - 1][1];
+            }
+
+            return '<div class="diff-row ' + row[0] + '" data-line="' +
+                (row[2] || row[3] || index + 1) + '">' +
                 '<span class="num">' + (index + 1) + "</span>" +
                 '<span class="mark">' + (row[0] === "add" ? "+" : row[0] === "del" ? "−" : " ") + "</span>" +
-                "<span>" + renderChangedText(row[1], row[0]) + "</span></div>"
-            ).join("");
-        } else {
-            const leftRows = rows.filter((row) => row[0] !== "add");
-            const rightRows = rows.filter((row) => row[0] !== "del");
-
-            $("diff").innerHTML =
-                '<div class="side-by-side"><div>' + renderDiffRows(leftRows, "left") +
-                "</div><div>" + renderDiffRows(rightRows, "right") + "</div></div>";
-        }
+                "<span>" + renderChangedText(row[1], row[0], otherText) + "</span></div>";
+        }).join("");
 
         $("status").textContent = "Сравнение завершено";
     }
@@ -228,7 +228,7 @@
         textarea.addEventListener("keyup", () => highlightLine(textarea));
     });
 
-    ["ignore-space", "ignore-case", "trim", "view"].forEach((id) => {
+    ["ignore-space", "ignore-case", "trim"].forEach((id) => {
         $(id).addEventListener("change", compareTexts);
     });
 
