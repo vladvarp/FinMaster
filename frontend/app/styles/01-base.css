@@ -2081,7 +2081,7 @@ html[data-theme="dark"] .line-menu { background: #1b2538; border-color: var(--li
 .modal-card p { margin: 0 0 16px; color: var(--muted); }
 .modal-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 #confirm-modal { z-index: 72; }
-#confirm-modal.open { z-index: 10140 !important; }
+#confirm-modal.open { z-index: 2147483647 !important; }
 #program-about-modal.open { z-index: 10160 !important; }
 .modal-card p.program-about-copy { color: var(--ink); font-weight: 650; }
 .program-about-links { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
