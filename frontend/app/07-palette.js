@@ -1663,6 +1663,120 @@
 
 
 
+  function initMiniAppWindowTooltips() {
+    const tooltip = document.createElement("div");
+    tooltip.className = "mini-app-window-tooltip";
+    tooltip.setAttribute("role", "tooltip");
+    document.body.appendChild(tooltip);
+
+    let activeButton = null;
+
+    const positionTooltip = (x, y) => {
+      const left = Math.max(8, Math.min(
+        window.innerWidth - tooltip.offsetWidth - 8,
+        x
+      ));
+      const top = Math.max(8, Math.min(
+        window.innerHeight - tooltip.offsetHeight - 8,
+        y
+      ));
+
+      tooltip.style.left = left + "px";
+      tooltip.style.top = top + "px";
+    };
+
+    const showTooltip = (button, x, y) => {
+      if (!button) return;
+
+      if (activeButton !== button) {
+        hideTooltip();
+        activeButton = button;
+        button.dataset.miniAppTooltip = button.getAttribute("title") || "";
+        button.removeAttribute("title");
+        tooltip.textContent = button.dataset.miniAppTooltip;
+      }
+
+      if (!tooltip.textContent) return;
+
+      positionTooltip(x, y);
+      tooltip.classList.add("is-visible");
+    };
+
+    const hideTooltip = () => {
+      if (activeButton?.dataset.miniAppTooltip !== undefined) {
+        activeButton.setAttribute("title", activeButton.dataset.miniAppTooltip);
+        delete activeButton.dataset.miniAppTooltip;
+      }
+
+      activeButton = null;
+      tooltip.classList.remove("is-visible");
+    };
+
+    document.addEventListener("pointerover", (event) => {
+      const button = event.target.closest?.(
+        ".mini-app-float__close, .mini-app-float__maximize"
+      );
+      if (!button || button === activeButton) return;
+
+      showTooltip(button, event.clientX + 12, event.clientY + 12);
+    });
+
+    document.addEventListener("pointermove", (event) => {
+      if (!activeButton) return;
+      positionTooltip(event.clientX + 12, event.clientY + 12);
+    });
+
+    document.addEventListener("pointerout", (event) => {
+      if (!activeButton || activeButton.contains(event.relatedTarget)) return;
+      hideTooltip();
+    });
+
+    document.addEventListener("focusin", (event) => {
+      const button = event.target.closest?.(
+        ".mini-app-float__close, .mini-app-float__maximize"
+      );
+      if (!button) return;
+
+      const rect = button.getBoundingClientRect();
+      showTooltip(button, rect.left, rect.bottom + 6);
+    });
+
+    document.addEventListener("focusout", (event) => {
+      if (activeButton && !activeButton.contains(event.relatedTarget)) {
+        hideTooltip();
+      }
+    });
+
+    window.addEventListener("blur", hideTooltip);
+  }
+
+  const miniAppTooltipStyle = document.createElement("style");
+  miniAppTooltipStyle.textContent = `
+    .mini-app-window-tooltip {
+      position: fixed;
+      z-index: 2147483647;
+      max-width: 260px;
+      padding: 7px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--card);
+      color: var(--ink);
+      font: 11px/1.35 Inter, "Segoe UI", sans-serif;
+      box-shadow: 0 8px 24px #0004;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(3px);
+      transition: opacity .12s, transform .12s;
+    }
+
+    .mini-app-window-tooltip.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  `;
+  document.head.appendChild(miniAppTooltipStyle);
+  initMiniAppWindowTooltips();
+
   let miniAppZIndex = 2147483000;
   function focusMiniApp(panel) {
     if (!panel || panel.hidden) return;
