@@ -195,34 +195,7 @@
             });
         });
 
-        $("delete").onclick = async () => {
-            const requestId = crypto.randomUUID();
-            const confirmed = await new Promise((resolve) => {
-                const handleResponse = (event) => {
-                    if (
-                        event.source !== parent ||
-                        event.data?.type !== "finmaster-notes-delete-result" ||
-                        event.data.requestId !== requestId
-                    ) {
-                        return;
-                    }
-
-                    window.removeEventListener("message", handleResponse);
-                    resolve(!!event.data.confirmed);
-                };
-
-                window.addEventListener("message", handleResponse);
-                parent.postMessage({
-                    type: "finmaster-notes-delete-confirm",
-                    requestId,
-                    title: note.title || "Без названия",
-                }, "*");
-            });
-
-            if (!confirmed) {
-                return;
-            }
-
+        $("delete").onclick = () => {
             clearTimeout(saveTimer);
             notes = notes.filter((item) => item.id !== note.id);
             selectedId = "";
@@ -274,55 +247,6 @@
             createNote();
         }
     });
-
-    $("export").onclick = () => {
-        const file = new Blob([JSON.stringify(notes, null, 2)], {
-            type: "application/json"
-        });
-        const link = document.createElement("a");
-
-        link.href = URL.createObjectURL(file);
-        link.download = "finmaster-notes.json";
-        link.click();
-        URL.revokeObjectURL(link.href);
-        showToast("Экспорт готов");
-    };
-
-    $("import").onclick = () => $("file").click();
-
-    $("file").onchange = async (event) => {
-        if (!parentStorageLoaded) {
-            showToast("Загружаю заметки отчёта…");
-            event.target.value = "";
-            return;
-        }
-
-        const file = event.target.files?.[0];
-
-        if (!file) {
-            return;
-        }
-
-        try {
-            const imported = normalizeNotes(JSON.parse(await file.text()));
-
-            if (notes.length && !confirm("Импорт заменит текущие заметки. Продолжить?")) {
-                event.target.value = "";
-                return;
-            }
-
-            clearTimeout(saveTimer);
-            notes = imported;
-            selectedId = "";
-            saveNotes();
-            renderEditor();
-            showToast("Заметки импортированы");
-        } catch {
-            showToast("Не удалось импортировать файл");
-        }
-
-        event.target.value = "";
-    };
 
     requestParentStorage();
     renderList();

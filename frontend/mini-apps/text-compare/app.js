@@ -155,8 +155,20 @@
     }
 
     function compareTexts() {
-        const left = getLines(normalizeText($("left").value));
-        const right = getLines(normalizeText($("right").value));
+        const leftText = normalizeText($("left").value);
+        const rightText = normalizeText($("right").value);
+        const left = getLines(leftText);
+        const right = getLines(rightText);
+
+        if (leftText === rightText) {
+            updateStats(left.map((line, index) => ["same", line, index + 1, index + 1]));
+            diffText = "";
+            $("diff").innerHTML =
+                '<div class="placeholder">Тексты идентичны. Различий нет.</div>';
+            $("status").textContent = "Различий нет";
+            return;
+        }
+
         const rows = calculateDiff(left, right);
 
         if (!rows) {

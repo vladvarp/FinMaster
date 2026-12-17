@@ -1708,26 +1708,6 @@
       return;
     }
 
-    if (event.data.type === "finmaster-notes-delete-confirm") {
-      const requestId = String(event.data.requestId || "");
-      if (!requestId || typeof window.__finmasterAskConfirm !== "function") return;
-
-      window.__finmasterAskConfirm({
-        title: "Удалить заметку?",
-        text: `Заметка «${String(event.data.title || "Без названия")}» будет удалена без возможности восстановления.`,
-        ok: "Удалить",
-        cancel: "Отмена",
-        danger: true,
-      }).then((confirmed) => {
-        sourceFrame.contentWindow?.postMessage({
-          type: "finmaster-notes-delete-result",
-          requestId,
-          confirmed: !!confirmed,
-        }, "*");
-      });
-      return;
-    }
-
     if (
       event.data.type === "finmaster-notes-save" &&
       Array.isArray(event.data.data) &&

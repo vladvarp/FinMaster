@@ -165,7 +165,6 @@ window.FAQ_TOC = [
         { id: "editing", title: "Редактирование и автосохранение" },
         { id: "filters", title: "Поиск, фильтры и сортировка" },
         { id: "history", title: "История действий" },
-        { id: "backup", title: "Экспорт и импорт" },
         { id: "window", title: "Окно и тема" },
       ] },
       { id: "text-compare", title: "Сравнение текста", keys: "сравнить текст diff различия версии документы", subs: [
