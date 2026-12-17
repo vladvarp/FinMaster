@@ -4,7 +4,7 @@
     const $ = (id) => document.getElementById(id);
     let notes = [];
     let selectedId = "";
-    let saveTimer = 0;
+    let hasUnsavedChanges = false;
     let parentStorageLoaded = false;
     let activeReportKey = "";
     let storageRequestTimer = 0;
@@ -60,12 +60,23 @@
     }
 
     function saveNotes() {
-        notes = normalizeNotes(notes);
+        if (!hasUnsavedChanges) {
+            return;
+        }
 
         if (!parentStorageLoaded) {
             $("status").textContent = "Ожидание загрузки отчёта…";
             return;
         }
+
+        const note = notes.find((item) => item.id === selectedId);
+
+        if (note) {
+            note.updated = timestamp();
+        }
+
+        notes = normalizeNotes(notes);
+        hasUnsavedChanges = false;
 
         parent.postMessage({
             type: "finmaster-notes-save",
@@ -93,7 +104,6 @@
 
         parentStorageLoaded = true;
         clearTimeout(storageRequestTimer);
-        clearTimeout(saveTimer);
         activeReportKey = String(event.data.reportKey || "");
         notes = normalizeNotes(event.data.data);
         selectedId = "";
@@ -182,23 +192,18 @@
     function bindEditorEvents(note) {
         ["title", "body"].forEach((fieldId) => {
             $(fieldId).addEventListener("input", () => {
-                clearTimeout(saveTimer);
-                $("save-state").textContent = "Сохранение…";
-
-                saveTimer = setTimeout(() => {
-                    note.title = $("title").value;
-                    note.body = $("body").value;
-                    note.updated = timestamp();
-                    saveNotes();
-                    $("save-state").textContent = "Сохранено";
-                }, 300);
+                note.title = $("title").value;
+                note.body = $("body").value;
+                hasUnsavedChanges = true;
+                $("save-state").textContent = "Есть несохранённые изменения";
+                $("status").textContent = "Изменения не сохранены";
             });
         });
 
         $("delete").onclick = () => {
-            clearTimeout(saveTimer);
             notes = notes.filter((item) => item.id !== note.id);
             selectedId = "";
+            hasUnsavedChanges = true;
             saveNotes();
             renderEditor();
             showToast("Заметка удалена");
@@ -211,6 +216,8 @@
             return;
         }
 
+        saveNotes();
+
         const note = {
             id: crypto.randomUUID(),
             title: "",
@@ -221,6 +228,7 @@
 
         notes.unshift(note);
         selectedId = note.id;
+        hasUnsavedChanges = true;
         saveNotes();
         renderEditor();
         $("title")?.focus();
@@ -236,7 +244,7 @@
             return;
         }
 
-        clearTimeout(saveTimer);
+        saveNotes();
         selectedId = item.dataset.id;
         renderList();
         renderEditor();
@@ -245,6 +253,14 @@
     $("editor").addEventListener("click", (event) => {
         if (event.target.closest("#empty-new")) {
             createNote();
+        }
+    });
+
+    window.addEventListener("blur", saveNotes);
+    window.addEventListener("pagehide", saveNotes);
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") {
+            saveNotes();
         }
     });
 
