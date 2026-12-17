@@ -1677,7 +1677,7 @@
   });
 
   function notesReportKey() {
-    return state.doc ? `${String(state.doc.id || "")}|${String(state.path || "")}` : "";
+    return state.doc ? String(state.doc.id || state.path || "") : "";
   }
 
   function syncNotesMiniApp() {

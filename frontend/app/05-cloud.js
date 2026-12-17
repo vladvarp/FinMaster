@@ -1661,10 +1661,10 @@
 
   function createNew() {
     state.doc = emptyDoc();
-    window.dispatchEvent(new Event("finmaster-report-changed"));
     persistCloudPrefs();
     persistChartPrefs();
     state.path = null;
+    window.dispatchEvent(new Event("finmaster-report-changed"));
     state.preview = false;
     previewReturn = "";
     historyReset("Новый отчёт");
