@@ -1435,8 +1435,11 @@
       const count = value.length;
       if (!count) return "нет";
       const units = key === "holes" ? "проём." : key === "fixtures" ? "элем." : key === "tiles" ? "плит." : key === "layouts" ? "чертеж." : key === "points" ? "точ." : key === "feeds" ? "вход." : key === "commons" ? "вывод." : key === "lays" ? "участк." : "элем.";
-      const describe = (item) => {
+      const describe = (item, index) => {
         if (!item || typeof item !== "object") return String(item);
+        if (key === "commonInputs") {
+          return String(item.name || `Вход ${index + 1}`);
+        }
         const surface = ({ wall: "стена", floor: "пол", ceiling: "потолок" })[item.surface] || "";
         if (key === "fixtures") {
           const kind = item.kind === "light" ? (item.lightName || "светильник") : "розетка";
@@ -1450,7 +1453,7 @@
         if (key === "lays") return [surface, item.wallId ? "участок стены" : "", item.tileId ? "плитка назначена" : "без плитки", item.left != null ? `смещение ${item.left}` : "", item.dir != null ? `поворот ${item.dir}°` : ""].filter(Boolean).join(" · ");
         return String(item.name || item.title || item.label || item.id || "элемент");
       };
-      const details = value.slice(0, 3).map(describe).filter(Boolean);
+      const details = value.slice(0, 3).map((item, index) => describe(item, index)).filter(Boolean);
       return `${count} ${units}${details.length ? `: ${details.join("; ")}${count > 3 ? "; …" : ""}` : ""}`;
     }
     if (typeof value === "object") {
