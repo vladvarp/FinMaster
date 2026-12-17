@@ -39,14 +39,46 @@ const flag=code=>{const country=flags[code];return country?'<img loading="lazy" 
     function toggleFav(code) {
         state.favorites=state.favorites.includes(code)?state.favorites.filter(x=>x!==code):[...state.favorites, code];persistFav();toast(state.favorites.includes(code)?"Добавлено в избранное":"Удалено из избранного")
     }
-    window.addEventListener("message", e=> {
-        if(e.source!==parent)return;if(e.data?.type==="finmaster-currency-init") {
-            if(Array.isArray(e.data.favorites))state.favorites=[...new Set(e.data.favorites.filter(x=>/^[A-Z]{3}$/.test(x)))].slice(0, 80);if(/^[A-Z]{3}$/.test(e.data.base||""))state.base=e.data.base;state.from=state.base;try {
-                localStorage.setItem("finmaster.currency.favorites", JSON.stringify(state.favorites))
-            }
-            catch(e) {
-            }
-            renderCurrencySelect("base-currency");renderAll();loadRates()
+    window.addEventListener("message", (event) => {
+        if (event.source !== parent || event.data?.type !== "finmaster-currency-init") {
+            return;
+        }
+
+        if (Array.isArray(event.data.favorites)) {
+            state.favorites = [...new Set(
+                event.data.favorites.filter(code => /^[A-Z]{3}$/.test(code))
+            )].slice(0, 80);
+        }
+
+        const nextBase = /^[A-Z]{3}$/.test(event.data.base || "")
+            ? event.data.base
+            : "EUR";
+        const baseChanged = nextBase !== state.base;
+
+        if (baseChanged) {
+            state.rates = {};
+            state.previous = {};
+            state.history = [];
+        }
+
+        state.base = nextBase;
+        state.from = state.base;
+
+        try {
+            localStorage.setItem(
+                "finmaster.currency.favorites",
+                JSON.stringify(state.favorites)
+            );
+        } catch (error) {
+        }
+
+        renderCurrencySelect("base-currency");
+        renderSelectors();
+        renderAll();
+        loadRates();
+
+        if ($("view-history").classList.contains("active")) {
+            loadHistory();
         }
     });try {
         const v=JSON.parse(localStorage.getItem("finmaster.currency.favorites")||"null");if(Array.isArray(v)&&v.length)state.favorites=v
@@ -63,21 +95,63 @@ const flag=code=>{const country=flags[code];return country?'<img loading="lazy" 
     async function loadCurrencies() {
         state.currencies=(await json(API+"/currencies")).filter(x=>x.iso_code&&x.name).sort((a, b)=>a.name.localeCompare(b.name, "ru"));renderSelectors();$("catalog-count").textContent=state.currencies.length+" валют в каталоге"
     }
+    let ratesRequestId = 0;
+
     async function loadRates() {
-        if(state.busy)return;state.busy=true;status("", "Обновление…");try {
-            const rows=await json(API+"/rates?base="+encodeURIComponent(state.base)), rates= {
-                [state.base]:1
-            };rows.forEach(x=> {
-                if(x.base===state.base&&x.quote)rates[x.quote]=Number(x.rate)
-            });state.previous=state.rates;state.rates=rates;const date=rows[0]?.date||new Date().toISOString().slice(0, 10);$("rate-date").textContent="Дата курса: "+new Intl.DateTimeFormat("ru-RU").format(new Date(date+"T12:00:00"));$("base-rate-note").textContent=state.base+" · "+name(state.base);$("updated-at").textContent=new Intl.DateTimeFormat("ru-RU",  {
-                hour:"2-digit", minute:"2-digit"
-            }).format(new Date());status("ok", "Курсы получены");renderAll()
-        }
-        catch(e) {
-            status("error", "Нет соединения");if(!Object.keys(state.rates).length)$("favorites").innerHTML='<div class="empty">Не удалось загрузить курсы. Проверьте подключение и повторите попытку.</div>';toast(e.message)
-        }
-        finally {
-            state.busy=false
+        const requestId = ++ratesRequestId;
+        const base = state.base;
+
+        state.busy = true;
+        status("", "Обновление…");
+
+        try {
+            const rows = await json(
+                API + "/rates?base=" + encodeURIComponent(base)
+            );
+
+            if (requestId !== ratesRequestId || base !== state.base) {
+                return;
+            }
+
+            const rates = { [base]: 1 };
+
+            rows.forEach(row => {
+                if (row.base === base && row.quote) {
+                    rates[row.quote] = Number(row.rate);
+                }
+            });
+
+            state.previous = state.rates;
+            state.rates = rates;
+
+            const date = rows[0]?.date || new Date().toISOString().slice(0, 10);
+            $("rate-date").textContent = "Дата курса: " +
+                new Intl.DateTimeFormat("ru-RU").format(new Date(date + "T12:00:00"));
+            $("base-rate-note").textContent = base + " · " + name(base);
+            $("updated-at").textContent = new Intl.DateTimeFormat("ru-RU", {
+                hour: "2-digit",
+                minute: "2-digit"
+            }).format(new Date());
+
+            status("ok", "Курсы получены");
+            renderAll();
+        } catch (error) {
+            if (requestId !== ratesRequestId || base !== state.base) {
+                return;
+            }
+
+            status("error", "Нет соединения");
+
+            if (!Object.keys(state.rates).length) {
+                $("favorites").innerHTML =
+                    '<div class="empty">Не удалось загрузить курсы. Проверьте подключение и повторите попытку.</div>';
+            }
+
+            toast(error.message);
+        } finally {
+            if (requestId === ratesRequestId) {
+                state.busy = false;
+            }
         }
     }
     const rate=c=>c===state.base?1:Number(state.rates[c])||null;const pairRate=(a, b)=>rate(a)&&rate(b)?rate(b)/rate(a):null;const delta=c=> {
@@ -128,14 +202,45 @@ const flag=code=>{const country=flags[code];return country?'<img loading="lazy" 
     function openTab(tab) {
         document.querySelectorAll(".tab").forEach(e=>e.classList.toggle("active", e.dataset.tab===tab));document.querySelectorAll(".view").forEach(e=>e.classList.toggle("active", e.id==="view-"+tab));if(tab==="history")loadHistory()
     }
+    let historyRequestId = 0;
+
     async function loadHistory() {
-        const code=state.historyCode, days=Number($("history-range").value), end=new Date(), start=new Date();start.setDate(start.getDate()-days);const iso=d=>d.toISOString().slice(0, 10);$("chart-empty").textContent="Загружаем историю…";$("chart-empty").style.display="grid";try {
-            const rows=await json(API+"/rates?base="+encodeURIComponent(state.base)+"&quotes="+encodeURIComponent(code)+"&from="+iso(start)+"&to="+iso(end));state.history=rows.map(x=>( {
-                date:x.date, value:Number(x.rate)
-            })).filter(x=>Number.isFinite(x.value)).sort((a, b)=>a.date.localeCompare(b.date));state.historyCode=code;drawHistory()
-        }
-        catch(e) {
-            $("chart-empty").textContent="История временно недоступна"
+        const requestId = ++historyRequestId;
+        const base = state.base;
+        const code = state.historyCode;
+        const days = Number($("history-range").value);
+        const end = new Date();
+        const start = new Date();
+        start.setDate(start.getDate() - days);
+        const iso = date => date.toISOString().slice(0, 10);
+
+        $("chart-empty").textContent = "Загружаем историю…";
+        $("chart-empty").style.display = "grid";
+
+        try {
+            const rows = await json(
+                API + "/rates?base=" + encodeURIComponent(base) +
+                "&quotes=" + encodeURIComponent(code) +
+                "&from=" + iso(start) +
+                "&to=" + iso(end)
+            );
+
+            if (requestId !== historyRequestId || base !== state.base) {
+                return;
+            }
+
+            state.history = rows.map(row => ({
+                date: row.date,
+                value: Number(row.rate)
+            }))
+                .filter(row => Number.isFinite(row.value))
+                .sort((a, b) => a.date.localeCompare(b.date));
+
+            drawHistory();
+        } catch (error) {
+            if (requestId === historyRequestId && base === state.base) {
+                $("chart-empty").textContent = "История временно недоступна";
+            }
         }
     }
     function drawHistory() {

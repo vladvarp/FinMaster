@@ -1928,10 +1928,20 @@
       grip?.addEventListener("pointercancel", stopResize);
 
       panel.querySelector(".mini-app-float__close")?.addEventListener("click", () => { panel.hidden = true; panel.style.display = "none"; });
-      window.addEventListener("finmaster-currency-history-sync", () => {
+      const syncCurrencyReport = () => {
         if (!state.doc || !frame.contentWindow) return;
-        frame.contentWindow.postMessage({ type: "finmaster-currency-init", favorites: Array.isArray(state.doc.currency_favorites) ? state.doc.currency_favorites : ["USD", "GBP", "CZK", "RUB"], base: state.doc.currency_base || "EUR" }, "*");
-      });
+
+        frame.contentWindow.postMessage({
+          type: "finmaster-currency-init",
+          favorites: Array.isArray(state.doc.currency_favorites)
+            ? state.doc.currency_favorites
+            : ["USD", "GBP", "CZK", "RUB"],
+          base: state.doc.currency_base || "EUR"
+        }, "*");
+      };
+
+      window.addEventListener("finmaster-currency-history-sync", syncCurrencyReport);
+      window.addEventListener("finmaster-report-changed", syncCurrencyReport);
       window.addEventListener("message", (event) => {
         if (event.source !== frame.contentWindow || !event.data) return;
         if (event.data.type === "finmaster-currency-request" || event.data.type === "finmaster-currency-ready") {
