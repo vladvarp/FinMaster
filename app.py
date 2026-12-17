@@ -381,7 +381,7 @@ def _is_local() -> bool:
 
 
 def _is_public_asset(path: str) -> bool:
-    if path in MOBILE_FILES or path == "/currency-rates" or path.startswith("/mini-apps/currency-rates/"):
+    if path in MOBILE_FILES or path == "/currency-rates" or path.startswith("/mini-apps/currency-rates/") or path.startswith("/mini-apps/notes-tasks/") or path.startswith("/mini-apps/text-compare/"):
         return True
     name = path.rsplit("/", 1)[-1].lower()
     return name.startswith("favicon") or name.startswith("apple-touch-icon") or name == "robots.txt"
