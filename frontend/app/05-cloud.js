@@ -2645,6 +2645,8 @@
     });
   }
 
+  window.__finmasterAskConfirm = askConfirm;
+
   function typeKindWarning(name, prevKind, nextKind) {
     const label = name || "этот тип";
     if (!prevKind && nextKind) {

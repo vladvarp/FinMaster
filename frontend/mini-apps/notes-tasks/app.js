@@ -195,8 +195,31 @@
             });
         });
 
-        $("delete").onclick = () => {
-            if (!confirm("Удалить заметку «" + (note.title || "Без названия") + "»?")) {
+        $("delete").onclick = async () => {
+            const requestId = crypto.randomUUID();
+            const confirmed = await new Promise((resolve) => {
+                const handleResponse = (event) => {
+                    if (
+                        event.source !== parent ||
+                        event.data?.type !== "finmaster-notes-delete-result" ||
+                        event.data.requestId !== requestId
+                    ) {
+                        return;
+                    }
+
+                    window.removeEventListener("message", handleResponse);
+                    resolve(!!event.data.confirmed);
+                };
+
+                window.addEventListener("message", handleResponse);
+                parent.postMessage({
+                    type: "finmaster-notes-delete-confirm",
+                    requestId,
+                    title: note.title || "Без названия",
+                }, "*");
+            });
+
+            if (!confirmed) {
                 return;
             }
 
