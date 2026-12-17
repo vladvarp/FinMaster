@@ -9,6 +9,9 @@
     let selectedId = "";
     let saveTimer = 0;
     let reportStorage = false;
+    let parentStorageLoaded = false;
+    let storageRequestAttempts = 0;
+    let storageRequestTimer = 0;
 
     const timestamp = () => new Date().toISOString();
 
@@ -45,6 +48,81 @@
         item.history = item.history.slice(0, 40);
     }
 
+    function requestParentStorage() {
+        if (parentStorageLoaded || storageRequestAttempts >= 20) {
+            return;
+        }
+
+        storageRequestAttempts += 1;
+        parent.postMessage({ type: "finmaster-notes-request" }, "*");
+
+        if (!parentStorageLoaded) {
+            storageRequestTimer = setTimeout(requestParentStorage, 300);
+        }
+    }
+
+    const HISTORY_ACTIONS = {
+        created: "Создана запись",
+        note_created: "Создана заметка",
+        task_created: "Создана задача",
+        record_created: "Создана запись",
+        updated: "Запись изменена",
+        note_updated: "Изменена заметка",
+        task_updated: "Изменена задача",
+        title_changed: "Изменено название",
+        body_changed: "Изменено содержимое заметки",
+        content_changed: "Изменено содержимое заметки",
+        tags_updated: "Обновлены метки",
+        due_changed: "Изменён срок задачи",
+        priority_changed: "Изменён приоритет задачи",
+        completed: "Задача отмечена выполненной",
+        task_completed: "Задача отмечена выполненной",
+        reopened: "Задача возвращена в работу",
+        task_reopened: "Задача возвращена в работу",
+        pinned: "Запись закреплена",
+        unpinned: "Закрепление снято",
+        deleted: "Запись удалена",
+        record_deleted: "Запись удалена"
+    };
+
+    function formatHistoryAction(action) {
+        if (action && typeof action === "object") {
+            const value = action.label || action.title || action.message ||
+                action.description || action.action || action.type || action.event;
+
+            return value ? formatHistoryAction(value) : "Изменение записи";
+        }
+
+        if (typeof action !== "string" || !action.trim()) {
+            return "Изменение записи";
+        }
+
+        const value = action.trim();
+
+        if (/^[{[]/.test(value)) {
+            try {
+                const parsed = JSON.parse(value);
+
+                if (parsed && typeof parsed === "object") {
+                    return formatHistoryAction(parsed);
+                }
+            } catch {
+                // Необработанная строка будет показана в человекочитаемом виде.
+            }
+        }
+
+        const key = value.toLowerCase().replace(/[.\\s-]+/g, "_");
+        return HISTORY_ACTIONS[key] || value.replace(/[._-]+/g, " ");
+    }
+
+    function formatHistoryDate(value) {
+        const date = new Date(value);
+
+        return Number.isNaN(date.getTime())
+            ? "Дата не указана"
+            : date.toLocaleString("ru-RU");
+    }
+
     function loadRecords() {
         try {
             records = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
@@ -56,7 +134,7 @@
             records = [];
         }
 
-        parent.postMessage({ type: "finmaster-notes-request" }, "*");
+        requestParentStorage();
     }
 
     function saveRecords() {
@@ -82,12 +160,25 @@
     }
 
     window.addEventListener("message", (event) => {
-        if (event.data?.type !== "finmaster-notes-init" || !Array.isArray(event.data.data)) {
+        if (
+            event.source !== parent ||
+            event.data?.type !== "finmaster-notes-init" ||
+            !Array.isArray(event.data.data)
+        ) {
             return;
         }
 
+        parentStorageLoaded = true;
+        clearTimeout(storageRequestTimer);
         reportStorage = true;
-        records = event.data.data;
+
+        if (event.data.hasData !== false) {
+            records = event.data.data;
+        } else if (records.length) {
+            saveRecords();
+        } else {
+            records = event.data.data;
+        }
 
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
@@ -138,8 +229,11 @@
 
     function renderActivity() {
         const history = records
-            .flatMap((item) => (item.history || []).map((entry) => ({ item, entry })))
-            .sort((first, second) => second.entry.at.localeCompare(first.entry.at));
+            .flatMap((item) => (Array.isArray(item.history) ? item.history : [])
+                .map((entry) => ({ item, entry })))
+            .sort((first, second) => {
+                return new Date(second.entry.at || 0) - new Date(first.entry.at || 0);
+            });
 
         if (!history.length) {
             $("list").innerHTML = `
@@ -155,9 +249,9 @@
         $("list").innerHTML = history.map(({ item, entry }) => `
             <div class="entry" data-id="${escapeHtml(item.id)}">
                 <div class="summary">
-                    <strong>${escapeHtml(entry.action)}</strong>
+                    <strong>${escapeHtml(formatHistoryAction(entry.action ?? entry.event ?? entry.type))}</strong>
                     <p>${escapeHtml(item.title || "Без названия")}</p>
-                    <small>${new Date(entry.at).toLocaleString("ru-RU")}</small>
+                    <small>${escapeHtml(formatHistoryDate(entry.at || entry.date || entry.timestamp))}</small>
                 </div>
             </div>
         `).join("");
@@ -216,10 +310,10 @@
     }
 
     function renderHistory(item) {
-        const entries = (item.history || []).map((entry) => `
+        const entries = (Array.isArray(item.history) ? item.history : []).map((entry) => `
             <p>
-                <small>${new Date(entry.at).toLocaleString("ru-RU")}</small>
-                — ${escapeHtml(entry.action)}
+                <small>${escapeHtml(formatHistoryDate(entry.at || entry.date || entry.timestamp))}</small>
+                — ${escapeHtml(formatHistoryAction(entry.action ?? entry.event ?? entry.type))}
             </p>
         `).join("");
 

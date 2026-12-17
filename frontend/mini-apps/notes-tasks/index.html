@@ -21,7 +21,6 @@
 
       <div class="actions">
         <button id="new" class="primary">＋ Создать</button>
-        <button id="maximize" title="Развернуть на весь экран">⛶</button>
         <button id="export" title="Экспорт">⇩</button>
         <button id="import" title="Импорт">⇧</button>
         <input id="file" type="file" accept=".json" hidden>
@@ -131,16 +130,5 @@
   <script src="/mini-apps/notes-tasks/app.js"></script>
   <script src="/mini-apps/tooltip.js"></script>
 
-  <script>
-    document.getElementById("maximize").onclick = () => {
-      parent.postMessage(
-        {
-          type: "finmaster-mini-app-maximize",
-          app: "notes-tasks"
-        },
-        "*"
-      );
-    };
-  </script>
 </body>
 </html>

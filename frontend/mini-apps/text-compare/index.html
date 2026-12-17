@@ -23,7 +23,6 @@
         <button id="swap" title="Поменять местами исходный и новый текст">⇄ Поменять местами</button>
         <button id="clear" title="Очистить оба текстовых поля">Очистить</button>
         <button id="sample" class="primary" title="Заполнить поля примером">Пример</button>
-        <button id="maximize" title="Развернуть окно на весь экран">⛶</button>
       </div>
     </header>
 
@@ -169,16 +168,5 @@
   <script src="/mini-apps/text-compare/app.js"></script>
   <script src="/mini-apps/tooltip.js"></script>
 
-  <script>
-    document.getElementById("maximize").onclick = () => {
-      parent.postMessage(
-        {
-          type: "finmaster-mini-app-maximize",
-          app: "text-compare"
-        },
-        "*"
-      );
-    };
-  </script>
 </body>
 </html>

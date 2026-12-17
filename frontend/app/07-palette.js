@@ -1697,9 +1697,11 @@
     if (!sourcePanel || sourcePanel.id !== "notes-tasks-panel") return;
 
     if (event.data.type === "finmaster-notes-request") {
+      const hasData = Array.isArray(state.doc.notes_tasks);
       sourceFrame.contentWindow.postMessage({
         type: "finmaster-notes-init",
-        data: Array.isArray(state.doc.notes_tasks) ? state.doc.notes_tasks : [],
+        data: hasData ? state.doc.notes_tasks : [],
+        hasData,
       }, "*");
     }
 
@@ -1768,7 +1770,7 @@
             <span class="mini-app-float__mark" aria-hidden="true">${mark}</span>
             ${title}
           </span>
-          <button type="button" class="mini-app-float__maximize" title="Развернуть на весь экран">⛶</button>
+          <button type="button" class="mini-app-float__maximize mini-app-float__close" aria-label="Развернуть на весь экран" title="Развернуть на весь экран">⛶</button>
           <button type="button" class="mini-app-float__close" aria-label="Закрыть" title="Закрыть">×</button>
         </header>
         <iframe class="mini-app-float__content" src="/mini-apps/${app}/index.html" title="${title}"></iframe>

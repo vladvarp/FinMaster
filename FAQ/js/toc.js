@@ -159,7 +159,22 @@ window.FAQ_TOC = [
   {
     title: "Мини-приложения",
     items: [
-      { id: "mini-apps", title: "Обзор мини-приложений", keys: "плавающие окна палитра быстрый доступ инструменты", subs: [{ id: "notes-tasks", title: "Заметки и задачи" }, { id: "editing", title: "Редактирование и автосохранение" }, { id: "filters", title: "Поиск, фильтры и сортировка" }, { id: "history", title: "История действий" }, { id: "backup", title: "Экспорт и импорт" }, { id: "notes-window", title: "Окно заметок и задач" }, { id: "text-compare", title: "Сравнение текста" }, { id: "interface", title: "Интерфейс и сравнение" }, { id: "options", title: "Настройки сравнения" }, { id: "results", title: "Результат и экспорт" }, { id: "compare-window", title: "Окно сравнения" }] },
+      { id: "mini-apps", title: "Обзор мини-приложений", keys: "плавающие окна палитра быстрый доступ инструменты" },
+      { id: "notes-tasks", title: "Заметки и задачи", keys: "заметки задачи дела список план напоминание", subs: [
+        { id: "overview", title: "Обзор" },
+        { id: "editing", title: "Редактирование и автосохранение" },
+        { id: "filters", title: "Поиск, фильтры и сортировка" },
+        { id: "history", title: "История действий" },
+        { id: "backup", title: "Экспорт и импорт" },
+        { id: "window", title: "Окно и тема" },
+      ] },
+      { id: "text-compare", title: "Сравнение текста", keys: "сравнить текст diff различия версии документы", subs: [
+        { id: "overview", title: "Обзор" },
+        { id: "interface", title: "Интерфейс и сравнение" },
+        { id: "options", title: "Настройки сравнения" },
+        { id: "results", title: "Результат и экспорт" },
+        { id: "window", title: "Окно и тема" },
+      ] },
       { id: "classic-calculator", title: "Классический калькулятор", keys: "арифметика буфер обмена отдельное окно размер фокус", subs: [
         { id: "interface", title: "Интерфейс и запуск" },
         { id: "operations", title: "Операции и ввод" },
