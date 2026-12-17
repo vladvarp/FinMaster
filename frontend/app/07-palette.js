@@ -1774,11 +1774,12 @@
       window.addEventListener("message", (event) => {
         if (event.source !== frame.contentWindow || !event.data) return;
         if (event.data.type === "finmaster-currency-request" || event.data.type === "finmaster-currency-ready") {
-          frame.contentWindow.postMessage({ type: "finmaster-currency-init", favorites: Array.isArray(state.doc?.currency_favorites) ? state.doc.currency_favorites : ["USD", "GBP", "CZK", "RUB"] }, "*");
-        } else if (event.data.type === "finmaster-currency-favorites" && state.doc && Array.isArray(event.data.favorites)) {
+          frame.contentWindow.postMessage({ type: "finmaster-currency-init", favorites: Array.isArray(state.doc?.currency_favorites) ? state.doc.currency_favorites : ["USD", "GBP", "CZK", "RUB"], base: state.doc?.currency_base || "EUR" }, "*");
+        } else if (event.data.type === "finmaster-currency-preferences" && state.doc && Array.isArray(event.data.favorites)) {
           const clean = [...new Set(event.data.favorites.filter(code => typeof code === "string" && /^[A-Z]{3}$/.test(code)))].slice(0, 80);
-          if (JSON.stringify(clean) !== JSON.stringify(state.doc.currency_favorites || [])) {
+          if (JSON.stringify(clean) !== JSON.stringify(state.doc.currency_favorites || []) || (event.data.base && event.data.base !== state.doc.currency_base)) {
             state.doc.currency_favorites = clean;
+            if (/^[A-Z]{3}$/.test(event.data.base || "")) state.doc.currency_base = event.data.base;
             markDirty();
           }
         }
