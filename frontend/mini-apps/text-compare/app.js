@@ -12,18 +12,11 @@
         "'": "&#39;"
     }[char]));
 
-    function normalizeText(value) {
-        let text = value;
+    function normalizeLine(line) {
+        let text = line;
 
         if ($("ignore-space").checked) {
-            text = text
-                .split("\n")
-                .map((line) => line.replace(/[ \t]+/g, " ").trim())
-                .join("\n");
-        }
-
-        if ($("trim").checked) {
-            text = text.split("\n").filter((line) => line.trim()).join("\n");
+            text = text.replace(/[ \t]+/g, " ").trim();
         }
 
         if ($("ignore-case").checked) {
@@ -31,6 +24,15 @@
         }
 
         return text;
+    }
+
+    function getComparableLines(value) {
+        return value.split("\n")
+            .map((line, index) => ({
+                text: normalizeLine(line),
+                originalLine: index + 1
+            }))
+            .filter((line) => !$("trim").checked || line.text.trim());
     }
 
     function getLines(value) {
@@ -155,13 +157,20 @@
     }
 
     function compareTexts() {
-        const leftText = normalizeText($("left").value);
-        const rightText = normalizeText($("right").value);
-        const left = getLines(leftText);
-        const right = getLines(rightText);
+        const leftLines = getComparableLines($("left").value);
+        const rightLines = getComparableLines($("right").value);
+        const left = leftLines.map((line) => line.text);
+        const right = rightLines.map((line) => line.text);
+        const leftText = left.join("\n");
+        const rightText = right.join("\n");
 
         if (leftText === rightText) {
-            updateStats(left.map((line, index) => ["same", line, index + 1, index + 1]));
+            updateStats(left.map((line, index) => [
+                "same",
+                line,
+                leftLines[index].originalLine,
+                rightLines[index].originalLine
+            ]));
             diffText = "";
             $("diff").innerHTML =
                 '<div class="placeholder">Тексты идентичны. Различий нет.</div>';
@@ -178,6 +187,16 @@
             return;
         }
 
+        rows.forEach((row) => {
+            if (row[2] !== null) {
+                row[2] = leftLines[row[2] - 1].originalLine;
+            }
+
+            if (row[3] !== null) {
+                row[3] = rightLines[row[3] - 1].originalLine;
+            }
+        });
+
         updateStats(rows);
         diffText = rows.map((row) =>
             (row[0] === "add" ? "+ " : row[0] === "del" ? "- " : "  ") + row[1]
@@ -192,8 +211,10 @@
                 otherText = rows[index - 1][1];
             }
 
-            return '<div class="diff-row ' + row[0] + '" data-line="' +
-                (row[2] || row[3] || index + 1) + '">' +
+            return '<div class="diff-row ' + row[0] +
+                '" data-left-line="' + (row[2] ?? "") +
+                '" data-right-line="' + (row[3] ?? "") +
+                '" data-line="' + (row[2] || row[3] || index + 1) + '">' +
                 '<span class="num">' + (index + 1) + "</span>" +
                 '<span class="mark">' + (row[0] === "add" ? "+" : row[0] === "del" ? "−" : " ") + "</span>" +
                 "<span>" + renderChangedText(row[1], row[0], otherText) + "</span></div>";
@@ -221,8 +242,9 @@
             row.classList.remove("is-current");
         });
 
+        const side = textarea.id === "left" ? "left" : "right";
         const activeRows = document.querySelectorAll(
-            '.diff-row[data-line="' + lineNumber + '"]'
+            '.diff-row[data-' + side + '-line="' + lineNumber + '"]'
         );
 
         activeRows.forEach((row) => {
