@@ -1696,7 +1696,7 @@
 
     if (event.data.type === "finmaster-notes-save" && Array.isArray(event.data.data)) {
       state.doc.notes_tasks = event.data.data;
-      markDirty();
+      markDirty("Заметки", { history: false });
     }
   });
 
