@@ -311,25 +311,6 @@
         });
     });
 
-    $("sample").addEventListener("click", () => {
-        $("left").value = [
-            "FinMaster — учёт заказов",
-            "Быстрые заметки",
-            "Сравнение текста",
-            "Автосохранение"
-        ].join("\n");
-
-        $("right").value = [
-            "FinMaster — учёт заказов и задач",
-            "Быстрые заметки",
-            "Сравнение текста",
-            "История действий",
-            "Автосохранение"
-        ].join("\n");
-
-        compareTexts();
-    });
-
     document.querySelectorAll("[data-copy]").forEach((button) => {
         button.addEventListener("click", async () => {
             try {
