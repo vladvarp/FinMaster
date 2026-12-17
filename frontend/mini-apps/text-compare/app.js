@@ -202,6 +202,18 @@
         $("status").textContent = "Сравнение завершено";
     }
 
+    function scrollDiffToRow(row) {
+        const diff = $("diff");
+        const diffRect = diff.getBoundingClientRect();
+        const rowRect = row.getBoundingClientRect();
+
+        if (rowRect.top < diffRect.top) {
+            diff.scrollTop -= diffRect.top - rowRect.top;
+        } else if (rowRect.bottom > diffRect.bottom) {
+            diff.scrollTop += rowRect.bottom - diffRect.bottom;
+        }
+    }
+
     function highlightLine(textarea) {
         const lineNumber = textarea.value.slice(0, textarea.selectionStart).split("\n").length;
 
@@ -209,9 +221,17 @@
             row.classList.remove("is-current");
         });
 
-        document.querySelectorAll('.diff-row[data-line="' + lineNumber + '"]').forEach((row) => {
+        const activeRows = document.querySelectorAll(
+            '.diff-row[data-line="' + lineNumber + '"]'
+        );
+
+        activeRows.forEach((row) => {
             row.classList.add("is-current");
         });
+
+        if (activeRows.length) {
+            scrollDiffToRow(activeRows[0]);
+        }
     }
 
     ["left", "right"].forEach((id) => {
