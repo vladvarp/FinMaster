@@ -586,6 +586,7 @@
     history.pendingLabel = "";
     history.index = next;
     state.doc = doc;
+    window.dispatchEvent(new CustomEvent("finmaster-currency-history-sync"));
     if (state.doc && typeof state.doc === "object") {
       state.doc.modified_at = new Date().toISOString();
     }
