@@ -4,81 +4,54 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <title>Заметки и задачи — FinMaster</title>
+  <title>Заметки — FinMaster</title>
   <link rel="stylesheet" href="/mini-apps/notes-tasks/style.css">
   <link rel="stylesheet" href="/mini-apps/tooltip.css">
 </head>
 <body>
   <main class="app">
-    <header>
+    <header class="app-header">
       <div class="brand">
-        <span class="logo">✎</span>
+        <span class="logo" aria-hidden="true">✎</span>
         <div>
-          <b>Заметки и задачи</b>
-          <small>Идеи, планы и дела — в одном месте</small>
+          <b>Заметки</b>
+          <small id="total">0 заметок</small>
         </div>
       </div>
 
-      <div class="actions">
-        <button id="new" class="primary">＋ Создать</button>
-        <button id="export" title="Экспорт">⇩</button>
-        <button id="import" title="Импорт">⇧</button>
-        <input id="file" type="file" accept=".json" hidden>
+      <div class="header-actions">
+        <button id="import" class="icon-button" title="Импорт заметок" aria-label="Импорт заметок">↑</button>
+        <button id="export" class="icon-button" title="Экспорт заметок" aria-label="Экспорт заметок">↓</button>
+        <input id="file" type="file" accept=".json,application/json" hidden>
+        <button id="new" class="primary">＋ Новая заметка</button>
       </div>
     </header>
 
-    <nav>
-      <button data-tab="notes" class="active">
-        Заметки
-        <span id="notes-count">0</span>
-      </button>
-      <button data-tab="tasks">
-        Задачи
-        <span id="tasks-count">0</span>
-      </button>
-      <button data-tab="activity">История</button>
-    </nav>
+    <section class="workspace">
+      <aside class="sidebar">
+        <label class="search-box">
+          <span aria-hidden="true">⌕</span>
+          <input id="search" type="search" placeholder="Поиск заметок…" autocomplete="off">
+        </label>
+        <div id="list" class="note-list"></div>
+      </aside>
 
-    <section class="toolbar">
-      <input
-        id="search"
-        placeholder="Поиск по названию, тексту и меткам…"
-      >
-
-      <select id="filter">
-        <option value="all">Все записи</option>
-        <option value="pinned">Закреплённые</option>
-        <option value="active">Активные</option>
-        <option value="done">Выполненные</option>
-      </select>
-
-      <select id="sort">
-        <option value="updated">Сначала новые</option>
-        <option value="due">По сроку</option>
-        <option value="priority">По приоритету</option>
-        <option value="title">По названию</option>
-      </select>
-    </section>
-
-    <section id="workspace">
-      <aside id="list"></aside>
-
-      <article id="editor">
-        <div class="empty">
-          <div>✦</div>
-          <b>Освободите место в голове</b>
-          <p>Создайте заметку или задачу — она сохранится автоматически.</p>
-          <button class="primary" id="empty-new">Создать первую запись</button>
+      <article id="editor" class="editor">
+        <div class="empty-editor">
+          <div class="empty-icon">✎</div>
+          <strong>Новая мысль начинается здесь</strong>
+          <span>Создайте заметку, чтобы записать её и не держать в голове.</span>
+          <button class="primary" id="empty-new">Создать заметку</button>
         </div>
       </article>
     </section>
 
-    <footer>
+    <footer class="app-footer">
       <span id="status">Готово</span>
-      <span id="total">0 записей</span>
+      <span>Изменения сохраняются автоматически</span>
     </footer>
 
-    <div id="toast"></div>
+    <div id="toast" role="status" aria-live="polite"></div>
   </main>
 
   <script>
@@ -129,6 +102,5 @@
 
   <script src="/mini-apps/notes-tasks/app.js"></script>
   <script src="/mini-apps/tooltip.js"></script>
-
 </body>
 </html>

@@ -21,7 +21,7 @@
       { group: "Разделы", ico: "⚙", title: "Справочники", sub: "статусы, единицы, продукты", run: () => setView("catalogs") },
       { group: "Мини-приложения", ico: "▦", title: "Классический калькулятор", sub: "отдельное плавающее окно", keys: "калькулятор обычный классический мини приложение", run: openTypescriptCalculator },
       { group: "Мини-приложения", ico: "💱", title: "Курсы валют", sub: "актуальные справочные курсы, избранное и конвертер", keys: "валюты валюта курс обменник конвертер доллар евро фунт крона", run: openCurrencyRates },
-      { group: "Мини-приложения", ico: "✎", title: "Заметки и задачи", sub: "заметки, чек-листы, сроки, приоритеты и история", keys: "заметки задачи дела список план напоминание", run: () => openSimpleMiniApp("notes-tasks", "Заметки и задачи", "✎") },
+      { group: "Мини-приложения", ico: "✎", title: "Заметки", sub: "быстрые записи с автосохранением", keys: "заметки записи текст", run: () => openSimpleMiniApp("notes-tasks", "Заметки", "✎") },
       { group: "Мини-приложения", ico: "⇄", title: "Сравнение текста", sub: "поиск добавленных и удалённых строк", keys: "сравнить текст diff различия версии документы", run: () => openSimpleMiniApp("text-compare", "Сравнение текста", "⇄") },
 
       { group: "Действия", ico: "⚗", title: "Генератор тестовых отчётов", searchOnly: true, sub: "создать синтетический .fmaster с настраиваемыми данными", keys: "тестирование генератор тестовый отчёт нагрузка", run: () => { const api = window.pywebview?.api; if (api?.test_report_open) api.test_report_open(); else toast("Окно генератора недоступно в текущем режиме запуска"); } },
@@ -1696,7 +1696,7 @@
 
     if (event.data.type === "finmaster-notes-save" && Array.isArray(event.data.data)) {
       state.doc.notes_tasks = event.data.data;
-      markDirty("Заметки", { history: false });
+      markDirty("Заметки");
     }
   });
 
@@ -2006,7 +2006,7 @@
       else if (action === "search") $("palette-ask")?.click();
       else if (action === "typescript-calculator") openTypescriptCalculator();
       else if (action === "currency-rates") openCurrencyRates();
-      else if (action === "notes-tasks") openSimpleMiniApp("notes-tasks", "Заметки и задачи", "✎");
+      else if (action === "notes-tasks") openSimpleMiniApp("notes-tasks", "Заметки", "✎");
       else if (action === "text-compare") openSimpleMiniApp("text-compare", "Сравнение текста", "⇄");
     };
 
