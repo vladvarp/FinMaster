@@ -41,13 +41,7 @@ const flag=code=>{const country=flags[code];return country?'<img loading="lazy" 
     }
     window.addEventListener("message", e=> {
         if(e.source!==parent)return;if(e.data?.type==="finmaster-currency-init") {
-            if(Array.isArray(e.data.favorites))state.favorites=[...new Set(e.data.favorites.filter(x=>/^[A-Z] {
-                3
-            }
-            $/.test(x)))].slice(0, 80);if(/^[A-Z] {
-                3
-            }
-            $/.test(e.data.base||""))state.base=e.data.base;state.from=state.base;try {
+            if(Array.isArray(e.data.favorites))state.favorites=[...new Set(e.data.favorites.filter(x=>/^[A-Z]{3}$/.test(x)))].slice(0, 80);if(/^[A-Z]{3}$/.test(e.data.base||""))state.base=e.data.base;state.from=state.base;try {
                 localStorage.setItem("finmaster.currency.favorites", JSON.stringify(state.favorites))
             }
             catch(e) {
