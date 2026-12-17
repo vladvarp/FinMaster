@@ -1708,7 +1708,8 @@
       markDirty();
     }
   });
-\n  function openTypescriptCalculator() {
+
+  function openTypescriptCalculator() {
     let panel = $("typescript-calculator-panel");
     if (!panel) {
       panel = document.createElement("section");
