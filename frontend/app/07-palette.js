@@ -1735,6 +1735,7 @@
         <iframe class="mini-app-float__content" src="/typescript-calculator" title="Классический калькулятор"></iframe>
       `;
       document.body.appendChild(panel);
+      panel.addEventListener("pointerenter", () => focusMiniApp(panel));
       panel.addEventListener("pointerdown", () => focusMiniApp(panel), true);
       panel.querySelector(".mini-app-float__close")?.addEventListener("click", () => { panel.hidden = true; panel.style.display = "none"; });
 
@@ -1786,6 +1787,7 @@
       `;
 
       document.body.appendChild(panel);
+      panel.addEventListener("pointerenter", () => focusMiniApp(panel));
       panel.addEventListener("pointerdown", () => focusMiniApp(panel), true);
       panel.querySelector(".mini-app-float__close")?.addEventListener("click", () => {
         panel.hidden = true;
@@ -1887,6 +1889,7 @@
         </header>
         <iframe class="mini-app-float__content" src="/currency-rates" title="Курсы валют"></iframe><div class="mini-app-float__resize" role="separator" aria-label="Изменить размер окна"></div>`;
       document.body.appendChild(panel);
+      panel.addEventListener("pointerenter", () => focusMiniApp(panel));
       panel.addEventListener("pointerdown", () => focusMiniApp(panel), true);
       const frame = panel.querySelector("iframe");
       const grip = panel.querySelector(".mini-app-float__resize");
