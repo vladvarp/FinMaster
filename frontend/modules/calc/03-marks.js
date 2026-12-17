@@ -42,7 +42,7 @@
       seen.add(id);
 
       const rawName = String(raw.name || "").trim().slice(0, 48);
-      const row = { id, name: /^Вход \\d+$/.test(rawName) ? "" : rawName };
+      const row = { id, name: /^Вход \d+$/.test(rawName) ? "" : rawName };
 
       if (linked.has(id)) {
         rows.push(row);
