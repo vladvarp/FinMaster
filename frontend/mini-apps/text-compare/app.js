@@ -244,8 +244,9 @@
         };
 
         textarea.addEventListener("input", update);
-        textarea.addEventListener("pointermove", () => highlightLine(textarea));
+        textarea.addEventListener("click", () => highlightLine(textarea));
         textarea.addEventListener("keyup", () => highlightLine(textarea));
+        textarea.addEventListener("select", () => highlightLine(textarea));
     });
 
     ["ignore-space", "ignore-case", "trim"].forEach((id) => {
