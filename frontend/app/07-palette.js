@@ -20,7 +20,7 @@
       { group: "Разделы", ico: "⌖", title: "Карта", sub: "адреса заказов и заказчиков, личные метки и маршруты", keys: "карта адреса метки маршрут 2гис", run: () => setView("map") },
       { group: "Разделы", ico: "⚙", title: "Справочники", sub: "статусы, единицы, продукты", run: () => setView("catalogs") },
       { group: "Мини-приложения", ico: "▦", title: "Классический калькулятор", sub: "отдельное плавающее окно", keys: "калькулятор обычный классический мини приложение", run: openTypescriptCalculator },
-      { group: "Мини-приложения", ico: "💱", title: "Курсы валют", sub: "актуальные справочные курсы, избранное и конвертер", keys: "валюты валюта курс обменник конвертер доллар евро фунт крона", run: openCurrencyRates },
+      { group: "Мини-приложения", ico: "💱", title: "Курсы валют", sub: "актуальные справочные курсы, избранное и конвертер", keys: "валюты валюта курс обменник конвертер доллар евро фунт крона", run: openCurrencyRates },\n      { group: "Мини-приложения", ico: "✎", title: "Заметки и задачи", sub: "заметки, чек-листы, сроки, приоритеты и история", keys: "заметки задачи дела список план напоминание", run: () => openSimpleMiniApp("notes-tasks", "Заметки и задачи", "✎") },\n      { group: "Мини-приложения", ico: "⇄", title: "Сравнение текста", sub: "поиск добавленных и удалённых строк", keys: "сравнить текст diff различия версии документы", run: () => openSimpleMiniApp("text-compare", "Сравнение текста", "⇄") },
 
       { group: "Действия", ico: "⚗", title: "Генератор тестовых отчётов", searchOnly: true, sub: "создать синтетический .fmaster с настраиваемыми данными", keys: "тестирование генератор тестовый отчёт нагрузка", run: () => { const api = window.pywebview?.api; if (api?.test_report_open) api.test_report_open(); else toast("Окно генератора недоступно в текущем режиме запуска"); } },
       {
@@ -1669,7 +1669,7 @@
   }
   window.addEventListener("message", (event) => {
     if (event.data?.type !== "finmaster-mini-app-focus") return;
-    const id = event.data.app === "currency-rates" ? "currency-rates-panel" : event.data.app === "typescript-calculator" ? "typescript-calculator-panel" : "";
+    const id = event.data.app === "currency-rates" ? "currency-rates-panel" : event.data.app === "typescript-calculator" ? "typescript-calculator-panel" : ["notes-tasks", "text-compare"].includes(event.data.app) ? event.data.app + "-panel" : "";
     const panel = id ? document.getElementById(id) : null;
     if (panel && event.source === panel.querySelector("iframe")?.contentWindow) focusMiniApp(panel);
   });
@@ -1716,6 +1716,31 @@
     panel.hidden = false;
     panel.style.display = "flex";
     focusMiniApp(panel);
+  }
+
+  function openSimpleMiniApp(app, title, mark) {
+    const id = app + "-panel";
+    let panel = $(id);
+    if (!panel) {
+      panel = document.createElement("section");
+      panel.id = id;
+      panel.className = "mini-app-float";
+      panel.setAttribute("role", "dialog");
+      panel.setAttribute("aria-label", title);
+      panel.innerHTML = `<header class="mini-app-float__bar"><span class="mini-app-float__title"><span class="mini-app-float__mark" aria-hidden="true">${mark}</span> ${title}</span><button type="button" class="mini-app-float__close" aria-label="Закрыть" title="Закрыть">×</button></header><iframe class="mini-app-float__content" src="/mini-apps/${app}/index.html" title="${title}"></iframe><div class="mini-app-float__resize" role="separator" aria-label="Изменить размер окна"></div>`;
+      document.body.appendChild(panel);
+      panel.addEventListener("pointerdown", () => focusMiniApp(panel), true);
+      panel.querySelector(".mini-app-float__close")?.addEventListener("click", () => { panel.hidden = true; panel.style.display = "none"; });
+      const bar = panel.querySelector(".mini-app-float__bar"), grip = panel.querySelector(".mini-app-float__resize");
+      let drag = null, resize = null;
+      bar?.addEventListener("pointerdown", e => { if(e.target.closest("button"))return; const rect=panel.getBoundingClientRect();drag={x:e.clientX-rect.left,y:e.clientY-rect.top};bar.setPointerCapture(e.pointerId); });
+      bar?.addEventListener("pointermove", e => {if(!drag)return;panel.style.left=Math.max(0,Math.min(innerWidth-panel.offsetWidth,e.clientX-drag.x))+"px";panel.style.top=Math.max(0,Math.min(innerHeight-48,e.clientY-drag.y))+"px";panel.style.right="auto"});
+      bar?.addEventListener("pointerup",()=>drag=null);bar?.addEventListener("pointercancel",()=>drag=null);
+      grip?.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();const r=panel.getBoundingClientRect();resize={x:e.clientX,y:e.clientY,w:r.width,h:r.height};grip.setPointerCapture(e.pointerId)});
+      grip?.addEventListener("pointermove",e=>{if(!resize)return;panel.style.width=Math.max(360,Math.min(innerWidth-16,resize.w+e.clientX-resize.x))+"px";panel.style.height=Math.max(320,Math.min(innerHeight-16,resize.h+e.clientY-resize.y))+"px"});
+      const stop=()=>resize=null;grip?.addEventListener("pointerup",stop);grip?.addEventListener("pointercancel",stop);
+    }
+    panel.hidden=false;panel.style.display="flex";focusMiniApp(panel);
   }
 
   function openCurrencyRates() {
