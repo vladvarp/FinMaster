@@ -25,3 +25,4 @@ body{background:var(--calc-bg)}
 .key.equals:hover{background:var(--calc-equals)}
 .key.zero{grid-column:span 2}
 @media(max-height:390px){.calculator{padding:7px}.display{flex-basis:57px;min-height:57px;padding:4px}.clipboard-tools{padding:5px 0}.clipboard-button{height:25px}.keys{gap:4px}.key{height:35px;border-radius:8px}}
+*{scrollbar-width:thin;scrollbar-color:var(--accent) transparent}::-webkit-scrollbar{width:7px;height:7px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:8px}.fm-tooltip{position:fixed;z-index:99999;max-width:260px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--ink);font:11px/1.35 Inter,"Segoe UI",sans-serif;box-shadow:0 8px 24px #0004;pointer-events:none;opacity:0;transform:translateY(3px);transition:opacity .12s,transform .12s}.fm-tooltip.visible{opacity:1;transform:translateY(0)}

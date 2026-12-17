@@ -1670,13 +1670,13 @@
     panel.style.zIndex = String(miniAppZIndex);
   }
   window.addEventListener("message", (event) => {
-    if (event.data?.type !== "finmaster-mini-app-focus") return;
+    if(event.data?.type==="finmaster-mini-app-maximize"&&["notes-tasks","text-compare"].includes(event.data.app)){const p=document.getElementById(event.data.app+"-panel");if(p){p.classList.add("mini-app-float--maximized");focusMiniApp(p)}return;}\n    if (event.data?.type !== "finmaster-mini-app-focus") return;
     const id = event.data.app === "currency-rates" ? "currency-rates-panel" : event.data.app === "typescript-calculator" ? "typescript-calculator-panel" : ["notes-tasks", "text-compare"].includes(event.data.app) ? event.data.app + "-panel" : "";
     const panel = id ? document.getElementById(id) : null;
     if (panel && event.source === panel.querySelector("iframe")?.contentWindow) focusMiniApp(panel);
   });
 
-  function openTypescriptCalculator() {
+  window.addEventListener("message", (event) => {\n    if (!event.data || !state.doc) return;\n    const sourcePanel = [...document.querySelectorAll(".mini-app-float iframe")].find(frame => frame.contentWindow === event.source)?.closest(".mini-app-float");\n    if (!sourcePanel || sourcePanel.id !== "notes-tasks-panel") return;\n    if (event.data.type === "finmaster-notes-request") sourcePanel.querySelector("iframe")?.contentWindow?.postMessage({type:"finmaster-notes-init",data:Array.isArray(state.doc.notes_tasks)?state.doc.notes_tasks:[]}, "*");\n    if (event.data.type === "finmaster-notes-save" && Array.isArray(event.data.data)) { state.doc.notes_tasks = event.data.data; markDirty(); }\n  });\n\n  function openTypescriptCalculator() {
     let panel = $("typescript-calculator-panel");
     if (!panel) {
       panel = document.createElement("section");
@@ -1729,11 +1729,11 @@
       panel.className = "mini-app-float";
       panel.setAttribute("role", "dialog");
       panel.setAttribute("aria-label", title);
-      panel.innerHTML = `<header class="mini-app-float__bar"><span class="mini-app-float__title"><span class="mini-app-float__mark" aria-hidden="true">${mark}</span> ${title}</span><button type="button" class="mini-app-float__close" aria-label="Закрыть" title="Закрыть">×</button></header><iframe class="mini-app-float__content" src="/mini-apps/${app}/index.html" title="${title}"></iframe><div class="mini-app-float__resize" role="separator" aria-label="Изменить размер окна"></div>`;
+      panel.innerHTML = `<header class="mini-app-float__bar"><span class="mini-app-float__title"><span class="mini-app-float__mark" aria-hidden="true">${mark}</span> ${title}</span><button type="button" class="mini-app-float__maximize" title="Развернуть на весь экран">⛶</button><button type="button" class="mini-app-float__close" aria-label="Закрыть" title="Закрыть">×</button></header><iframe class="mini-app-float__content" src="/mini-apps/${app}/index.html" title="${title}"></iframe><div class="mini-app-float__resize" role="separator" aria-label="Изменить размер окна"></div>`;
       document.body.appendChild(panel);
       panel.addEventListener("pointerdown", () => focusMiniApp(panel), true);
       panel.querySelector(".mini-app-float__close")?.addEventListener("click", () => { panel.hidden = true; panel.style.display = "none"; });
-      const bar = panel.querySelector(".mini-app-float__bar"), grip = panel.querySelector(".mini-app-float__resize");
+      panel.querySelector(".mini-app-float__maximize")?.addEventListener("click",()=>panel.classList.toggle("mini-app-float--maximized"));panel.style.width="1680px";panel.style.height="480px";panel.style.maxWidth="calc(100vw - 24px)";panel.style.maxHeight="calc(100vh - 24px)";const bar = panel.querySelector(".mini-app-float__bar"), grip = panel.querySelector(".mini-app-float__resize");
       let drag = null, resize = null;
       bar?.addEventListener("pointerdown", e => { if(e.target.closest("button"))return; const rect=panel.getBoundingClientRect();drag={x:e.clientX-rect.left,y:e.clientY-rect.top};bar.setPointerCapture(e.pointerId); });
       bar?.addEventListener("pointermove", e => {if(!drag)return;panel.style.left=Math.max(0,Math.min(innerWidth-panel.offsetWidth,e.clientX-drag.x))+"px";panel.style.top=Math.max(0,Math.min(innerHeight-48,e.clientY-drag.y))+"px";panel.style.right="auto"});
@@ -1927,3 +1927,4 @@
   }
 
   initSidebarQuickbar();
+\n  const miniMaxStyle=document.createElement("style");miniMaxStyle.textContent=".mini-app-float--maximized{position:fixed!important;inset:20px!important;width:auto!important;height:auto!important;max-width:none!important;max-height:none!important;z-index:2147483640!important}.mini-app-float--maximized .mini-app-float__content{flex:1;min-height:0}";document.head.appendChild(miniMaxStyle);
