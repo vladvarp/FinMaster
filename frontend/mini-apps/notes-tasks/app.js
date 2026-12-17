@@ -1,14 +1,477 @@
-(()=> {
-  "use strict";
-  const $=id=>document.getElementById(id),
-  KEY="finmaster.notesTasks.v1";
-  let data=[],
-  tab="notes",
-  selected="",
-  timer=0;
-  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;
-  ","<":"&lt;
-  ",">":"&gt;
-  ",'"':"&quot;","'":"&#39;
-  "}[c]));const stamp=()=>new Date().toISOString();let reportStorage=false;const load=()=>{try{data=JSON.parse(localStorage.getItem(KEY)||"[]");if(!Array.isArray(data))data=[]}catch{data=[]}parent.postMessage({type:"finmaster-notes-request"},"*")};const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch{}if(reportStorage)parent.postMessage({type:"finmaster-notes-save",data},"*");$("status").textContent="Сохранено · "+new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});counts()};window.addEventListener("message",e=>{if(e.data?.type==="finmaster-notes-init"&&Array.isArray(e.data.data)){reportStorage=true;data=e.data.data;try{localStorage.setItem(KEY,JSON.stringify(data))}catch{}drawList();drawEditor()}});const counts=()=>{$("notes-count").textContent=data.filter(x=>x.type==="notes").length;$("tasks-count").textContent=data.filter(x=>x.type==="tasks"&&!x.done).length;$("total").textContent=data.length+" записей"};const toast=t=>{$("toast").textContent=t;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),1700)};const log=(item,action)=>{item.history=item.history||[];item.history.unshift({at:stamp(),action});item.history=item.history.slice(0,40)};function filtered(){let q=$("search").value.toLowerCase(),f=$("filter").value,s=$("sort").value;let a=data.filter(x=>x.type===tab&&(x.title+" "+x.body+" "+x.tags).toLowerCase().includes(q));if(f==="pinned")a=a.filter(x=>x.pinned);if(f==="active")a=a.filter(x=>!x.done);if(f==="done")a=a.filter(x=>x.done);a.sort((x,y)=>s==="title"?x.title.localeCompare(y.title,"ru"):s==="due"?(x.due||"9999").localeCompare(y.due||"9999"):s==="priority"?(y.priority||0)-(x.priority||0):(y.updated||"").localeCompare(x.updated||""));return a}function drawList(){if(tab==="activity"){let rows=data.flatMap(x=>(x.history||[]).map(h=>({x,h}))).sort((a,b)=>b.h.at.localeCompare(a.h.at));$("list").innerHTML=rows.length?rows.map(({x,h})=>'<div class="entry" data-id="'+esc(x.id)+'"><div class="summary"><strong>'+esc(h.action)+'</strong><p>'+esc(x.title||"Без названия")+'</p><small>'+new Date(h.at).toLocaleString("ru-RU")+'</small></div></div>').join(""):'<div class="empty"><b>История пока пуста</b><p>Здесь появятся понятные записи о создании, изменении, закреплении и выполнении.</p></div>';counts();return}let a=filtered();$("list").innerHTML=a.length?a.map(x=>'<div class="entry '+(x.id===selected?"active":"")+'" data-id="'+esc(x.id)+'"><input class="check" type="checkbox" '+(x.done?"checked":"")+' data-done="'+esc(x.id)+'"><div class="summary"><strong>'+esc(x.title||"Без названия")+' '+(x.pinned?'<span class="pin">◆</span>':"")+'</strong><p>'+esc(x.body.replace(/\s+/g," ").slice(0,95))+'</p><small>'+esc(x.tags||"Без меток")+(x.due?" · "+esc(x.due):"")+'</small></div></div>').join(""):'<div class="empty"><b>Ничего не найдено</b><p>Создайте запись или измените фильтр.</p></div>';counts()}function drawEditor(){let x=data.find(x=>x.id===selected);if(!x){$("editor").innerHTML='<div class="empty"><div>✦</div><b>Освободите место в голове</b><p>Создайте заметку или задачу — она сохранится автоматически.</p><button class="primary" id="empty-new">Создать первую запись</button></div>';return} $("editor").innerHTML='<div class="edit"><div class="edit-head"><span>'+ (x.type==="tasks"?"☑ Задача":"✎ Заметка")+'</span><div><button id="pin">'+(x.pinned?"◆ Закреплена":"◇ Закрепить")+'</button><button id="delete" class="danger">Удалить</button></div></div><input class="title" id="title" value="'+esc(x.title)+'" placeholder="Название"><div class="meta"><select id="priority"><option value="0">Обычный приоритет</option><option value="1">Средний приоритет</option><option value="2">Высокий приоритет</option></select><input id="due" type="date" value="'+esc(x.due||"")+'" title="Срок"><input id="tags" value="'+esc(x.tags||"")+'" placeholder="Метки через запятую"></div><textarea id="body" placeholder="Запишите мысль,
-  подробности или план…">'+esc(x.body)+'</textarea><div class="edit-foot"><label><input id="done" type="checkbox" '+(x.done?"checked":"")+' '+(x.type==="notes"?"disabled":"")+'> Выполнено</label><small>Изменено '+new Date(x.updated).toLocaleString("ru-RU")+'</small></div><div class="edit-foot"><button id="history">История изменений</button><small>Автосохранение · локально в этом браузере</small></div><div id="history-box"></div></div>'; $("priority").value=String(x.priority||0);["title","body","tags","due","priority","done"].forEach(id=>$(id).addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(()=>{let old=x.title,bodyBefore=x.body,tagsBefore=x.tags,dueBefore=x.due,priorityBefore=x.priority,doneBefore=x.done;x.title=$("title").value;x.body=$("body").value;x.tags=$("tags").value;x.due=$("due").value;x.priority=+$("priority").value;x.done=$("done").checked;x.updated=stamp();if(old!==x.title)log(x,"Изменено название");else if(x.body!==bodyBefore)log(x,"Изменено содержимое заметки");else if(x.tags!==tagsBefore)log(x,"Обновлены метки");else if(x.due!==dueBefore)log(x,"Изменён срок задачи");else if(x.priority!==priorityBefore)log(x,"Изменён приоритет задачи");else if(x.done!==doneBefore)log(x,x.done?"Задача отмечена выполненной":"Задача возвращена в работу");save();drawList();drawEditor()},250)}));$("pin").onclick=()=>{x.pinned=!x.pinned;x.updated=stamp();log(x,x.pinned?"Запись закреплена":"Закрепление снято");save();drawList();drawEditor()};$("delete").onclick=()=>{if(confirm("Удалить запись «"+x.title+"»?")){data=data.filter(y=>y.id!==x.id);selected="";save();drawList();drawEditor();toast("Запись удалена")}};$("history").onclick=()=>{$("history-box").innerHTML='<h4>История действий</h4>'+(x.history||[]).map(h=>'<p><small>'+new Date(h.at).toLocaleString("ru-RU")+'</small> — '+esc(h.action)+'</p>').join("")||"История пока пуста"} }function create(){let x={id:crypto.randomUUID(),type:tab,title:"",body:"",tags:"",due:"",priority:0,done:false,pinned:false,created:stamp(),updated:stamp(),history:[]};log(x,tab==="tasks"?"Создана задача":"Создана заметка");data.unshift(x);selected=x.id;save();drawList();drawEditor();$("title")?.focus()}document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));$("filter").value="all";selected="";drawList();drawEditor()});$("new").onclick=create;$("editor").addEventListener("click",e=>{if(e.target.closest("#empty-new"))create()});$("search").oninput=drawList;$("filter").onchange=drawList;$("sort").onchange=drawList;$("list").onclick=e=>{let done=e.target.closest("[data-done]");if(done){let x=data.find(x=>x.id===done.dataset.done);x.done=done.checked;x.updated=stamp();log(x,x.done?"Задача отмечена выполненной":"Задача возвращена в работу");save();drawList();drawEditor();return}let row=e.target.closest("[data-id]");if(row){selected=row.dataset.id;drawList();drawEditor()}};$("export").onclick=()=>{let b=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="finmaster-notes-tasks.json";a.click();URL.revokeObjectURL(a.href);toast("Экспорт готов")};$("import").onclick=()=>$("file").click();$("file").onchange=async e=>{try{let v=JSON.parse(await e.target.files[0].text());if(!Array.isArray(v))throw Error();if(data.length&&!confirm("Импорт заменит текущие заметки и задачи. Продолжить?"))return;data=v;save();drawList();drawEditor();toast("Импортировано")}catch{toast("Не удалось импортировать файл")}};load();drawList();drawEditor()})();
+(() => {
+    "use strict";
+
+    const $ = (id) => document.getElementById(id);
+    const STORAGE_KEY = "finmaster.notesTasks.v1";
+
+    let records = [];
+    let currentTab = "notes";
+    let selectedId = "";
+    let saveTimer = 0;
+    let reportStorage = false;
+
+    const timestamp = () => new Date().toISOString();
+
+    function escapeHtml(value) {
+        const entities = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        };
+
+        return String(value ?? "").replace(/[&<>"']/g, (character) => entities[character]);
+    }
+
+    function updateCounters() {
+        $("notes-count").textContent = records.filter((item) => item.type === "notes").length;
+        $("tasks-count").textContent = records.filter((item) => item.type === "tasks" && !item.done).length;
+        $("total").textContent = records.length + " записей";
+    }
+
+    function showToast(message) {
+        $("toast").textContent = message;
+        $("toast").classList.add("show");
+
+        setTimeout(() => {
+            $("toast").classList.remove("show");
+        }, 1700);
+    }
+
+    function addHistory(item, action) {
+        item.history = item.history || [];
+        item.history.unshift({ at: timestamp(), action });
+        item.history = item.history.slice(0, 40);
+    }
+
+    function loadRecords() {
+        try {
+            records = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+
+            if (!Array.isArray(records)) {
+                records = [];
+            }
+        } catch {
+            records = [];
+        }
+
+        parent.postMessage({ type: "finmaster-notes-request" }, "*");
+    }
+
+    function saveRecords() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+        } catch {
+            // Storage may be unavailable or full.
+        }
+
+        if (reportStorage) {
+            parent.postMessage({
+                type: "finmaster-notes-save",
+                data: records
+            }, "*");
+        }
+
+        $("status").textContent = "Сохранено · " + new Date().toLocaleTimeString("ru-RU", {
+            hour: "2-digit",
+            minute: "2-digit"
+        });
+
+        updateCounters();
+    }
+
+    window.addEventListener("message", (event) => {
+        if (event.data?.type !== "finmaster-notes-init" || !Array.isArray(event.data.data)) {
+            return;
+        }
+
+        reportStorage = true;
+        records = event.data.data;
+
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+        } catch {
+            // Storage may be unavailable or full.
+        }
+
+        renderList();
+        renderEditor();
+    });
+
+    function getFilteredRecords() {
+        const query = $("search").value.toLowerCase();
+        const filter = $("filter").value;
+        const sort = $("sort").value;
+
+        let result = records.filter((item) => {
+            const text = (item.title + " " + item.body + " " + item.tags).toLowerCase();
+            return item.type === currentTab && text.includes(query);
+        });
+
+        if (filter === "pinned") {
+            result = result.filter((item) => item.pinned);
+        } else if (filter === "active") {
+            result = result.filter((item) => !item.done);
+        } else if (filter === "done") {
+            result = result.filter((item) => item.done);
+        }
+
+        result.sort((first, second) => {
+            if (sort === "title") {
+                return first.title.localeCompare(second.title, "ru");
+            }
+
+            if (sort === "due") {
+                return (first.due || "9999").localeCompare(second.due || "9999");
+            }
+
+            if (sort === "priority") {
+                return (second.priority || 0) - (first.priority || 0);
+            }
+
+            return (second.updated || "").localeCompare(first.updated || "");
+        });
+
+        return result;
+    }
+
+    function renderActivity() {
+        const history = records
+            .flatMap((item) => (item.history || []).map((entry) => ({ item, entry })))
+            .sort((first, second) => second.entry.at.localeCompare(first.entry.at));
+
+        if (!history.length) {
+            $("list").innerHTML = `
+                <div class="empty">
+                    <b>История пока пуста</b>
+                    <p>Здесь появятся записи о создании, изменении, закреплении и выполнении.</p>
+                </div>
+            `;
+            updateCounters();
+            return;
+        }
+
+        $("list").innerHTML = history.map(({ item, entry }) => `
+            <div class="entry" data-id="${escapeHtml(item.id)}">
+                <div class="summary">
+                    <strong>${escapeHtml(entry.action)}</strong>
+                    <p>${escapeHtml(item.title || "Без названия")}</p>
+                    <small>${new Date(entry.at).toLocaleString("ru-RU")}</small>
+                </div>
+            </div>
+        `).join("");
+
+        updateCounters();
+    }
+
+    function renderList() {
+        if (currentTab === "activity") {
+            renderActivity();
+            return;
+        }
+
+        const filteredRecords = getFilteredRecords();
+
+        if (!filteredRecords.length) {
+            $("list").innerHTML = `
+                <div class="empty">
+                    <b>Ничего не найдено</b>
+                    <p>Создайте запись или измените фильтр.</p>
+                </div>
+            `;
+            updateCounters();
+            return;
+        }
+
+        $("list").innerHTML = filteredRecords.map((item) => `
+            <div class="entry ${item.id === selectedId ? "active" : ""}" data-id="${escapeHtml(item.id)}">
+                <input class="check" type="checkbox" ${item.done ? "checked" : ""} data-done="${escapeHtml(item.id)}">
+                <div class="summary">
+                    <strong>
+                        ${escapeHtml(item.title || "Без названия")}
+                        ${item.pinned ? '<span class="pin">◆</span>' : ""}
+                    </strong>
+                    <p>${escapeHtml(item.body.replace(/\s+/g, " ").slice(0, 95))}</p>
+                    <small>
+                        ${escapeHtml(item.tags || "Без меток")}
+                        ${item.due ? " · " + escapeHtml(item.due) : ""}
+                    </small>
+                </div>
+            </div>
+        `).join("");
+
+        updateCounters();
+    }
+
+    function renderEmptyEditor() {
+        $("editor").innerHTML = `
+            <div class="empty">
+                <div>✦</div>
+                <b>Освободите место в голове</b>
+                <p>Создайте заметку или задачу — она сохранится автоматически.</p>
+                <button class="primary" id="empty-new">Создать первую запись</button>
+            </div>
+        `;
+    }
+
+    function renderHistory(item) {
+        const entries = (item.history || []).map((entry) => `
+            <p>
+                <small>${new Date(entry.at).toLocaleString("ru-RU")}</small>
+                — ${escapeHtml(entry.action)}
+            </p>
+        `).join("");
+
+        $("history-box").innerHTML = "<h4>История действий</h4>" + (entries || "История пока пуста");
+    }
+
+    function bindEditorEvents(item) {
+        ["title", "body", "tags", "due", "priority", "done"].forEach((fieldId) => {
+            $(fieldId).addEventListener("input", () => {
+                clearTimeout(saveTimer);
+
+                saveTimer = setTimeout(() => {
+                    const previous = {
+                        title: item.title,
+                        body: item.body,
+                        tags: item.tags,
+                        due: item.due,
+                        priority: item.priority,
+                        done: item.done
+                    };
+
+                    item.title = $("title").value;
+                    item.body = $("body").value;
+                    item.tags = $("tags").value;
+                    item.due = $("due").value;
+                    item.priority = +$("priority").value;
+                    item.done = $("done").checked;
+                    item.updated = timestamp();
+
+                    if (previous.title !== item.title) {
+                        addHistory(item, "Изменено название");
+                    } else if (previous.body !== item.body) {
+                        addHistory(item, "Изменено содержимое заметки");
+                    } else if (previous.tags !== item.tags) {
+                        addHistory(item, "Обновлены метки");
+                    } else if (previous.due !== item.due) {
+                        addHistory(item, "Изменён срок задачи");
+                    } else if (previous.priority !== item.priority) {
+                        addHistory(item, "Изменён приоритет задачи");
+                    } else if (previous.done !== item.done) {
+                        addHistory(item, item.done
+                            ? "Задача отмечена выполненной"
+                            : "Задача возвращена в работу");
+                    }
+
+                    saveRecords();
+                    renderList();
+                    renderEditor();
+                }, 250);
+            });
+        });
+
+        $("pin").onclick = () => {
+            item.pinned = !item.pinned;
+            item.updated = timestamp();
+
+            addHistory(item, item.pinned ? "Запись закреплена" : "Закрепление снято");
+            saveRecords();
+            renderList();
+            renderEditor();
+        };
+
+        $("delete").onclick = () => {
+            if (!confirm("Удалить запись «" + item.title + "»?")) {
+                return;
+            }
+
+            records = records.filter((record) => record.id !== item.id);
+            selectedId = "";
+
+            saveRecords();
+            renderList();
+            renderEditor();
+            showToast("Запись удалена");
+        };
+
+        $("history").onclick = () => renderHistory(item);
+    }
+
+    function renderEditor() {
+        const item = records.find((record) => record.id === selectedId);
+
+        if (!item) {
+            renderEmptyEditor();
+            return;
+        }
+
+        $("editor").innerHTML = `
+            <div class="edit">
+                <div class="edit-head">
+                    <span>${item.type === "tasks" ? "☑ Задача" : "✎ Заметка"}</span>
+                    <div>
+                        <button id="pin">${item.pinned ? "◆ Закреплена" : "◇ Закрепить"}</button>
+                        <button id="delete" class="danger">Удалить</button>
+                    </div>
+                </div>
+
+                <input class="title" id="title" value="${escapeHtml(item.title)}" placeholder="Название">
+
+                <div class="meta">
+                    <select id="priority">
+                        <option value="0">Обычный приоритет</option>
+                        <option value="1">Средний приоритет</option>
+                        <option value="2">Высокий приоритет</option>
+                    </select>
+                    <input id="due" type="date" value="${escapeHtml(item.due || "")}" title="Срок">
+                    <input id="tags" value="${escapeHtml(item.tags || "")}" placeholder="Метки через запятую">
+                </div>
+
+                <textarea id="body" placeholder="Запишите мысль, подробности или план…">${escapeHtml(item.body)}</textarea>
+
+                <div class="edit-foot">
+                    <label>
+                        <input id="done" type="checkbox" ${item.done ? "checked" : ""} ${item.type === "notes" ? "disabled" : ""}>
+                        Выполнено
+                    </label>
+                    <small>Изменено ${new Date(item.updated).toLocaleString("ru-RU")}</small>
+                </div>
+
+                <div class="edit-foot">
+                    <button id="history">История изменений</button>
+                    <small>Автосохранение · локально в этом браузере</small>
+                </div>
+
+                <div id="history-box"></div>
+            </div>
+        `;
+
+        $("priority").value = String(item.priority || 0);
+        bindEditorEvents(item);
+    }
+
+    function createRecord() {
+        const item = {
+            id: crypto.randomUUID(),
+            type: currentTab,
+            title: "",
+            body: "",
+            tags: "",
+            due: "",
+            priority: 0,
+            done: false,
+            pinned: false,
+            created: timestamp(),
+            updated: timestamp(),
+            history: []
+        };
+
+        addHistory(item, currentTab === "tasks" ? "Создана задача" : "Создана заметка");
+        records.unshift(item);
+        selectedId = item.id;
+
+        saveRecords();
+        renderList();
+        renderEditor();
+        $("title")?.focus();
+    }
+
+    document.querySelectorAll("[data-tab]").forEach((button) => {
+        button.onclick = () => {
+            currentTab = button.dataset.tab;
+
+            document.querySelectorAll("[data-tab]").forEach((tabButton) => {
+                tabButton.classList.toggle("active", tabButton === button);
+            });
+
+            $("filter").value = "all";
+            selectedId = "";
+
+            renderList();
+            renderEditor();
+        };
+    });
+
+    $("new").onclick = createRecord;
+
+    $("editor").addEventListener("click", (event) => {
+        if (event.target.closest("#empty-new")) {
+            createRecord();
+        }
+    });
+
+    $("search").oninput = renderList;
+    $("filter").onchange = renderList;
+    $("sort").onchange = renderList;
+
+    $("list").onclick = (event) => {
+        const checkbox = event.target.closest("[data-done]");
+
+        if (checkbox) {
+            const item = records.find((record) => record.id === checkbox.dataset.done);
+
+            item.done = checkbox.checked;
+            item.updated = timestamp();
+            addHistory(item, item.done
+                ? "Задача отмечена выполненной"
+                : "Задача возвращена в работу");
+
+            saveRecords();
+            renderList();
+            renderEditor();
+            return;
+        }
+
+        const row = event.target.closest("[data-id]");
+
+        if (row) {
+            selectedId = row.dataset.id;
+            renderList();
+            renderEditor();
+        }
+    };
+
+    $("export").onclick = () => {
+        const file = new Blob([JSON.stringify(records, null, 2)], {
+            type: "application/json"
+        });
+        const link = document.createElement("a");
+
+        link.href = URL.createObjectURL(file);
+        link.download = "finmaster-notes-tasks.json";
+        link.click();
+        URL.revokeObjectURL(link.href);
+
+        showToast("Экспорт готов");
+    };
+
+    $("import").onclick = () => $("file").click();
+
+    $("file").onchange = async (event) => {
+        try {
+            const imported = JSON.parse(await event.target.files[0].text());
+
+            if (!Array.isArray(imported)) {
+                throw new Error("Некорректный формат данных");
+            }
+
+            if (records.length && !confirm("Импорт заменит текущие заметки и задачи. Продолжить?")) {
+                return;
+            }
+
+            records = imported;
+            saveRecords();
+            renderList();
+            renderEditor();
+            showToast("Импортировано");
+        } catch {
+            showToast("Не удалось импортировать файл");
+        }
+    };
+
+    loadRecords();
+    renderList();
+    renderEditor();
+})();
