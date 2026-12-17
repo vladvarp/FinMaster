@@ -1898,6 +1898,8 @@
       else if (action === "search") $("palette-ask")?.click();
       else if (action === "typescript-calculator") openTypescriptCalculator();
       else if (action === "currency-rates") openCurrencyRates();
+      else if (action === "notes-tasks") openSimpleMiniApp("notes-tasks", "Заметки и задачи", "✎");
+      else if (action === "text-compare") openSimpleMiniApp("text-compare", "Сравнение текста", "⇄");
     };
 
     actions.forEach((button) => button.addEventListener("click", () => run(button)));

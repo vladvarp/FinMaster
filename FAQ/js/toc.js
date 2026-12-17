@@ -159,7 +159,7 @@ window.FAQ_TOC = [
   {
     title: "Мини-приложения",
     items: [
-      { id: "mini-apps", title: "Обзор мини-приложений", keys: "плавающие окна палитра быстрый доступ инструменты", subs: [] },
+      { id: "mini-apps", title: "Обзор мини-приложений", keys: "плавающие окна палитра быстрый доступ инструменты", subs: [{ id: "notes-tasks", title: "Заметки и задачи" }, { id: "editing", title: "Редактирование и автосохранение" }, { id: "filters", title: "Поиск, фильтры и сортировка" }, { id: "history", title: "История действий" }, { id: "backup", title: "Экспорт и импорт" }, { id: "notes-window", title: "Окно заметок и задач" }, { id: "text-compare", title: "Сравнение текста" }, { id: "interface", title: "Интерфейс и сравнение" }, { id: "options", title: "Настройки сравнения" }, { id: "results", title: "Результат и экспорт" }, { id: "compare-window", title: "Окно сравнения" }] },
       { id: "classic-calculator", title: "Классический калькулятор", keys: "арифметика буфер обмена отдельное окно размер фокус", subs: [
         { id: "interface", title: "Интерфейс и запуск" },
         { id: "operations", title: "Операции и ввод" },
