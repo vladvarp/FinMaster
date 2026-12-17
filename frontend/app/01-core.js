@@ -145,11 +145,20 @@
     return Math.max(HISTORY_LIMIT_MIN, Math.min(HISTORY_LIMIT_MAX, Math.round(n)));
   }
 
+  function historyStableValue(value) {
+    if (Array.isArray(value)) return value.map(historyStableValue);
+    if (!value || typeof value !== "object") return value;
+    return Object.keys(value).sort().reduce((result, key) => {
+      result[key] = historyStableValue(value[key]);
+      return result;
+    }, {});
+  }
+
   function historyKey(value) {
     try {
       const obj = typeof value === "string" ? JSON.parse(value) : JSON.parse(JSON.stringify(value || {}));
       delete obj.modified_at;
-      return JSON.stringify(obj);
+      return JSON.stringify(historyStableValue(obj));
     } catch {
       return "";
     }
@@ -944,7 +953,7 @@
   let diffSeq = 0;
 
   function diffSame(a, b) {
-    return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    return JSON.stringify(historyStableValue(a ?? null)) === JSON.stringify(historyStableValue(b ?? null));
   }
 
   function diffShow(value) {
@@ -1768,6 +1777,28 @@
     compare("map_route_folders", "Папка маршрутов", before?.map_route_folders, after?.map_route_folders, folderFields);
   }
 
+  function diffNotes(rows, prev, next) {
+    const noteTitle = (note) => String(note?.title || "").trim() || "Без названия";
+    const noteBrief = (note) => {
+      const body = String(note?.body || "").replace(/\s+/g, " ").trim();
+      return body ? "«" + noteTitle(note) + "»: " + body : "«" + noteTitle(note) + "»";
+    };
+    walkById(
+      prev,
+      next,
+      (note, index) => String(note?.id || "") || "#" + index,
+      (was, now) => {
+        const place = "Заметка «" + noteTitle(was) + "»";
+        diffFields(rows, place, was, now, [
+          ["title", "название"],
+          ["body", "текст"],
+        ]);
+      },
+      (was) => diffPush(rows, "Заметки", noteBrief(was), "—"),
+      (now) => diffPush(rows, "Заметки", "—", noteBrief(now))
+    );
+  }
+
   function reportDiff(before, after) {
     const rows = [];
     const a = before && typeof before === "object" ? before : {};
@@ -1794,6 +1825,7 @@
       diffPush(rows, "Базовая валюта курсов", (a.currency_base || "EUR") + " — " + (baseNames[a.currency_base] || "валюта"), (b.currency_base || "EUR") + " — " + (baseNames[b.currency_base] || "валюта"));
     }
     diffUi(rows, a.ui, b.ui);
+    diffNotes(rows, a.notes_tasks, b.notes_tasks);
     diffRest(rows, "", a, b, new Set(["title", "currency", "money_decimals", "orders", "customers", "statuses", "units", "order_types", "products", "ui", "map_addresses", "map_custom_addresses", "map_customer_addresses", "map_address_folders", "map_routes", "map_route_folders", "currency_favorites", "currency_base", "notes_tasks", "modified_at", "created_at", "version", "id"]));
     return rows;
   }
