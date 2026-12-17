@@ -25,28 +25,42 @@
   function ensureCommonInputs(node, links) {
     if (!node) return [];
     if (!Array.isArray(node.commonInputs)) node.commonInputs = [];
+
     const activeLinks = links || blueprintOf(node)?.links || [];
     const linked = new Set(activeLinks
       .filter((link) => link.to === node.id && String(link.toPort || "").startsWith("common-in:"))
       .map((link) => String(link.toPort).slice("common-in:".length)));
     const seen = new Set();
     const rows = [];
-    let spare = null;
+    let hasSpare = false;
+
     node.commonInputs.forEach((raw) => {
       if (!raw || typeof raw !== "object" || rows.length >= COMMON_IN_MAX) return;
+
       let id = String(raw.id || "").trim();
       if (!id || seen.has(id)) id = uid();
       seen.add(id);
+
       const rawName = String(raw.name || "").trim().slice(0, 48);
       const row = { id, name: /^Вход \d+$/.test(rawName) ? "" : rawName };
-      if (linked.has(id)) rows.push(row);
-      else if (!spare) spare = row;
+
+      if (linked.has(id)) {
+        rows.push(row);
+      } else if (!hasSpare) {
+        rows.push(row);
+        hasSpare = true;
+      }
     });
-    // Сохраняем один свободный порт, остальные отключённые удаляем.
-    if (rows.length < COMMON_IN_MAX) rows.push(spare || { id: uid(), name: "" });
+
+    // Сохраняем один свободный порт на его прежнем месте, остальные отключённые удаляем.
+    if (!hasSpare && rows.length < COMMON_IN_MAX) {
+      rows.push({ id: uid(), name: "" });
+    }
+
     node.commonInputs = rows;
     return node.commonInputs;
   }
+
   function commonInputSourceName(host, link, seen) {
     if (!host || !link) return "";
     const guard = seen || new Set();

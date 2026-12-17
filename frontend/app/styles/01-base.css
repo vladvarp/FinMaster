@@ -2081,7 +2081,7 @@ html[data-theme="dark"] .line-menu { background: #1b2538; border-color: var(--li
 .modal-card p { margin: 0 0 16px; color: var(--muted); }
 .modal-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 #confirm-modal { z-index: 72; }
-#confirm-modal.open { z-index: 10140 !important; }
+#confirm-modal.open { z-index: 2147483647 !important; }
 #program-about-modal.open { z-index: 10160 !important; }
 .modal-card p.program-about-copy { color: var(--ink); font-weight: 650; }
 .program-about-links { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
@@ -4512,6 +4512,8 @@ body.map-panel-resizing { cursor:col-resize!important; user-select:none!importan
 }
 .mini-app-float__bar:active { cursor: grabbing; }
 .mini-app-float__title { display: flex; align-items: center; gap: 9px; color: var(--ink); font-size: 12px; font-weight: 650; }
+#notes-tasks-panel .mini-app-float__title,
+#text-compare-panel .mini-app-float__title { flex: 1 1 auto; min-width: 0; }
 .mini-app-float__mark {
   display: grid;
   place-items: center;
@@ -4523,7 +4525,8 @@ body.map-panel-resizing { cursor:col-resize!important; user-select:none!importan
   font: 700 10px Consolas, monospace;
 }
 .mini-app-float__mark svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.mini-app-float__close {
+.mini-app-float__close,
+.mini-app-float__maximize {
   display: grid;
   place-items: center;
   width: 27px;
@@ -4536,7 +4539,9 @@ body.map-panel-resizing { cursor:col-resize!important; user-select:none!importan
   font-size: 21px;
   cursor: pointer;
 }
-.mini-app-float__close:hover { background: var(--side-hover); color: var(--ink); }
+.mini-app-float__close:hover,
+.mini-app-float__maximize:hover { background: var(--side-hover); color: var(--ink); }
+.mini-app-float__maximize { font-size: 18px; }
 .mini-app-float__content { flex: 1 1 auto; width: 100%; min-height: 0; border: 0; background: #111827; }
 @media (max-width: 520px) {
   .mini-app-float { top: 12px; right: 12px; width: calc(100vw - 24px); height: min(460px, calc(100vh - 24px)); }

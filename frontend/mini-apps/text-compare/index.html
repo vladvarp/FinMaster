@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Сравнение текста — FinMaster</title>
+  <link rel="stylesheet" href="/mini-apps/text-compare/style.css">
+  <link rel="stylesheet" href="/mini-apps/tooltip.css">
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div class="brand">
+        <span class="logo">⇄</span>
+        <div>
+          <b>Сравнение текста</b>
+          <small>Найдите различия между двумя версиями</small>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="swap" title="Поменять местами исходный и новый текст">⇄ Поменять местами</button>
+        <button id="clear" title="Очистить оба текстовых поля">Очистить</button>
+      </div>
+    </header>
+
+    <section class="options">
+      <label>
+        <input type="checkbox" id="ignore-space">
+        Игнорировать пробелы
+      </label>
+
+      <label>
+        <input type="checkbox" id="ignore-case">
+        Игнорировать регистр
+      </label>
+
+      <label>
+        <input type="checkbox" id="trim">
+        Игнорировать пустые строки
+      </label>
+
+    </section>
+
+    <section class="stats" id="stats">
+      <div>
+        <small>Добавлено строк</small>
+        <b class="added">0</b>
+      </div>
+      <div>
+        <small>Удалено строк</small>
+        <b class="removed">0</b>
+      </div>
+      <div>
+        <small>Без изменений</small>
+        <b>0</b>
+      </div>
+      <div>
+        <small>Результат</small>
+        <b>Ожидает сравнения</b>
+      </div>
+    </section>
+
+    <section class="inputs">
+      <article>
+        <div class="pane-head">
+          <b>Исходный текст</b>
+          <span id="left-count">0 строк</span>
+          <button data-copy="left" title="Вставить текст из буфера обмена">Вставить из буфера</button>
+        </div>
+
+        <textarea
+          id="left"
+          spellcheck="false"
+          placeholder="Вставьте или напишите исходную версию…"
+        ></textarea>
+      </article>
+
+      <article>
+        <div class="pane-head">
+          <b>Новая версия</b>
+          <span id="right-count">0 строк</span>
+          <button data-copy="right" title="Вставить текст из буфера обмена">Вставить из буфера</button>
+        </div>
+
+        <textarea
+          id="right"
+          spellcheck="false"
+          placeholder="Вставьте или напишите обновлённый текст…"
+        ></textarea>
+      </article>
+    </section>
+
+    <section class="result">
+      <div class="result-head">
+        <b>Различия</b>
+        <div>
+          <button id="copy-result" title="Скопировать результат сравнения">Копировать diff</button>
+          <button id="download" title="Скачать результат в формате TXT">Скачать TXT</button>
+        </div>
+      </div>
+
+      <div id="diff" class="diff">
+        <div class="placeholder">
+          Два текста — один наглядный результат. Вставьте версии и нажмите «Сравнить текст».
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span></span>
+      <span id="status">Готово</span>
+    </footer>
+  </main>
+
+  <script>
+    (() => {
+      const syncTheme = () => {
+        try {
+          const theme = parent.document.documentElement.dataset.theme;
+
+          if (theme) {
+            document.documentElement.dataset.theme = theme;
+          }
+        } catch (error) {
+          // Приложение может быть открыто вне окна FinMaster.
+        }
+      };
+
+      syncTheme();
+
+      try {
+        new MutationObserver(syncTheme).observe(
+          parent.document.documentElement,
+          {
+            attributes: true,
+            attributeFilter: ["data-theme"]
+          }
+        );
+      } catch (error) {
+        // Наблюдение недоступно при автономном запуске.
+      }
+
+      window.addEventListener("message", (event) => {
+        if (event.data?.type === "faq-theme") {
+          document.documentElement.dataset.theme = event.data.theme;
+        }
+      });
+
+      window.addEventListener("pointerdown", () => {
+        parent.postMessage(
+          {
+            type: "finmaster-mini-app-focus",
+            app: "text-compare"
+          },
+          "*"
+        );
+      }, true);
+    })();
+  </script>
+
+  <script src="/mini-apps/text-compare/app.js"></script>
+  <script src="/mini-apps/tooltip.js"></script>
+
+</body>
+</html>

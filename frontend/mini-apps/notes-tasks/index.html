@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Заметки — FinMaster</title>
+  <link rel="stylesheet" href="/mini-apps/notes-tasks/style.css">
+  <link rel="stylesheet" href="/mini-apps/tooltip.css">
+</head>
+<body>
+  <main class="app">
+    <header class="app-header">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">✎</span>
+        <div>
+          <b>Заметки</b>
+          <small id="total">0 заметок</small>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="new" class="primary">＋ Новая заметка</button>
+      </div>
+    </header>
+
+    <section class="workspace">
+      <aside class="sidebar">
+        <label class="search-box">
+          <span aria-hidden="true">⌕</span>
+          <input id="search" type="search" placeholder="Поиск заметок…" autocomplete="off">
+        </label>
+        <div id="list" class="note-list"></div>
+      </aside>
+
+      <article id="editor" class="editor">
+        <div class="empty-editor">
+          <div class="empty-icon">✎</div>
+          <strong>Новая мысль начинается здесь</strong>
+          <span>Создайте заметку, чтобы записать её и не держать в голове.</span>
+          <button class="primary" id="empty-new">Создать заметку</button>
+        </div>
+      </article>
+    </section>
+
+    <footer class="app-footer">
+      <span id="status">Готово</span>
+      <span>Изменения сохраняются автоматически</span>
+    </footer>
+
+    <div id="toast" role="status" aria-live="polite"></div>
+  </main>
+
+  <script>
+    (() => {
+      const syncTheme = () => {
+        try {
+          const theme = parent.document.documentElement.dataset.theme;
+
+          if (theme) {
+            document.documentElement.dataset.theme = theme;
+          }
+        } catch (error) {
+          // Приложение может быть открыто вне окна FinMaster.
+        }
+      };
+
+      syncTheme();
+
+      try {
+        new MutationObserver(syncTheme).observe(
+          parent.document.documentElement,
+          {
+            attributes: true,
+            attributeFilter: ["data-theme"]
+          }
+        );
+      } catch (error) {
+        // Наблюдение недоступно при автономном запуске.
+      }
+
+      window.addEventListener("message", (event) => {
+        if (event.data?.type === "faq-theme") {
+          document.documentElement.dataset.theme = event.data.theme;
+        }
+      });
+
+      window.addEventListener("pointerdown", () => {
+        parent.postMessage(
+          {
+            type: "finmaster-mini-app-focus",
+            app: "notes-tasks"
+          },
+          "*"
+        );
+      }, true);
+    })();
+  </script>
+
+  <script src="/mini-apps/notes-tasks/app.js"></script>
+  <script src="/mini-apps/tooltip.js"></script>
+</body>
+</html>

@@ -145,11 +145,20 @@
     return Math.max(HISTORY_LIMIT_MIN, Math.min(HISTORY_LIMIT_MAX, Math.round(n)));
   }
 
+  function historyStableValue(value) {
+    if (Array.isArray(value)) return value.map(historyStableValue);
+    if (!value || typeof value !== "object") return value;
+    return Object.keys(value).sort().reduce((result, key) => {
+      result[key] = historyStableValue(value[key]);
+      return result;
+    }, {});
+  }
+
   function historyKey(value) {
     try {
       const obj = typeof value === "string" ? JSON.parse(value) : JSON.parse(JSON.stringify(value || {}));
       delete obj.modified_at;
-      return JSON.stringify(obj);
+      return JSON.stringify(historyStableValue(obj));
     } catch {
       return "";
     }
@@ -586,6 +595,7 @@
     history.pendingLabel = "";
     history.index = next;
     state.doc = doc;
+    window.dispatchEvent(new Event("finmaster-report-changed"));
     window.dispatchEvent(new CustomEvent("finmaster-currency-history-sync"));
     if (state.doc && typeof state.doc === "object") {
       state.doc.modified_at = new Date().toISOString();
@@ -944,7 +954,7 @@
   let diffSeq = 0;
 
   function diffSame(a, b) {
-    return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    return JSON.stringify(historyStableValue(a ?? null)) === JSON.stringify(historyStableValue(b ?? null));
   }
 
   function diffShow(value) {
@@ -1435,8 +1445,11 @@
       const count = value.length;
       if (!count) return "нет";
       const units = key === "holes" ? "проём." : key === "fixtures" ? "элем." : key === "tiles" ? "плит." : key === "layouts" ? "чертеж." : key === "points" ? "точ." : key === "feeds" ? "вход." : key === "commons" ? "вывод." : key === "lays" ? "участк." : "элем.";
-      const describe = (item) => {
+      const describe = (item, index) => {
         if (!item || typeof item !== "object") return String(item);
+        if (key === "commonInputs") {
+          return String(item.name || `Вход ${index + 1}`);
+        }
         const surface = ({ wall: "стена", floor: "пол", ceiling: "потолок" })[item.surface] || "";
         if (key === "fixtures") {
           const kind = item.kind === "light" ? (item.lightName || "светильник") : "розетка";
@@ -1450,7 +1463,7 @@
         if (key === "lays") return [surface, item.wallId ? "участок стены" : "", item.tileId ? "плитка назначена" : "без плитки", item.left != null ? `смещение ${item.left}` : "", item.dir != null ? `поворот ${item.dir}°` : ""].filter(Boolean).join(" · ");
         return String(item.name || item.title || item.label || item.id || "элемент");
       };
-      const details = value.slice(0, 3).map(describe).filter(Boolean);
+      const details = value.slice(0, 3).map((item, index) => describe(item, index)).filter(Boolean);
       return `${count} ${units}${details.length ? `: ${details.join("; ")}${count > 3 ? "; …" : ""}` : ""}`;
     }
     if (typeof value === "object") {
@@ -1765,6 +1778,28 @@
     compare("map_route_folders", "Папка маршрутов", before?.map_route_folders, after?.map_route_folders, folderFields);
   }
 
+  function diffNotes(rows, prev, next) {
+    const noteTitle = (note) => String(note?.title || "").trim() || "Без названия";
+    const noteBrief = (note) => {
+      const body = String(note?.body || "").replace(/\s+/g, " ").trim();
+      return body ? "«" + noteTitle(note) + "»: " + body : "«" + noteTitle(note) + "»";
+    };
+    walkById(
+      prev,
+      next,
+      (note, index) => String(note?.id || "") || "#" + index,
+      (was, now) => {
+        const place = "Заметка «" + noteTitle(was) + "»";
+        diffFields(rows, place, was, now, [
+          ["title", "название"],
+          ["body", "текст"],
+        ]);
+      },
+      (was) => diffPush(rows, "Заметки", noteBrief(was), "—"),
+      (now) => diffPush(rows, "Заметки", "—", noteBrief(now))
+    );
+  }
+
   function reportDiff(before, after) {
     const rows = [];
     const a = before && typeof before === "object" ? before : {};
@@ -1791,7 +1826,8 @@
       diffPush(rows, "Базовая валюта курсов", (a.currency_base || "EUR") + " — " + (baseNames[a.currency_base] || "валюта"), (b.currency_base || "EUR") + " — " + (baseNames[b.currency_base] || "валюта"));
     }
     diffUi(rows, a.ui, b.ui);
-    diffRest(rows, "", a, b, new Set(["title", "currency", "money_decimals", "orders", "customers", "statuses", "units", "order_types", "products", "ui", "map_addresses", "map_custom_addresses", "map_customer_addresses", "map_address_folders", "map_routes", "map_route_folders", "currency_favorites", "currency_base", "modified_at", "created_at", "version", "id"]));
+    diffNotes(rows, a.notes_tasks, b.notes_tasks);
+    diffRest(rows, "", a, b, new Set(["title", "currency", "money_decimals", "orders", "customers", "statuses", "units", "order_types", "products", "ui", "map_addresses", "map_custom_addresses", "map_customer_addresses", "map_address_folders", "map_routes", "map_route_folders", "currency_favorites", "currency_base", "notes_tasks", "modified_at", "created_at", "version", "id"]));
     return rows;
   }
 
@@ -1875,18 +1911,37 @@
   }
 
   async function openHistoryDiff(id) {
-    const item = history.stack.find((row) => row.id === id);
+    const index = history.stack.findIndex((row) => row.id === id);
+    const item = history.stack[index];
     if (!item || !state.doc) return;
+
+    const previous = index > 0 ? history.stack[index - 1] : null;
+    const next = index === 0 ? history.stack[index + 1] : null;
+    const comparison = previous || next;
+
+    if (!comparison) {
+      showDiffShell("Для этой точки пока нет другой точки истории для сравнения.", `<div class="empty">Недостаточно точек истории для сравнения.</div>`);
+      return;
+    }
+
     const seq = ++diffSeq;
-    const lead = `До — снимок «${historyItemLabel(item, history.stack.indexOf(item))}», ${historyTime(item.at) || "без времени"}. После — открытый отчёт «${state.doc.title || "Отчёт"}».`;
+    const beforeItem = previous || item;
+    const afterItem = previous ? item : next;
+    const beforeIndex = previous ? index - 1 : index;
+    const afterIndex = previous ? index : index + 1;
+    const lead = `До — снимок «${historyItemLabel(beforeItem, beforeIndex)}», ${historyTime(beforeItem.at) || "без времени"}. После — снимок «${historyItemLabel(afterItem, afterIndex)}», ${historyTime(afterItem.at) || "без времени"}.`;
     showDiffShell(lead, `<div class="empty">Считаю отличия…</div>`);
+
     try {
-      const before = await loadHistoryDoc(item);
+      const [before, after] = await Promise.all([
+        loadHistoryDoc(beforeItem),
+        loadHistoryDoc(afterItem)
+      ]);
       if (seq !== diffSeq) return;
-      paintDiff(before, state.doc);
+      paintDiff(before, after);
     } catch (err) {
       if (seq !== diffSeq) return;
-      $("diff-body").innerHTML = `<div class="empty">${esc(err.message || "Не удалось прочитать снимок")}</div>`;
+      $("diff-body").innerHTML = `<div class="empty">${esc(err.message || "Не удалось прочитать снимки")}</div>`;
     }
   }
 

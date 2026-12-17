@@ -1,0 +1,437 @@
+:root {
+    font-family: Inter, "Segoe UI", sans-serif;
+    color-scheme: dark;
+    background: #0b1220;
+    color: #e8eef7;
+    --bg: #0b1220;
+    --panel: #111c2d;
+    --panel-hover: #172438;
+    --ink: #e8eef7;
+    --muted: #91a2b9;
+    --line: #26374d;
+    --accent: #52d6c3;
+    --accent-soft: #153e42;
+    --danger: #ff7185;
+}
+
+:root[data-theme="light"] {
+    color-scheme: light;
+    background: #f3f6fa;
+    color: #172638;
+    --bg: #f3f6fa;
+    --panel: #ffffff;
+    --panel-hover: #f2f6fa;
+    --ink: #172638;
+    --muted: #718096;
+    --line: #e1e8f0;
+    --accent: #087f78;
+    --accent-soft: #e1f4f1;
+    --danger: #d94c65;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+}
+
+body {
+    background: var(--bg);
+    color: var(--ink);
+}
+
+button,
+input,
+textarea {
+    font: inherit;
+    color: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+.app {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+    height: 100%;
+    padding: 18px 20px 12px;
+}
+
+.app-header,
+.brand,
+.header-actions,
+.app-footer {
+    display: flex;
+    align-items: center;
+}
+
+.app-header {
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.brand {
+    gap: 11px;
+    min-width: 0;
+}
+
+.logo {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    border-radius: 12px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 23px;
+}
+
+.brand b {
+    display: block;
+    font-size: 15px;
+    font-weight: 650;
+}
+
+.brand small {
+    display: block;
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.header-actions {
+    gap: 8px;
+}
+
+.header-actions button {
+    min-height: 36px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--panel);
+}
+
+.icon-button {
+    width: 36px;
+    font-size: 17px;
+}
+
+.primary {
+    padding: 8px 13px;
+    border: 1px solid var(--accent);
+    border-radius: 9px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 650;
+}
+
+button:hover {
+    border-color: var(--accent);
+}
+
+.workspace {
+    display: grid;
+    grid-template-columns: minmax(220px, 30%) minmax(0, 1fr);
+    gap: 13px;
+    flex: 1;
+    min-height: 0;
+}
+
+.sidebar,
+.editor {
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--panel);
+}
+
+.sidebar {
+    display: flex;
+    flex-direction: column;
+    padding: 10px;
+    gap: 9px;
+}
+
+.search-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    color: var(--muted);
+}
+
+.search-box span {
+    font-size: 19px;
+}
+
+.search-box input {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font-size: 12px;
+}
+
+.note-list {
+    min-height: 0;
+    overflow: auto;
+}
+
+.note-item {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 100%;
+    margin: 0 0 4px;
+    padding: 11px 10px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    text-align: left;
+}
+
+.note-item:hover {
+    background: var(--panel-hover);
+}
+
+.note-item.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+}
+
+.note-item strong {
+    overflow: hidden;
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.note-item span {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1.45;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.note-item small {
+    color: var(--muted);
+    font-size: 9px;
+}
+
+.empty-list {
+    padding: 24px 10px;
+    color: var(--muted);
+    font-size: 11px;
+    text-align: center;
+}
+
+.editor {
+    overflow: auto;
+}
+
+.note-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    height: 100%;
+    padding: 22px 24px 15px;
+}
+
+.note-title {
+    width: 100%;
+    padding: 4px 0 12px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    outline: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 22px;
+    font-weight: 650;
+}
+
+.note-title::placeholder,
+.note-editor textarea::placeholder {
+    color: var(--muted);
+    opacity: .7;
+}
+
+.note-editor textarea {
+    flex: 1;
+    width: 100%;
+    min-height: 120px;
+    padding: 5px 0;
+    resize: none;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.editor-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+}
+
+.editor-footer span {
+    color: var(--muted);
+    font-size: 10px;
+}
+
+.delete-button {
+    padding: 6px 9px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--danger);
+    font-size: 10px;
+}
+
+.delete-button:hover {
+    border-color: var(--danger);
+}
+
+.empty-editor {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    height: 100%;
+    padding: 25px;
+    color: var(--muted);
+    text-align: center;
+}
+
+.empty-icon {
+    color: var(--accent);
+    font-size: 36px;
+}
+
+.empty-editor strong {
+    color: var(--ink);
+    font-size: 14px;
+}
+
+.empty-editor span {
+    max-width: 300px;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.empty-editor button {
+    margin-top: 7px;
+}
+
+.app-footer {
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--muted);
+    font-size: 10px;
+}
+
+#toast {
+    position: fixed;
+    right: 24px;
+    bottom: 42px;
+    z-index: 20;
+    padding: 9px 13px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--panel-hover);
+    color: var(--ink);
+    font-size: 11px;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(4px);
+    transition: opacity .16s ease, transform .16s ease;
+}
+
+#toast.show {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+* {
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent) transparent;
+}
+
+::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+
+::-webkit-scrollbar-thumb {
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+@media (max-width: 620px) {
+    .app {
+        gap: 9px;
+        padding: 10px;
+    }
+
+    .workspace {
+        grid-template-columns: minmax(115px, 34%) minmax(0, 1fr);
+        gap: 7px;
+    }
+
+    .brand small,
+    .app-footer span:last-child {
+        display: none;
+    }
+
+    .header-actions {
+        gap: 5px;
+    }
+
+    .primary {
+        padding: 7px 9px;
+    }
+
+    .note-editor {
+        padding: 14px 12px 10px;
+    }
+
+    .note-title {
+        font-size: 17px;
+    }
+
+    .note-item {
+        padding: 9px 7px;
+    }
+
+    .note-item span {
+        -webkit-line-clamp: 1;
+    }
+}

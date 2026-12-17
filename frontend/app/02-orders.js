@@ -710,6 +710,7 @@
     state.preview = false;
     state.doc = emptyDoc();
     state.path = "";
+    window.dispatchEvent(new Event("finmaster-report-changed"));
     historyReset("Отчёт закрыт");
     setClean();
     applyPreviewMode();

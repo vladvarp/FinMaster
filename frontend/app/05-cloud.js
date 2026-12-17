@@ -1664,6 +1664,7 @@
     persistCloudPrefs();
     persistChartPrefs();
     state.path = null;
+    window.dispatchEvent(new Event("finmaster-report-changed"));
     state.preview = false;
     previewReturn = "";
     historyReset("Новый отчёт");
@@ -1710,6 +1711,7 @@
     const back = real || (state.preview ? previewReturn : "");
     state.doc = res.document;
     state.path = res.path;
+    window.dispatchEvent(new Event("finmaster-report-changed"));
     state.preview = !!res.preview;
     previewReturn = state.preview ? back : "";
     state.focusOrderId = null;
@@ -2642,6 +2644,8 @@
       queueMicrotask(() => okBtn?.focus());
     });
   }
+
+  window.__finmasterAskConfirm = askConfirm;
 
   function typeKindWarning(name, prevKind, nextKind) {
     const label = name || "этот тип";
@@ -4735,6 +4739,7 @@
         const text = await file.text();
         state.doc = JSON.parse(text);
         state.path = file.name;
+        window.dispatchEvent(new Event("finmaster-report-changed"));
         adoptCloudFromDocument();
         adoptChartsFromDocument();
         historyReset("Открыт отчёт");
