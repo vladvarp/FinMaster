@@ -1911,18 +1911,37 @@
   }
 
   async function openHistoryDiff(id) {
-    const item = history.stack.find((row) => row.id === id);
+    const index = history.stack.findIndex((row) => row.id === id);
+    const item = history.stack[index];
     if (!item || !state.doc) return;
+
+    const previous = index > 0 ? history.stack[index - 1] : null;
+    const next = index === 0 ? history.stack[index + 1] : null;
+    const comparison = previous || next;
+
+    if (!comparison) {
+      showDiffShell("Для этой точки пока нет другой точки истории для сравнения.", `<div class="empty">Недостаточно точек истории для сравнения.</div>`);
+      return;
+    }
+
     const seq = ++diffSeq;
-    const lead = `До — снимок «${historyItemLabel(item, history.stack.indexOf(item))}», ${historyTime(item.at) || "без времени"}. После — открытый отчёт «${state.doc.title || "Отчёт"}».`;
+    const beforeItem = previous || item;
+    const afterItem = previous ? item : next;
+    const beforeIndex = previous ? index - 1 : index;
+    const afterIndex = previous ? index : index + 1;
+    const lead = `До — снимок «${historyItemLabel(beforeItem, beforeIndex)}», ${historyTime(beforeItem.at) || "без времени"}. После — снимок «${historyItemLabel(afterItem, afterIndex)}», ${historyTime(afterItem.at) || "без времени"}.`;
     showDiffShell(lead, `<div class="empty">Считаю отличия…</div>`);
+
     try {
-      const before = await loadHistoryDoc(item);
+      const [before, after] = await Promise.all([
+        loadHistoryDoc(beforeItem),
+        loadHistoryDoc(afterItem)
+      ]);
       if (seq !== diffSeq) return;
-      paintDiff(before, state.doc);
+      paintDiff(before, after);
     } catch (err) {
       if (seq !== diffSeq) return;
-      $("diff-body").innerHTML = `<div class="empty">${esc(err.message || "Не удалось прочитать снимок")}</div>`;
+      $("diff-body").innerHTML = `<div class="empty">${esc(err.message || "Не удалось прочитать снимки")}</div>`;
     }
   }
 
