@@ -1,0 +1,22 @@
+/* Единый стиль всплывающих подсказок мини-приложений. */
+.fm-tooltip {
+  position: fixed;
+  z-index: 99999;
+  max-width: 260px;
+  padding: 7px 10px;
+  border: 1px solid var(--line, var(--calc-line));
+  border-radius: 8px;
+  background: var(--panel2, var(--calc-key));
+  color: var(--ink, var(--calc-ink));
+  font: 11px/1.35 Inter, "Segoe UI", sans-serif;
+  box-shadow: 0 8px 24px #0004;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity .12s, transform .12s;
+}
+
+.fm-tooltip.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
