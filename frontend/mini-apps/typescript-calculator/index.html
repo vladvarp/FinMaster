@@ -44,7 +44,7 @@
       <button class="key equals" data-action="equals">=</button>
     </section>
   </main>
-  <script>function syncCalculatorTheme(){try{const theme=parent.document.documentElement.dataset.theme;if(theme==="light"||theme==="dark")document.documentElement.dataset.theme=theme}catch(e){}}syncCalculatorTheme();try{new MutationObserver(syncCalculatorTheme).observe(parent.document.documentElement,{attributes:true,attributeFilter:["data-theme"]})}catch(e){}window.addEventListener("message",event=>{if(event.data?.type==="faq-theme"&&(event.data.theme==="light"||event.data.theme==="dark"))document.documentElement.dataset.theme=event.data.theme});</script>
+  <script>function syncCalculatorTheme(){try{const theme=parent.document.documentElement.dataset.theme;if(theme==="light"||theme==="dark")document.documentElement.dataset.theme=theme}catch(e){}}syncCalculatorTheme();try{new MutationObserver(syncCalculatorTheme).observe(parent.document.documentElement,{attributes:true,attributeFilter:["data-theme"]})}catch(e){}window.addEventListener("message",event=>{if(event.data?.type==="faq-theme"&&(event.data.theme==="light"||event.data.theme==="dark"))document.documentElement.dataset.theme=event.data.theme});window.addEventListener("pointerdown",()=>parent.postMessage({type:"finmaster-mini-app-focus",app:"typescript-calculator"},"*"),true);</script>
   <script src="/mini-apps/typescript-calculator/calculator.js"></script>
 </body>
 </html>

@@ -1360,6 +1360,7 @@
     // Подписи пунктов свёрнутого главного меню рисуются поверх области карты.
     if (mapSidebarNavHovered && document.querySelector(".app.sidebar-collapsed")) return true;
     if (document.body.classList.contains("map-panel-tooltip-open")) return true;
+    if (document.querySelector(".app.sidebar-collapsed") && document.querySelector("#sidebar-quickbar-popover:not([hidden])")) return true;
 
     const selectors = [
       ".ui-tip.is-on",

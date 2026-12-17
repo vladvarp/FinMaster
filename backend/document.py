@@ -1653,6 +1653,8 @@ def empty_document(title: str = "Новый отчёт") -> dict[str, Any]:
         "modified_at": stamp,
         "currency": "₽",
         "money_decimals": 2,
+        "currency_favorites": ["USD", "GBP", "CZK", "RUB"],
+        "currency_base": "EUR",
         "statuses": [dict(item) for item in DEFAULT_STATUSES],
         "units": list(DEFAULT_UNITS),
         "order_types": [dict(item) for item in DEFAULT_ORDER_TYPES],
@@ -1686,6 +1688,15 @@ def normalize_document(raw: Any) -> dict[str, Any]:
 
     base = empty_document(str(raw.get("title") or "Отчёт"))
     # Данные карты являются частью документа отчёта и должны переживать нормализацию при сохранении.
+    base_currency = raw.get("currency_base")
+    if isinstance(base_currency, str) and len(base_currency.strip()) == 3 and base_currency.strip().isalpha():
+        base["currency_base"] = base_currency.strip().upper()
+    favorites = raw.get("currency_favorites")
+    if isinstance(favorites, list):
+        base["currency_favorites"] = list(dict.fromkeys(
+            code.strip().upper() for code in favorites
+            if isinstance(code, str) and len(code.strip()) == 3 and code.strip().isalpha()
+        ))[:80]
     for key in ("map_addresses", "map_custom_addresses", "map_customer_addresses", "map_address_folders", "map_routes", "map_route_folders"):
         value = raw.get(key)
         if isinstance(value, list):

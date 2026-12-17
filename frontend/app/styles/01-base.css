@@ -4541,3 +4541,10 @@ body.map-panel-resizing { cursor:col-resize!important; user-select:none!importan
 @media (max-width: 520px) {
   .mini-app-float { top: 12px; right: 12px; width: calc(100vw - 24px); height: min(460px, calc(100vh - 24px)); }
 }
+
+/* Управление фокусом и изменением размера мини-приложений. */
+#currency-rates-panel { width:760px; min-width:min(680px,calc(100vw - 24px)); height:600px; }
+.mini-app-float__resize { position:absolute; right:2px; bottom:2px; z-index:6; width:19px; height:19px; border-radius:0 0 12px 0; cursor:nwse-resize; touch-action:none; background:linear-gradient(135deg,transparent 0 42%,var(--muted) 44% 49%,transparent 51% 58%,var(--muted) 60% 65%,transparent 67%); opacity:.7; }
+.mini-app-float__resize:hover { opacity:1; }
+#currency-rates-panel .mini-app-float__content { min-width:0; }
+@media(max-width:704px) { #currency-rates-panel { width:calc(100vw - 24px); min-width:0; height:min(600px,calc(100vh - 24px)); } }
