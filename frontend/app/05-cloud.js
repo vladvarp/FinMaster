@@ -1661,6 +1661,7 @@
 
   function createNew() {
     state.doc = emptyDoc();
+    window.dispatchEvent(new Event("finmaster-report-changed"));
     persistCloudPrefs();
     persistChartPrefs();
     state.path = null;
@@ -1710,6 +1711,7 @@
     const back = real || (state.preview ? previewReturn : "");
     state.doc = res.document;
     state.path = res.path;
+    window.dispatchEvent(new Event("finmaster-report-changed"));
     state.preview = !!res.preview;
     previewReturn = state.preview ? back : "";
     state.focusOrderId = null;
@@ -4735,6 +4737,7 @@
         const text = await file.text();
         state.doc = JSON.parse(text);
         state.path = file.name;
+        window.dispatchEvent(new Event("finmaster-report-changed"));
         adoptCloudFromDocument();
         adoptChartsFromDocument();
         historyReset("Открыт отчёт");

@@ -1661,6 +1661,7 @@ def empty_document(title: str = "Новый отчёт") -> dict[str, Any]:
         "products": list(DEFAULT_PRODUCTS),
         "customers": [],
         "orders": [],
+        "notes_tasks": [],
         "ui": {
             "sidebar_collapsed": False,
             "column_widths": {},
@@ -1701,6 +1702,19 @@ def normalize_document(raw: Any) -> dict[str, Any]:
         value = raw.get(key)
         if isinstance(value, list):
             base[key] = [item for item in value if isinstance(item, dict)]
+    notes = raw.get("notes_tasks")
+    if isinstance(notes, list):
+        base["notes_tasks"] = [
+            {
+                "id": _clip_text(item.get("id"), 80) or str(uuid.uuid4()),
+                "title": _clip_text(item.get("title"), 200),
+                "body": _clip_text(item.get("body"), 20000),
+                "created": _clip_text(item.get("created"), 40),
+                "updated": _clip_text(item.get("updated"), 40),
+            }
+            for item in notes[:1000]
+            if isinstance(item, dict)
+        ]
     base["version"] = SCHEMA_VERSION
     base["created_at"] = str(raw.get("created_at") or base["created_at"])
     base["modified_at"] = str(raw.get("modified_at") or now_iso())

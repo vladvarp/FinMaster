@@ -2,13 +2,11 @@
     "use strict";
 
     const $ = (id) => document.getElementById(id);
-    const STORAGE_KEY = "finmaster.notesTasks.v1";
-
     let notes = [];
     let selectedId = "";
     let saveTimer = 0;
-    let reportStorage = false;
     let parentStorageLoaded = false;
+    let activeReportKey = "";
     let storageRequestTimer = 0;
 
     const timestamp = () => new Date().toISOString();
@@ -61,31 +59,19 @@
         storageRequestTimer = setTimeout(requestParentStorage, 300);
     }
 
-    function loadLocalNotes() {
-        try {
-            notes = normalizeNotes(JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"));
-        } catch {
-            notes = [];
-        }
-
-        requestParentStorage();
-    }
-
     function saveNotes() {
         notes = normalizeNotes(notes);
 
-        try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
-        } catch {
-            // Локальное хранилище может быть недоступно.
+        if (!parentStorageLoaded) {
+            $("status").textContent = "Ожидание загрузки отчёта…";
+            return;
         }
 
-        if (reportStorage) {
-            parent.postMessage({
-                type: "finmaster-notes-save",
-                data: notes
-            }, "*");
-        }
+        parent.postMessage({
+            type: "finmaster-notes-save",
+            reportKey: activeReportKey,
+            data: notes
+        }, "*");
 
         $("status").textContent = "Сохранено · " + new Date().toLocaleTimeString("ru-RU", {
             hour: "2-digit",
@@ -107,21 +93,10 @@
 
         parentStorageLoaded = true;
         clearTimeout(storageRequestTimer);
-        reportStorage = true;
-
-        if (event.data.hasData !== false) {
-            notes = normalizeNotes(event.data.data);
-        } else if (notes.length) {
-            saveNotes();
-        } else {
-            notes = [];
-        }
-
-        try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
-        } catch {
-            // Локальное хранилище может быть недоступно.
-        }
+        clearTimeout(saveTimer);
+        activeReportKey = String(event.data.reportKey || "");
+        notes = normalizeNotes(event.data.data);
+        selectedId = "";
 
         renderList();
         renderEditor();
@@ -235,6 +210,11 @@
     }
 
     function createNote() {
+        if (!parentStorageLoaded) {
+            showToast("Загружаю заметки отчёта…");
+            return;
+        }
+
         const note = {
             id: crypto.randomUUID(),
             title: "",
@@ -288,6 +268,12 @@
     $("import").onclick = () => $("file").click();
 
     $("file").onchange = async (event) => {
+        if (!parentStorageLoaded) {
+            showToast("Загружаю заметки отчёта…");
+            event.target.value = "";
+            return;
+        }
+
         const file = event.target.files?.[0];
 
         if (!file) {
@@ -315,7 +301,7 @@
         event.target.value = "";
     };
 
-    loadLocalNotes();
+    requestParentStorage();
     renderList();
     renderEditor();
 })();

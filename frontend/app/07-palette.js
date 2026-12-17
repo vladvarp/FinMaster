@@ -1676,8 +1676,26 @@
     if (panel && event.source === panel.querySelector("iframe")?.contentWindow) focusMiniApp(panel);
   });
 
+  function notesReportKey() {
+    return state.doc ? `${String(state.doc.id || "")}|${String(state.path || "")}` : "";
+  }
+
+  function syncNotesMiniApp() {
+    const panel = $("notes-tasks-panel");
+    const frame = panel?.querySelector("iframe");
+    if (!frame?.contentWindow) return;
+
+    frame.contentWindow.postMessage({
+      type: "finmaster-notes-init",
+      data: Array.isArray(state.doc?.notes_tasks) ? state.doc.notes_tasks : [],
+      reportKey: notesReportKey(),
+    }, "*");
+  }
+
+  window.addEventListener("finmaster-report-changed", syncNotesMiniApp);
+
   window.addEventListener("message", (event) => {
-    if (!event.data || !state.doc) return;
+    if (!event.data) return;
 
     const sourceFrame = [...document.querySelectorAll(".mini-app-float iframe")]
       .find((frame) => frame.contentWindow === event.source);
@@ -1686,15 +1704,16 @@
     if (!sourcePanel || sourcePanel.id !== "notes-tasks-panel") return;
 
     if (event.data.type === "finmaster-notes-request") {
-      const hasData = Array.isArray(state.doc.notes_tasks);
-      sourceFrame.contentWindow.postMessage({
-        type: "finmaster-notes-init",
-        data: hasData ? state.doc.notes_tasks : [],
-        hasData,
-      }, "*");
+      syncNotesMiniApp();
+      return;
     }
 
-    if (event.data.type === "finmaster-notes-save" && Array.isArray(event.data.data)) {
+    if (
+      event.data.type === "finmaster-notes-save" &&
+      Array.isArray(event.data.data) &&
+      state.doc &&
+      event.data.reportKey === notesReportKey()
+    ) {
       state.doc.notes_tasks = event.data.data;
       markDirty("Заметки");
     }

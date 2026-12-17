@@ -1729,6 +1729,7 @@
       remote.applying = true;
       remote.origin = origin || "";
       state.doc = doc;
+      window.dispatchEvent(new Event("finmaster-report-changed"));
       showApp();
       renderAll();
       setClean();
@@ -1747,6 +1748,7 @@
     remote.applying = true;
     remote.origin = origin || "";
     state.doc = doc;
+    window.dispatchEvent(new Event("finmaster-report-changed"));
     state.dirty = true;
     historyCommit("Правка", { source: "mobile", device: remoteDeviceName(origin) });
     showApp();
