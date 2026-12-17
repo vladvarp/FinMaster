@@ -10,7 +10,6 @@
     let saveTimer = 0;
     let reportStorage = false;
     let parentStorageLoaded = false;
-    let storageRequestAttempts = 0;
     let storageRequestTimer = 0;
 
     const timestamp = () => new Date().toISOString();
@@ -49,16 +48,12 @@
     }
 
     function requestParentStorage() {
-        if (parentStorageLoaded || storageRequestAttempts >= 20) {
+        if (parentStorageLoaded) {
             return;
         }
 
-        storageRequestAttempts += 1;
         parent.postMessage({ type: "finmaster-notes-request" }, "*");
-
-        if (!parentStorageLoaded) {
-            storageRequestTimer = setTimeout(requestParentStorage, 300);
-        }
+        storageRequestTimer = setTimeout(requestParentStorage, 300);
     }
 
     const HISTORY_ACTIONS = {
@@ -361,7 +356,6 @@
 
                     saveRecords();
                     renderList();
-                    renderEditor();
                 }, 250);
             });
         });

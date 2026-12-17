@@ -1791,7 +1791,7 @@
       diffPush(rows, "Базовая валюта курсов", (a.currency_base || "EUR") + " — " + (baseNames[a.currency_base] || "валюта"), (b.currency_base || "EUR") + " — " + (baseNames[b.currency_base] || "валюта"));
     }
     diffUi(rows, a.ui, b.ui);
-    diffRest(rows, "", a, b, new Set(["title", "currency", "money_decimals", "orders", "customers", "statuses", "units", "order_types", "products", "ui", "map_addresses", "map_custom_addresses", "map_customer_addresses", "map_address_folders", "map_routes", "map_route_folders", "currency_favorites", "currency_base", "modified_at", "created_at", "version", "id"]));
+    diffRest(rows, "", a, b, new Set(["title", "currency", "money_decimals", "orders", "customers", "statuses", "units", "order_types", "products", "ui", "map_addresses", "map_custom_addresses", "map_customer_addresses", "map_address_folders", "map_routes", "map_route_folders", "currency_favorites", "currency_base", "notes_tasks", "modified_at", "created_at", "version", "id"]));
     return rows;
   }
 

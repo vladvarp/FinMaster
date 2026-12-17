@@ -1670,17 +1670,6 @@
     panel.style.zIndex = String(miniAppZIndex);
   }
   window.addEventListener("message", (event) => {
-    if (
-      event.data?.type === "finmaster-mini-app-maximize" &&
-      ["notes-tasks", "text-compare"].includes(event.data.app)
-    ) {
-      const panel = document.getElementById(event.data.app + "-panel");
-      if (panel) {
-        panel.classList.add("mini-app-float--maximized");
-        focusMiniApp(panel);
-      }
-      return;
-    }
     if (event.data?.type !== "finmaster-mini-app-focus") return;
     const id = event.data.app === "currency-rates" ? "currency-rates-panel" : event.data.app === "typescript-calculator" ? "typescript-calculator-panel" : ["notes-tasks", "text-compare"].includes(event.data.app) ? event.data.app + "-panel" : "";
     const panel = id ? document.getElementById(id) : null;
@@ -1770,7 +1759,7 @@
             <span class="mini-app-float__mark" aria-hidden="true">${mark}</span>
             ${title}
           </span>
-          <button type="button" class="mini-app-float__maximize mini-app-float__close" aria-label="Развернуть на весь экран" title="Развернуть на весь экран">⛶</button>
+          <button type="button" class="mini-app-float__maximize" aria-label="Развернуть на весь экран" title="Развернуть на весь экран">⛶</button>
           <button type="button" class="mini-app-float__close" aria-label="Закрыть" title="Закрыть">×</button>
         </header>
         <iframe class="mini-app-float__content" src="/mini-apps/${app}/index.html" title="${title}"></iframe>
