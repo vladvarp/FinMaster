@@ -1785,8 +1785,8 @@
         panel.classList.toggle("mini-app-float--maximized");
       });
 
-      panel.style.width = "1680px";
-      panel.style.height = "480px";
+      panel.style.width = "1176px";
+      panel.style.height = "768px";
       panel.style.maxWidth = "calc(100vw - 24px)";
       panel.style.maxHeight = "calc(100vh - 24px)";
 
