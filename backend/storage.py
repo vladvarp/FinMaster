@@ -49,6 +49,7 @@ def _blank_config() -> dict[str, Any]:
         "autosave": False,
         "last_dir": "",
         "theme": "light",
+        "interface_scale": 100,
         "window_maximized": False,
         "history_limit": HISTORY_LIMIT_DEFAULT,
         "python_runtime": "folder",
@@ -101,6 +102,11 @@ def load_config() -> dict[str, Any]:
             data.setdefault("autosave", False)
             data.setdefault("last_dir", "")
             data.setdefault("theme", "light")
+            try:
+                scale = int(data.get("interface_scale", 100))
+            except (TypeError, ValueError):
+                scale = 100
+            data["interface_scale"] = max(25, min(200, round(scale / 5) * 5))
             data.setdefault("window_maximized", False)
             data["history_limit"] = clamp_history_limit(data.get("history_limit"))
             if data.get("python_runtime") not in {"system", "folder"}:

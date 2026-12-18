@@ -1465,6 +1465,7 @@ def api_bootstrap():
             "history_limit": storage.history_limit(),
             "last_dir": cfg.get("last_dir") or "",
             "theme": "dark" if cfg.get("theme") == "dark" else "light",
+            "interface_scale": int(cfg.get("interface_scale", 100)),
             "ui_prefs": storage.ui_prefs(),
             "desktop": True,
             "runtime_choice": not runtime.program_pythonw(),
@@ -1513,6 +1514,23 @@ def api_dirty():
     if "dictionary" in data:
         DICT_DIRTY = bool(data.get("dictionary"))
     return jsonify({"ok": True, "dirty": DIRTY, "dictionary": DICT_DIRTY})
+
+
+@app.post("/api/interface-scale")
+def api_interface_scale():
+    data = request.get_json(silent=True) or {}
+    try:
+        scale = int(data.get("scale", 100))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Масштаб должен быть числом от 25 до 200."}), 400
+    if scale < 25 or scale > 200:
+        return jsonify({"error": "Масштаб должен быть от 25 до 200 процентов."}), 400
+    scale = max(25, min(200, round(scale / 5) * 5))
+    cfg = storage.load_config()
+    cfg["interface_scale"] = scale
+    storage.save_config(cfg)
+    applog.add(f"Масштаб интерфейса установлен: {scale}%", where="Настройки", actor=_log_actor())
+    return jsonify({"ok": True, "interface_scale": scale})
 
 
 @app.post("/api/autosave")

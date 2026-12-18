@@ -26,6 +26,14 @@
           <input type="checkbox" tabindex="-1">
         </label>
         <p class="report-settings-hint">При входе в Windows откроется эта копия программы.</p>
+        <div class="interface-scale-settings">
+          <label class="interface-scale-label"><span>Масштаб интерфейса</span><output>125%</output></label>
+          <div class="interface-scale-controls">
+            <input type="range" min="25" max="200" step="5" value="125" tabindex="-1">
+            <button type="button" class="btn small primary" tabindex="-1">Применить</button>
+          </div>
+          <p class="report-settings-hint">От 25% до 200%. Изменение пробное, сохранится только после подтверждения.</p>
+        </div>
         <div class="app-settings-actions">
           <button type="button" class="btn" tabindex="-1">Экспорт настроек</button>
           <button type="button" class="btn" tabindex="-1">Импорт настроек</button>

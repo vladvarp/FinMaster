@@ -2081,6 +2081,7 @@
       if (state.desktop) {
         try {
           payload = await apiGet("/api/bootstrap");
+          applyInterfaceScale(payload.interface_scale || 100);
           state.autosave = !!payload.autosave;
           deskSetDaily(!!payload.daily_backup);
           if (payload.history_limit) history.limit = clampHistoryLimit(payload.history_limit);
@@ -3279,8 +3280,81 @@
     }, 800);
   }
 
+  let interfaceScaleTimer = 0;
+  let interfaceScalePrevious = 100;
+  let interfaceScalePending = 100;
+
+  function normalizeInterfaceScale(value) {
+    const n = Number(value);
+    return Number.isFinite(n) ? Math.max(25, Math.min(200, Math.round(n / 5) * 5)) : 100;
+  }
+
+  function applyInterfaceScale(value) {
+    const scale = normalizeInterfaceScale(value);
+    document.documentElement.style.zoom = String(scale / 100);
+    const range = $("interface-scale-range");
+    const output = $("interface-scale-value");
+    if (range) range.value = String(scale);
+    if (output) output.textContent = scale + "%";
+    return scale;
+  }
+
+  function closeInterfaceScaleConfirm(restore = true) {
+    clearInterval(interfaceScaleTimer);
+    interfaceScaleTimer = 0;
+    $("interface-scale-confirm-modal")?.classList.remove("open");
+    if (restore) applyInterfaceScale(interfaceScalePrevious);
+  }
+
+  async function confirmInterfaceScale() {
+    clearInterval(interfaceScaleTimer);
+    interfaceScaleTimer = 0;
+    try {
+      if (state.desktop) {
+        await apiPost("/api/interface-scale", { scale: interfaceScalePending });
+      } else {
+        localStorage.setItem("finmaster.interfaceScale", String(interfaceScalePending));
+      }
+      $("interface-scale-confirm-modal")?.classList.remove("open");
+      applyInterfaceScale(interfaceScalePending);
+      toast("Масштаб интерфейса сохранён");
+    } catch (err) {
+      applyInterfaceScale(interfaceScalePrevious);
+      $("interface-scale-confirm-modal")?.classList.remove("open");
+      toast(err.message || "Не удалось сохранить масштаб");
+    }
+  }
+
+  function startInterfaceScalePreview() {
+    interfaceScalePrevious = normalizeInterfaceScale(document.documentElement.style.zoom ? Number(document.documentElement.style.zoom) * 100 : $("interface-scale-range")?.dataset.saved || 100);
+    interfaceScalePending = normalizeInterfaceScale($("interface-scale-range")?.value);
+    if (interfaceScalePending === interfaceScalePrevious) {
+      toast("Масштаб уже установлен");
+      return;
+    }
+    applyInterfaceScale(interfaceScalePending);
+    $("interface-scale-confirm-modal")?.classList.add("open");
+    let left = 15;
+    const countdown = $("interface-scale-countdown");
+    if (countdown) countdown.textContent = String(left);
+    clearInterval(interfaceScaleTimer);
+    interfaceScaleTimer = setInterval(() => {
+      left -= 1;
+      if (countdown) countdown.textContent = String(left);
+      if (left <= 0) closeInterfaceScaleConfirm(true);
+    }, 1000);
+  }
+
   function bindAppSettings() {
     watchVoiceJob();
+    $("interface-scale-range")?.addEventListener("input", (e) => {
+      const value = normalizeInterfaceScale(e.target.value);
+      e.target.value = String(value);
+      $("interface-scale-value").textContent = value + "%";
+    });
+    $("interface-scale-apply")?.addEventListener("click", startInterfaceScalePreview);
+    $("interface-scale-confirm")?.addEventListener("click", confirmInterfaceScale);
+    $("interface-scale-revert")?.addEventListener("click", () => closeInterfaceScaleConfirm(true));
     $("btn-settings")?.addEventListener("click", () => openAppSettings("program"));
     $("app-settings-close")?.addEventListener("click", closeAppSettings);
     $("app-settings-modal")?.addEventListener("click", (e) => {

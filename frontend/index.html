@@ -1654,6 +1654,17 @@
     </div>
   </div>
 
+  <div class="modal" id="interface-scale-confirm-modal">
+    <div class="modal-card interface-scale-confirm-card" role="dialog" aria-modal="true" aria-labelledby="interface-scale-confirm-title">
+      <h3 id="interface-scale-confirm-title">Подтвердите масштаб</h3>
+      <p>Проверьте, удобно ли отображается интерфейс. Настройка вернётся к прежнему значению через <strong id="interface-scale-countdown">15</strong> секунд, если вы не подтвердите её.</p>
+      <div class="modal-actions">
+        <button class="btn" type="button" id="interface-scale-revert">Вернуть прежний масштаб</button>
+        <button class="btn primary" type="button" id="interface-scale-confirm">Оставить этот масштаб</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal" id="app-settings-modal">
     <div class="modal-card app-settings-modal" role="dialog" aria-modal="true" aria-labelledby="app-settings-title">
       <div class="modal-title-row">
@@ -1680,6 +1691,14 @@
             <input type="checkbox" id="remote-windows-login" />
           </label>
           <p class="report-settings-hint">При входе в Windows откроется эта копия программы.</p>
+          <div class="interface-scale-settings">
+            <label class="interface-scale-label" for="interface-scale-range">Масштаб интерфейса <output id="interface-scale-value">100%</output></label>
+            <div class="interface-scale-controls">
+              <input id="interface-scale-range" type="range" min="25" max="200" step="5" value="100" aria-label="Масштаб интерфейса от 25 до 200 процентов" />
+              <button type="button" class="btn small primary" id="interface-scale-apply">Применить</button>
+            </div>
+            <p class="report-settings-hint">Изменяет масштаб всего интерфейса, как масштаб страницы в браузере. Новое значение сохранится после подтверждения.</p>
+          </div>
           <div class="app-settings-actions">
             <button type="button" class="btn" id="btn-settings-export">Экспорт настроек</button>
             <button type="button" class="btn" id="btn-settings-import">Импорт настроек</button>
