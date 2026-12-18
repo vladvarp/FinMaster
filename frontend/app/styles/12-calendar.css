@@ -1051,9 +1051,41 @@
   cursor: pointer;
 }
 .gantt-row.is-selected .gantt-head { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 10%, var(--card)) 72%, transparent); }
-.gantt-row.is-line .gantt-head { padding-left: 18px; }
-.gantt-row.is-line .gantt-label b { font-size: 12px; font-weight: 650; }
-.gantt-row.is-line .gantt-track { min-height: 40px; }
+.gantt-row.is-line .gantt-head {
+  position: relative;
+  left: auto;
+  top: auto;
+  bottom: auto;
+  width: 260px;
+  min-height: 40px;
+  padding-left: 18px;
+  background: linear-gradient(90deg, var(--card) 78%, transparent);
+}
+.gantt-row.is-line .gantt-label {
+  overflow: visible;
+  align-items: flex-start;
+}
+.gantt-row.is-line .gantt-label b {
+  display: block;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  font-weight: 650;
+}
+.gantt-row.is-line .gantt-label small {
+  display: block;
+  max-width: 100%;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+}
+.gantt-row.is-line .gantt-track {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-height: 40px;
+}
 .gantt-add-line-date {
   position: relative;
   z-index: 4;
