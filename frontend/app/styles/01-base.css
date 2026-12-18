@@ -4589,3 +4589,7 @@ body.map-panel-resizing { cursor:col-resize!important; user-select:none!importan
 .interface-scale-confirm-card { max-width: 460px; }
 .interface-scale-confirm-card p { line-height: 1.5; }
 .interface-scale-confirm-card strong { color: var(--accent); font-variant-numeric: tabular-nums; }
+
+
+/* Диалог проверки масштаба должен быть поверх окна настроек. */
+#interface-scale-confirm-modal.open { z-index: 2147483647 !important; }
