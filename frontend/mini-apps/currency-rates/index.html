@@ -281,6 +281,64 @@
   </script>
 
   <script src="/mini-apps/currency-rates/app.js"></script>
+  <script>
+    // Собственное меню вместо popup, который браузер рисует системным стилем.
+    (() => {
+      ["sort-currencies", "history-range"].forEach(id => {
+        const select = document.getElementById(id);
+        if (!select) return;
+        const wrap = document.createElement("div");
+        wrap.className = "styled-select";
+        wrap.dataset.selectId = id;
+        const trigger = document.createElement("button");
+        trigger.type = "button";
+        trigger.className = "styled-select-trigger";
+        trigger.setAttribute("aria-haspopup", "listbox");
+        trigger.setAttribute("aria-expanded", "false");
+        const menu = document.createElement("div");
+        menu.className = "styled-select-menu";
+        menu.hidden = true;
+        menu.setAttribute("role", "listbox");
+        const render = () => {
+          trigger.textContent = select.selectedOptions[0]?.textContent || "Выбрать";
+          menu.replaceChildren(...Array.from(select.options, option => {
+            const item = document.createElement("button");
+            item.type = "button";
+            item.className = "styled-select-option" + (option.selected ? " active" : "");
+            item.textContent = option.textContent;
+            item.setAttribute("role", "option");
+            item.setAttribute("aria-selected", String(option.selected));
+            item.addEventListener("click", () => {
+              select.value = option.value;
+              select.dispatchEvent(new Event("change", { bubbles: true }));
+              render();
+              menu.hidden = true;
+              trigger.setAttribute("aria-expanded", "false");
+            });
+            return item;
+          }));
+        };
+        trigger.addEventListener("click", () => {
+          const opening = menu.hidden;
+          document.querySelectorAll(".styled-select-menu").forEach(m => m.hidden = true);
+          document.querySelectorAll(".styled-select-trigger").forEach(b => b.setAttribute("aria-expanded", "false"));
+          menu.hidden = !opening;
+          trigger.setAttribute("aria-expanded", String(opening));
+        });
+        select.addEventListener("change", render);
+        select.hidden = true;
+        select.parentNode.insertBefore(wrap, select);
+        wrap.append(select, trigger, menu);
+        render();
+      });
+      document.addEventListener("pointerdown", event => {
+        if (event.target.closest(".styled-select")) return;
+        document.querySelectorAll(".styled-select-menu").forEach(m => m.hidden = true);
+        document.querySelectorAll(".styled-select-trigger").forEach(b => b.setAttribute("aria-expanded", "false"));
+      });
+    })();
+  </script>
+
 
   <script>
     (() => {
