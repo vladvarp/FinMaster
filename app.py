@@ -68,8 +68,8 @@ app = Flask(__name__, static_folder=FRONTEND, static_url_path="")
 
 
 
-INTERFACE_SCALE_PENDING = 100
-INTERFACE_SCALE_PREVIOUS = 100
+INTERFACE_SCALE_PENDING = max(25, min(200, int(storage.load_config().get('interface_scale', 100) or 100)))
+INTERFACE_SCALE_PREVIOUS = INTERFACE_SCALE_PENDING
 INTERFACE_SCALE_DIALOG = None
 INTERFACE_SCALE_CONFIRMED = False
 
@@ -83,12 +83,16 @@ def _apply_native_interface_scale(value: int) -> bool:
         for control in native.Controls:
             if control.GetType().Name == "WebView2":
                 control.ZoomFactor = factor
+                if MAP_CONTROL is not None:
+                    MAP_CONTROL.ZoomFactor = factor
                 return True
         # pywebview EdgeChromium control may be wrapped by its browser adapter
         browser = getattr(getattr(WINDOW, "gui", None), "browser", None)
         webview_control = getattr(browser, "web_view", None)
         if webview_control is not None:
             webview_control.ZoomFactor = factor
+            if MAP_CONTROL is not None:
+                MAP_CONTROL.ZoomFactor = factor
             return True
         return False
     try:
@@ -150,8 +154,8 @@ def _open_interface_scale_dialog():
 <script>let left=15;const c=document.getElementById('count');const timer=setInterval(()=>{left--;c.textContent=left;if(left<=0){clearInterval(timer);pywebview.api.rollback_interface_scale().then(()=>pywebview.api.close_interface_scale_dialog())}},1000);document.getElementById('yes').onclick=()=>{clearInterval(timer);pywebview.api.confirm_interface_scale().then(()=>pywebview.api.close_interface_scale_dialog())};window.addEventListener('beforeunload',()=>{clearInterval(timer)});</script></html>"""
     INTERFACE_SCALE_DIALOG = webview.create_window(
         "FinMaster — подтверждение масштаба", html=html, width=420, height=300,
-        resizable=False, on_top=True, js_api=InterfaceScaleDialogBridge(),
-        background_color="#f8fafc",
+        resizable=False, on_top=True, parent=WINDOW, modal=True, js_api=InterfaceScaleDialogBridge(),
+        background_color="#0b1220",
     )
     INTERFACE_SCALE_DIALOG.events.closed += _rollback_interface_scale
     return True
@@ -289,6 +293,7 @@ def _create_map_control() -> bool:
         from System.Drawing import Rectangle
         form = WINDOW.native
         control = WebView2()
+        control.ZoomFactor = max(0.25, min(2.0, float(storage.load_config().get('interface_scale', 100) or 100) / 100.0))
         control.Visible = False
         control.Bounds = Rectangle(0, 0, 1, 1)
         form.Controls.Add(control)
@@ -3994,6 +3999,8 @@ def main(splash=None) -> None:
         js_api=DesktopBridge(),
     )
     WINDOW_FULLSCREEN = False
+    INTERFACE_SCALE_PENDING = max(25, min(200, int(storage.load_config().get('interface_scale', 100) or 100)))
+    INTERFACE_SCALE_PREVIOUS = INTERFACE_SCALE_PENDING
 
     def remember_maximized(value: bool) -> None:
         try:
@@ -4042,6 +4049,7 @@ def main(splash=None) -> None:
                     pass
 
         WINDOW.events.loaded += restore_window_state
+        WINDOW.events.shown += lambda: _apply_native_interface_scale(INTERFACE_SCALE_PENDING)
     except Exception:
         pass
 
