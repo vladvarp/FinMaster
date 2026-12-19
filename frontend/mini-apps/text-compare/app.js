@@ -338,16 +338,18 @@
         }
     });
 
-    $("download").addEventListener("click", () => {
-        const fileUrl = URL.createObjectURL(
-            new Blob([diffText], { type: "text/plain;charset=utf-8" })
-        );
-        const link = document.createElement("a");
+    $("copy-text").addEventListener("click", async () => {
+        try {
+            const api = window.pywebview?.api ?? window.parent.pywebview?.api;
+            if (!api?.clipboard_write_text) {
+                throw new Error("Системный буфер обмена недоступен.");
+            }
 
-        link.href = fileUrl;
-        link.download = "text-diff.txt";
-        link.click();
-        URL.revokeObjectURL(fileUrl);
+            await api.clipboard_write_text(diffText);
+            $("status").textContent = "Текст скопирован";
+        } catch {
+            $("status").textContent = "Не удалось скопировать текст в буфер обмена";
+        }
     });
 
     $("left-count").textContent = $("right-count").textContent = "0 строк";
