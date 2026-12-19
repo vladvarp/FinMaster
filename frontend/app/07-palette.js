@@ -738,13 +738,22 @@
       : min
         ? clampAssistantSize(prev.w >= 540 ? prev.w : 560, prev.h || 520)
         : clampAssistantSize(rect.width, rect.height);
-    const x = frame ? frame.x : min && Number.isFinite(prev.x) ? prev.x : rect.left;
-    const y = frame ? frame.y : min && Number.isFinite(prev.y) ? prev.y : rect.top;
+    // getBoundingClientRect() возвращает экранные координаты уже с CSS zoom,
+    // а left/top и размеры задаются в исходных CSS-пикселях.
+    const zoom = Math.max(0.25, Number(document.documentElement.style.zoom) || 1);
+    const x = (frame ? frame.x : min && Number.isFinite(prev.x) ? prev.x * zoom : rect.left) / zoom;
+    const y = (frame ? frame.y : min && Number.isFinite(prev.y) ? prev.y * zoom : rect.top) / zoom;
     const placed = !!(frame?.placed || prev.placed);
+    const savedSize = min
+      ? size
+      : {
+          w: Math.round(size.w / zoom),
+          h: Math.round(size.h / zoom),
+        };
     try {
       localStorage.setItem(
         ASSISTANT_KEY,
-        JSON.stringify({ x, y, w: size.w, h: size.h, min, placed })
+        JSON.stringify({ x, y, w: savedSize.w, h: savedSize.h, min, placed })
       );
     } catch {
       /* ignore */
