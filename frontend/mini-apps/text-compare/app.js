@@ -329,14 +329,6 @@
         });
     });
 
-    $("copy-result").addEventListener("click", async () => {
-        try {
-            await navigator.clipboard.writeText(diffText);
-            $("status").textContent = "Diff скопирован";
-        } catch {
-            $("status").textContent = "Буфер обмена недоступен";
-        }
-    });
 
     $("copy-text").addEventListener("click", async () => {
         try {
