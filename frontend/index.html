@@ -1680,6 +1680,14 @@
             <input type="checkbox" id="remote-windows-login" />
           </label>
           <p class="report-settings-hint">При входе в Windows откроется эта копия программы.</p>
+          <div class="interface-scale-settings">
+            <label class="report-settings-label" for="interface-scale">Масштаб интерфейса <strong id="interface-scale-value">100%</strong></label>
+            <div class="interface-scale-row">
+              <input id="interface-scale" type="range" min="25" max="200" step="5" value="100" />
+              <button type="button" class="btn small primary" id="interface-scale-apply">Применить</button>
+            </div>
+            <p class="report-settings-hint">После применения откроется отдельное окно подтверждения на 15 секунд. Если не подтвердить, прежний масштаб автоматически восстановится.</p>
+          </div>
           <div class="app-settings-actions">
             <button type="button" class="btn" id="btn-settings-export">Экспорт настроек</button>
             <button type="button" class="btn" id="btn-settings-import">Импорт настроек</button>
