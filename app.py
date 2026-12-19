@@ -64,6 +64,24 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 FRONTEND = os.path.join(ROOT, "frontend")
 FAQ_DIR = os.path.join(ROOT, "FAQ")
 
+def _enable_per_monitor_dpi_awareness() -> None:
+    """Включает нативную DPI-awareness Windows до создания окон WebView."""
+    if sys.platform != "win32":
+        return
+    try:
+        ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+        return
+    except Exception:
+        pass
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)
+    except Exception:
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
+
+
 app = Flask(__name__, static_folder=FRONTEND, static_url_path="")
 
 class DesktopBridge:
@@ -3777,6 +3795,8 @@ def run_server(port: int) -> None:
 
 def main(splash=None) -> None:
     global WINDOW, WINDOW_FULLSCREEN, FORCE_CLOSE, DIRTY, SERVER_PORT
+
+    _enable_per_monitor_dpi_awareness()
 
     if sys.platform == "win32" and not owns_instance() and claim_or_handoff(requested_handoff()):
         if splash is not None:
