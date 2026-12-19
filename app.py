@@ -73,39 +73,72 @@ INTERFACE_SCALE_PREVIOUS = INTERFACE_SCALE_PENDING
 INTERFACE_SCALE_DIALOG = None
 INTERFACE_SCALE_CONFIRMED = False
 
-def _apply_native_interface_scale(value: int) -> bool:
-    """Меняет настоящий zoom factor WebView2 главного окна, не CSS-масштаб."""
-    if WINDOW is None or sys.platform != "win32":
+def _apply_window_webview_scale(window, factor: float) -> bool:
+    """Устанавливает ZoomFactor всем WebView2 указанного окна без переключения фокуса."""
+    if window is None:
         return False
-    factor = max(0.25, min(2.0, float(value) / 100.0))
-    def apply():
-        native = WINDOW.native
-        for control in native.Controls:
-            if control.GetType().Name == "WebView2":
-                control.ZoomFactor = factor
-                if MAP_CONTROL is not None:
-                    MAP_CONTROL.ZoomFactor = factor
-                return True
-        # pywebview EdgeChromium control may be wrapped by its browser adapter
-        browser = getattr(getattr(WINDOW, "gui", None), "browser", None)
+    native = getattr(window, "native", None)
+    if native is None:
+        return False
+
+    def apply() -> bool:
+        changed = False
+        try:
+            for control in native.Controls:
+                try:
+                    if control.GetType().Name == "WebView2":
+                        control.ZoomFactor = factor
+                        changed = True
+                except Exception:
+                    continue
+        except Exception:
+            pass
+        browser = getattr(getattr(window, "gui", None), "browser", None)
         webview_control = getattr(browser, "web_view", None)
         if webview_control is not None:
-            webview_control.ZoomFactor = factor
-            if MAP_CONTROL is not None:
-                MAP_CONTROL.ZoomFactor = factor
-            return True
-        return False
+            try:
+                webview_control.ZoomFactor = factor
+                changed = True
+            except Exception:
+                pass
+        return changed
+
     try:
         from System import Action
-        native = WINDOW.native
         if native.InvokeRequired:
             result = []
             native.Invoke(Action(lambda: result.append(apply())))
             return bool(result and result[0])
-        return bool(apply())
-    except Exception as exc:
-        print(f"Не удалось изменить масштаб WebView2: {exc}")
+        return apply()
+    except Exception:
         return False
+
+
+def _apply_native_interface_scale(value: int) -> bool:
+    """Меняет физический ZoomFactor WebView2 основного окна, карты и отдельной справки."""
+    if WINDOW is None or sys.platform != "win32":
+        return False
+    factor = max(0.25, min(2.0, float(value) / 100.0))
+    main_applied = _apply_window_webview_scale(WINDOW, factor)
+
+    # Карта — отдельный WebView2 внутри WinForms. Обновляем его явно:
+    # он не должен зависеть от того, какой WebView сейчас находится в фокусе.
+    if MAP_CONTROL is not None:
+        try:
+            def apply_map():
+                MAP_CONTROL.ZoomFactor = factor
+                return True
+            result = _map_ui_call(apply_map)
+            if result is None:
+                apply_map()
+        except Exception as exc:
+            print(f"Не удалось изменить масштаб карты: {exc}")
+
+    # Справка открывается в другом окне WebView2, поэтому масштаб главного окна
+    # на неё автоматически не распространяется.
+    if GUIDE_WINDOW is not None:
+        _apply_window_webview_scale(GUIDE_WINDOW, factor)
+    return main_applied
 
 
 def _rollback_interface_scale():

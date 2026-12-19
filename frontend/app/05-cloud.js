@@ -3170,6 +3170,7 @@
   function openAppSettings(tab) {
     $("app-settings-modal")?.classList.add("open");
     bindInterfaceScale();
+    initInterfaceScale();
     showSettingsTab(tab || "program");
     refreshVoiceJob().catch(() => {});
   }
