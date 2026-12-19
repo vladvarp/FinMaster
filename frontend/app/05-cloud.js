@@ -3123,8 +3123,66 @@
     if (tab === "program") paintWindowsLogin();
   }
 
+  let scalePrevious = 100;
+  let scalePending = false;
+  function setInterfaceScale(value) {
+    const scale = Math.max(25, Math.min(200, Number(value) || 100));
+    document.documentElement.style.zoom = String(scale / 100);
+    return scale;
+  }
+  async function initInterfaceScale() {
+    try {
+      const data = await apiGet("/api/interface-scale");
+      const scale = setInterfaceScale(data.scale || 100);
+      scalePrevious = scale;
+      const slider = $("interface-scale");
+      const label = $("interface-scale-value");
+      if (slider) slider.value = scale;
+      if (label) label.textContent = scale + "%";
+    } catch {}
+  }
+  function bindInterfaceScale() {
+    const slider = $("interface-scale");
+    const label = $("interface-scale-value");
+    const apply = $("interface-scale-apply");
+    if (!slider || slider.dataset.bound) return;
+    slider.dataset.bound = "1";
+    slider.addEventListener("input", () => { if (label) label.textContent = slider.value + "%"; });
+    apply?.addEventListener("click", () => {
+      if (scalePending) return;
+      setInterfaceScale(slider.value);
+      scalePending = true;
+      const popup = window.open("/interface-scale-confirm", "finmasterScaleConfirm", "width=410,height=310,resizable=no,scrollbars=no");
+      if (!popup) {
+        setInterfaceScale(scalePrevious);
+        scalePending = false;
+        toast("Разрешите отдельное окно подтверждения масштаба.");
+      }
+    });
+    window.addEventListener("message", async (event) => {
+      if (event.origin !== location.origin || !scalePending) return;
+      if (event.data?.type === "finmaster-scale-confirm") {
+        try {
+          const saved = await apiPost("/api/interface-scale", { scale: slider.value });
+          scalePrevious = saved.scale;
+          toast("Масштаб интерфейса сохранён");
+        } catch {
+          setInterfaceScale(scalePrevious);
+          toast("Не удалось сохранить масштаб");
+        }
+      } else if (event.data?.type === "finmaster-scale-rollback") {
+        setInterfaceScale(scalePrevious);
+        slider.value = scalePrevious;
+        if (label) label.textContent = scalePrevious + "%";
+        toast("Масштаб возвращён к прежнему");
+      }
+      scalePending = false;
+    });
+  }
+
   function openAppSettings(tab) {
     $("app-settings-modal")?.classList.add("open");
+    bindInterfaceScale();
     showSettingsTab(tab || "program");
     refreshVoiceJob().catch(() => {});
   }
