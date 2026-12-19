@@ -1131,3 +1131,20 @@ select {
 .history-controls .styled-select[data-select-id="history-range"] {
     margin-right:12px;
 }
+
+
+/* Меню выбора валюты раскрывается поверх содержимого, не сдвигая контролы; отступ от диапазона сохраняется. */
+.history-controls {
+    gap:10px;
+    align-items:flex-start;
+}
+.history-controls .fx-select--compact {
+    position:relative;
+    min-width:0;
+}
+.history-controls .fx-select--compact .fx-select-menu {
+    left:auto;
+    right:0;
+    width:260px;
+    max-width:min(260px, calc(100vw - 28px));
+}
