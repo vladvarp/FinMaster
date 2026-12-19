@@ -1033,7 +1033,7 @@ select {
     width:150px;
 }
 #history-range {
-    width:112px;
+    width:128px;
 }
 
 
@@ -1118,11 +1118,12 @@ select {
     width:150px;
 }
 #history-range {
-    width:112px;
+    width:128px;
 }
 #sort-currencies + .styled-select-trigger {
     width:150px;
 }
 #history-range + .styled-select-trigger {
-    width:112px;
+    width:128px;
+    white-space:nowrap;
 }
