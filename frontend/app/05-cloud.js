@@ -2646,6 +2646,7 @@
   }
 
   window.__finmasterAskConfirm = askConfirm;
+  window.__finmasterCloseConfirm = closeConfirm;
 
   function typeKindWarning(name, prevKind, nextKind) {
     const label = name || "этот тип";
@@ -3123,8 +3124,85 @@
     if (tab === "program") paintWindowsLogin();
   }
 
+  let scalePrevious = 100;
+  let scalePending = false;
+  async function initInterfaceScale() {
+    try {
+      const data = await apiGet("/api/interface-scale");
+      const scale = Math.max(25, Math.min(200, Number(data.scale) || 100));
+      scalePrevious = scale;
+      const slider = $("interface-scale");
+      const label = $("interface-scale-value");
+      if (slider) slider.value = scale;
+      if (label) label.textContent = scale + "%";
+    } catch (error) { console.warn("Не удалось загрузить масштаб интерфейса", error); }
+  }
+  function bindInterfaceScale() {
+    const slider = $("interface-scale");
+    const label = $("interface-scale-value");
+    const apply = $("interface-scale-apply");
+    if (!slider || slider.dataset.bound) return;
+    slider.dataset.bound = "1";
+    slider.addEventListener("input", () => { if (label) label.textContent = slider.value + "%"; });
+    apply?.addEventListener("click", async () => {
+      if (scalePending) return;
+      const api = window.pywebview?.api;
+      if (!api?.interface_scale_preview || !api?.interface_scale_confirm || !api?.interface_scale_rollback || !window.__finmasterAskConfirm) {
+        toast("Масштаб доступен только в настольном окне FinMaster.");
+        return;
+      }
+      scalePending = true;
+      apply.disabled = true;
+      const next = Math.max(25, Math.min(200, Number(slider.value) || 100));
+      let timer = 0;
+      try {
+        const applyPromise = api.interface_scale_preview(next);
+        const choicePromise = window.__finmasterAskConfirm({
+          title: "Подтвердите новый масштаб",
+          text: "Проверьте интерфейс. Автоматический возврат через 15 секунд.",
+          ok: "Оставить этот масштаб",
+          cancel: "Вернуть прежний масштаб"
+        });
+        const applied = await applyPromise;
+        if (!applied) throw new Error("Не удалось применить масштаб WebView2");
+        let left = 15;
+        const textNode = $("confirm-text");
+        timer = window.setInterval(() => {
+          left -= 1;
+          if (textNode) textNode.textContent = "Проверьте интерфейс. Автоматический возврат через " + left + " сек.";
+          if (left <= 0) {
+            window.clearInterval(timer);
+            timer = 0;
+            $("confirm-cancel")?.click();
+          }
+        }, 1000);
+        const confirmed = await choicePromise;
+        if (timer) window.clearInterval(timer);
+        timer = 0;
+        if (confirmed) {
+          if (!await api.interface_scale_confirm()) throw new Error("Не удалось сохранить масштаб");
+          scalePrevious = next;
+        } else {
+          await api.interface_scale_rollback();
+          if (slider) slider.value = scalePrevious;
+          if (label) label.textContent = scalePrevious + "%";
+        }
+      } catch (error) {
+        if (timer) window.clearInterval(timer);
+        window.__finmasterCloseConfirm?.(false);
+        await api.interface_scale_rollback().catch(() => {});
+        toast("Не удалось применить масштаб: " + (error?.message || error));
+      } finally {
+        scalePending = false;
+        apply.disabled = false;
+      }
+    });
+  }
+
   function openAppSettings(tab) {
     $("app-settings-modal")?.classList.add("open");
+    bindInterfaceScale();
+    initInterfaceScale();
     showSettingsTab(tab || "program");
     refreshVoiceJob().catch(() => {});
   }

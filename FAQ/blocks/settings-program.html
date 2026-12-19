@@ -6,6 +6,11 @@
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="stage.css">
   <link rel="stylesheet" href="stand.css">
+  <style>
+    .interface-scale-row { display:flex; align-items:center; gap:12px; }
+    .interface-scale-row input[type="range"] { flex:1 1 auto; min-width:0; width:100%; }
+    .interface-scale-row .btn { flex:0 0 auto; white-space:nowrap; }
+  </style>
 </head>
 <body class="stage">
   <div class="modal-card app-settings-modal">
@@ -26,6 +31,11 @@
           <input type="checkbox" tabindex="-1">
         </label>
         <p class="report-settings-hint">При входе в Windows откроется эта копия программы.</p>
+        <div class="interface-scale-settings">
+          <label class="report-settings-label">Масштаб интерфейса <strong>125%</strong></label>
+          <div class="interface-scale-row"><input type="range" min="25" max="200" step="5" value="125" tabindex="-1"><button class="btn small primary" type="button" tabindex="-1">Применить</button></div>
+          <p class="report-settings-hint">От 25 до 200%. Отдельное окно подтверждения: 15 секунд.</p>
+        </div>
         <div class="app-settings-actions">
           <button type="button" class="btn" tabindex="-1">Экспорт настроек</button>
           <button type="button" class="btn" tabindex="-1">Импорт настроек</button>

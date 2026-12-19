@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("finmaster.theme")==="dark"?"dark":"light"}catch(e){}</script>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="stage.css">
+  <link rel="stylesheet" href="stand.css">
+  <style>
+    .scale-demo { position: relative; }
+    .scale-demo .interface-scale-row { display:flex; align-items:center; gap:12px; }
+    .scale-demo input[type="range"] { flex:1 1 auto; min-width:0; width:100%; }
+    .scale-demo .btn { flex:0 0 auto; white-space:nowrap; }
+    .scale-confirm-preview { margin:18px auto 0; width:min(440px,100%); padding:18px; border:1px solid var(--line, #cbd5e1); border-radius:14px; background:var(--card, #fff); box-shadow:0 12px 32px #0f172a24; text-align:center; }
+    .scale-confirm-preview h4 { margin:0 0 8px; }
+    .scale-confirm-preview p { margin:0 0 12px; }
+    .scale-countdown { font-size:28px; font-weight:700; font-variant-numeric:tabular-nums; margin:8px 0 14px; }
+    .scale-confirm-actions { display:flex; justify-content:center; flex-wrap:wrap; gap:8px; }
+  </style>
+</head>
+<body class="stage">
+  <div class="modal-card app-settings-modal scale-demo">
+    <div class="modal-title-row">
+      <h3>Настройки</h3>
+      <button class="btn ghost" type="button" tabindex="-1">Закрыть</button>
+    </div>
+    <div class="app-settings-tabs" role="tablist">
+      <button type="button" class="app-settings-tab is-on" tabindex="-1">Программа</button>
+      <button type="button" class="app-settings-tab" tabindex="-1">Отчёт</button>
+      <button type="button" class="app-settings-tab" tabindex="-1">Голос</button>
+      <button type="button" class="app-settings-tab" tabindex="-1">Среда</button>
+    </div>
+    <div class="app-settings-body">
+      <div class="app-settings-pane">
+        <label class="report-settings-label" for="scale-preview">Масштаб интерфейса <strong>125%</strong></label>
+        <div class="interface-scale-row">
+          <input id="scale-preview" type="range" min="25" max="200" step="5" value="125" tabindex="-1">
+          <button class="btn small primary" type="button" tabindex="-1">Применить</button>
+        </div>
+        <p class="report-settings-hint">Выберите размер интерфейса и нажмите «Применить».</p>
+      </div>
+    </div>
+    <div class="scale-confirm-preview" role="dialog" aria-modal="true" aria-label="Подтверждение масштаба">
+      <h4>Оставить новый масштаб?</h4>
+      <p>Проверьте, удобно ли читать текст и расположены ли элементы на своих местах.</p>
+      <div class="scale-countdown">15 секунд</div>
+      <div class="scale-confirm-actions">
+        <button class="btn small" type="button" tabindex="-1">Вернуть прежний масштаб</button>
+        <button class="btn small primary" type="button" tabindex="-1">Оставить этот масштаб</button>
+      </div>
+    </div>
+  </div>
+  <script src="chrome.js"></script>
+  <script src="fit.js"></script>
+</body>
+</html>

@@ -49,6 +49,7 @@ def _blank_config() -> dict[str, Any]:
         "autosave": False,
         "last_dir": "",
         "theme": "light",
+        "interface_scale": 100,
         "window_maximized": False,
         "history_limit": HISTORY_LIMIT_DEFAULT,
         "python_runtime": "folder",

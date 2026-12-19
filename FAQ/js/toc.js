@@ -319,6 +319,7 @@ window.FAQ_TOC = [
       { id: "settings", title: "Где лежат настройки", keys: "appdata config документы экспорт импорт fms архив голос словарь копия дня", subs: [
         { id: "okno", title: "Окно" },
         { id: "programma", title: "Программа" },
+        { id: "masshtab", title: "Масштаб" },
         { id: "arhiv-nastroek", title: "Архив настроек" },
         { id: "otchety-i-sluzhebnye-papki", title: "Отчёты и служебные папки" },
       ] },
