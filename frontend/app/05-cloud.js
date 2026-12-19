@@ -3125,21 +3125,19 @@
 
   let scalePrevious = 100;
   let scalePending = false;
-  function setInterfaceScale(value) {
-    const scale = Math.max(25, Math.min(200, Number(value) || 100));
-    document.documentElement.style.zoom = String(scale / 100);
-    return scale;
-  }
   async function initInterfaceScale() {
     try {
       const data = await apiGet("/api/interface-scale");
-      const scale = setInterfaceScale(data.scale || 100);
+      const scale = Math.max(25, Math.min(200, Number(data.scale) || 100));
+      if (window.pywebview?.api?.interface_scale_preview) {
+        await window.pywebview.api.interface_scale_preview(scale);
+      }
       scalePrevious = scale;
       const slider = $("interface-scale");
       const label = $("interface-scale-value");
       if (slider) slider.value = scale;
       if (label) label.textContent = scale + "%";
-    } catch {}
+    } catch (error) { console.warn("Не удалось загрузить масштаб интерфейса", error); }
   }
   function bindInterfaceScale() {
     const slider = $("interface-scale");
@@ -3148,44 +3146,27 @@
     if (!slider || slider.dataset.bound) return;
     slider.dataset.bound = "1";
     slider.addEventListener("input", () => { if (label) label.textContent = slider.value + "%"; });
-    apply?.addEventListener("click", () => {
+    apply?.addEventListener("click", async () => {
       if (scalePending) return;
-      setInterfaceScale(slider.value);
+      if (!window.pywebview?.api?.interface_scale_preview || !window.pywebview?.api?.interface_scale_open_confirm) {
+        toast("Масштаб доступен только в настольном окне FinMaster.");
+        return;
+      }
       scalePending = true;
-      const popup = window.open("/interface-scale-confirm", "finmasterScaleConfirm", "width=410,height=310,resizable=no,scrollbars=no");
-      if (!popup) {
-        setInterfaceScale(scalePrevious);
+      const next = Math.max(25, Math.min(200, Number(slider.value) || 100));
+      try {
+        const applied = await window.pywebview.api.interface_scale_preview(next);
+        if (!applied) throw new Error("WebView2 не применил ZoomFactor");
+        const opened = await window.pywebview.api.interface_scale_open_confirm();
+        if (!opened) throw new Error("Не удалось открыть окно подтверждения");
+        scalePrevious = next;
+      } catch (error) {
+        await window.pywebview.api.interface_scale_rollback();
         scalePending = false;
-        toast("Разрешите отдельное окно подтверждения масштаба.");
-      } else {
-        const monitor = setInterval(() => {
-          if (!popup.closed || !scalePending) return;
-          clearInterval(monitor);
-          setInterfaceScale(scalePrevious);
-          if (slider) slider.value = scalePrevious;
-          if (label) label.textContent = scalePrevious + "%";
-          scalePending = false;
-        }, 250);
+        toast("Не удалось применить масштаб: " + (error?.message || error));
       }
-    });
-    window.addEventListener("message", async (event) => {
-      if (event.origin !== location.origin || !scalePending) return;
-      if (event.data?.type === "finmaster-scale-confirm") {
-        try {
-          const saved = await apiPost("/api/interface-scale", { scale: slider.value });
-          scalePrevious = saved.scale;
-          toast("Масштаб интерфейса сохранён");
-        } catch {
-          setInterfaceScale(scalePrevious);
-          toast("Не удалось сохранить масштаб");
-        }
-      } else if (event.data?.type === "finmaster-scale-rollback") {
-        setInterfaceScale(scalePrevious);
-        slider.value = scalePrevious;
-        if (label) label.textContent = scalePrevious + "%";
-        toast("Масштаб возвращён к прежнему");
-      }
-      scalePending = false;
+      // Диалог подтверждения сам сохраняет значение и восстанавливает прежнее по таймеру.
+      window.setTimeout(() => { scalePending = false; }, 16000);
     });
   }
 
