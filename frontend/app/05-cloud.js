@@ -2646,6 +2646,7 @@
   }
 
   window.__finmasterAskConfirm = askConfirm;
+  window.__finmasterCloseConfirm = closeConfirm;
 
   function typeKindWarning(name, prevKind, nextKind) {
     const label = name || "этот тип";
@@ -3145,25 +3146,56 @@
     slider.addEventListener("input", () => { if (label) label.textContent = slider.value + "%"; });
     apply?.addEventListener("click", async () => {
       if (scalePending) return;
-      if (!window.pywebview?.api?.interface_scale_preview || !window.pywebview?.api?.interface_scale_open_confirm) {
+      const api = window.pywebview?.api;
+      if (!api?.interface_scale_preview || !api?.interface_scale_confirm || !api?.interface_scale_rollback || !window.__finmasterAskConfirm) {
         toast("Масштаб доступен только в настольном окне FinMaster.");
         return;
       }
       scalePending = true;
+      apply.disabled = true;
       const next = Math.max(25, Math.min(200, Number(slider.value) || 100));
+      let timer = 0;
       try {
-        const applied = await window.pywebview.api.interface_scale_preview(next);
-        if (!applied) throw new Error("WebView2 не применил ZoomFactor");
-        const opened = await window.pywebview.api.interface_scale_open_confirm();
-        if (!opened) throw new Error("Не удалось открыть окно подтверждения");
-        scalePrevious = next;
+        const applyPromise = api.interface_scale_preview(next);
+        const choicePromise = window.__finmasterAskConfirm({
+          title: "Подтвердите новый масштаб",
+          text: "Проверьте интерфейс. Автоматический возврат через 15 секунд.",
+          ok: "Оставить этот масштаб",
+          cancel: "Вернуть прежний масштаб"
+        });
+        const applied = await applyPromise;
+        if (!applied) throw new Error("Не удалось применить масштаб WebView2");
+        let left = 15;
+        const textNode = $("confirm-text");
+        timer = window.setInterval(() => {
+          left -= 1;
+          if (textNode) textNode.textContent = "Проверьте интерфейс. Автоматический возврат через " + left + " сек.";
+          if (left <= 0) {
+            window.clearInterval(timer);
+            timer = 0;
+            $("confirm-cancel")?.click();
+          }
+        }, 1000);
+        const confirmed = await choicePromise;
+        if (timer) window.clearInterval(timer);
+        timer = 0;
+        if (confirmed) {
+          if (!await api.interface_scale_confirm()) throw new Error("Не удалось сохранить масштаб");
+          scalePrevious = next;
+        } else {
+          await api.interface_scale_rollback();
+          if (slider) slider.value = scalePrevious;
+          if (label) label.textContent = scalePrevious + "%";
+        }
       } catch (error) {
-        await window.pywebview.api.interface_scale_rollback();
-        scalePending = false;
+        if (timer) window.clearInterval(timer);
+        window.__finmasterCloseConfirm?.(false);
+        await api.interface_scale_rollback().catch(() => {});
         toast("Не удалось применить масштаб: " + (error?.message || error));
+      } finally {
+        scalePending = false;
+        apply.disabled = false;
       }
-      // Диалог подтверждения сам сохраняет значение и восстанавливает прежнее по таймеру.
-      window.setTimeout(() => { scalePending = false; }, 16000);
     });
   }
 

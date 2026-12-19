@@ -70,11 +70,10 @@ app = Flask(__name__, static_folder=FRONTEND, static_url_path="")
 
 INTERFACE_SCALE_PENDING = max(25, min(200, int(storage.load_config().get('interface_scale', 100) or 100)))
 INTERFACE_SCALE_PREVIOUS = INTERFACE_SCALE_PENDING
-INTERFACE_SCALE_DIALOG = None
 INTERFACE_SCALE_CONFIRMED = False
 
 def _apply_window_webview_scale(window, factor: float) -> bool:
-    """Устанавливает ZoomFactor всем WebView2 указанного окна без переключения фокуса."""
+    """Асинхронно меняет ZoomFactor всех вложенных WebView2 указанного окна."""
     if window is None:
         return False
     native = getattr(window, "native", None)
@@ -83,16 +82,24 @@ def _apply_window_webview_scale(window, factor: float) -> bool:
 
     def apply() -> bool:
         changed = False
-        try:
-            for control in native.Controls:
-                try:
-                    if control.GetType().Name == "WebView2":
-                        control.ZoomFactor = factor
-                        changed = True
-                except Exception:
-                    continue
-        except Exception:
-            pass
+
+        def visit(controls):
+            nonlocal changed
+            try:
+                for control in controls:
+                    try:
+                        if control.GetType().Name == "WebView2":
+                            control.ZoomFactor = factor
+                            changed = True
+                        children = getattr(control, "Controls", None)
+                        if children is not None and children.Count:
+                            visit(children)
+                    except Exception:
+                        continue
+            except Exception:
+                pass
+
+        visit(native.Controls)
         browser = getattr(getattr(window, "gui", None), "browser", None)
         webview_control = getattr(browser, "web_view", None)
         if webview_control is not None:
@@ -105,41 +112,41 @@ def _apply_window_webview_scale(window, factor: float) -> bool:
 
     try:
         from System import Action
-        if native.InvokeRequired:
-            result = []
-            native.Invoke(Action(lambda: result.append(apply())))
-            return bool(result and result[0])
+        if getattr(native, "IsHandleCreated", False):
+            native.BeginInvoke(Action(apply))
+            return True
         return apply()
-    except Exception:
+    except Exception as exc:
+        print(f"Не удалось запланировать изменение масштаба WebView2: {exc}")
         return False
 
 
 def _apply_native_interface_scale(value: int) -> bool:
-    """Меняет физический ZoomFactor WebView2 основного окна, карты и отдельной справки."""
+    """Асинхронно применяет ZoomFactor к основному окну, карте и FAQ."""
     if WINDOW is None or sys.platform != "win32":
         return False
     factor = max(0.25, min(2.0, float(value) / 100.0))
     main_applied = _apply_window_webview_scale(WINDOW, factor)
 
-    # Карта — отдельный WebView2 внутри WinForms. Обновляем его явно:
-    # он не должен зависеть от того, какой WebView сейчас находится в фокусе.
     if MAP_CONTROL is not None:
         try:
+            from System import Action
+            native = WINDOW.native
             def apply_map():
-                MAP_CONTROL.ZoomFactor = factor
-                return True
-            result = _map_ui_call(apply_map)
-            if result is None:
+                try:
+                    MAP_CONTROL.ZoomFactor = factor
+                except Exception as exc:
+                    print(f"Не удалось изменить масштаб карты: {exc}")
+            if getattr(native, "IsHandleCreated", False):
+                native.BeginInvoke(Action(apply_map))
+            else:
                 apply_map()
         except Exception as exc:
-            print(f"Не удалось изменить масштаб карты: {exc}")
+            print(f"Не удалось запланировать масштаб карты: {exc}")
 
-    # Справка открывается в другом окне WebView2, поэтому масштаб главного окна
-    # на неё автоматически не распространяется.
     if GUIDE_WINDOW is not None:
         _apply_window_webview_scale(GUIDE_WINDOW, factor)
     return main_applied
-
 
 def _rollback_interface_scale():
     global INTERFACE_SCALE_CONFIRMED
@@ -154,60 +161,24 @@ def _save_interface_scale(value: int) -> bool:
     return True
 
 
-class InterfaceScaleDialogBridge:
-    def confirm_interface_scale(self):
-        global INTERFACE_SCALE_CONFIRMED
-        _save_interface_scale(INTERFACE_SCALE_PENDING)
-        INTERFACE_SCALE_CONFIRMED = True
-        return True
-
-    def rollback_interface_scale(self):
-        _rollback_interface_scale()
-        return True
-
-    def close_interface_scale_dialog(self):
-        global INTERFACE_SCALE_DIALOG
-        _rollback_interface_scale()
-        try:
-            if INTERFACE_SCALE_DIALOG is not None:
-                INTERFACE_SCALE_DIALOG.destroy()
-        except Exception:
-            pass
-        INTERFACE_SCALE_DIALOG = None
-        return True
-
-
-def _open_interface_scale_dialog():
-    global INTERFACE_SCALE_DIALOG, INTERFACE_SCALE_CONFIRMED
-    import webview
-    INTERFACE_SCALE_CONFIRMED = False
-    html = """<!doctype html><html lang="ru"><meta charset="utf-8"><title>Подтверждение масштаба</title>
-<style>body{font:14px Segoe UI,sans-serif;background:#0b1220;color:#e5e7eb;margin:0;padding:22px;text-align:center}main{max-width:330px;margin:auto;background:#111827;border:1px solid #263449;border-radius:12px;padding:22px}h2{font-size:19px;margin:0 0 12px;color:#f8fafc}#count{font-size:30px;font-weight:700;color:#60a5fa;margin:12px}button{border:1px solid #3b82f6;border-radius:8px;padding:11px 20px;font-weight:600;background:#2563eb;color:white;cursor:pointer}p{color:#9ca3af;line-height:1.5}</style>
-<main><h2>Подтвердите новый масштаб</h2><p>Проверьте, удобно ли пользоваться интерфейсом. Если не подтвердить, прежний масштаб восстановится автоматически.</p><div id="count">15</div><button id="yes">Оставить этот масштаб</button></main>
-<script>let left=15;const c=document.getElementById('count');const timer=setInterval(()=>{left--;c.textContent=left;if(left<=0){clearInterval(timer);pywebview.api.rollback_interface_scale().then(()=>pywebview.api.close_interface_scale_dialog())}},1000);document.getElementById('yes').onclick=()=>{clearInterval(timer);pywebview.api.confirm_interface_scale().then(()=>pywebview.api.close_interface_scale_dialog())};window.addEventListener('beforeunload',()=>{clearInterval(timer)});</script></html>"""
-    INTERFACE_SCALE_DIALOG = webview.create_window(
-        "FinMaster — подтверждение масштаба", html=html, width=420, height=300,
-        resizable=False, on_top=True, js_api=InterfaceScaleDialogBridge(),
-        background_color="#0b1220",
-    )
-    INTERFACE_SCALE_DIALOG.events.closed += _rollback_interface_scale
-    return True
-
-
 class DesktopBridge:
     """Локальные функции для интерфейса pywebview."""
 
     def interface_scale_preview(self, value: int) -> bool:
-        global INTERFACE_SCALE_PENDING, INTERFACE_SCALE_PREVIOUS
+        global INTERFACE_SCALE_PENDING, INTERFACE_SCALE_PREVIOUS, INTERFACE_SCALE_CONFIRMED
         try:
             INTERFACE_SCALE_PENDING = max(25, min(200, int(value)))
             INTERFACE_SCALE_PREVIOUS = int(storage.load_config().get("interface_scale", 100) or 100)
+            INTERFACE_SCALE_CONFIRMED = False
         except (TypeError, ValueError):
             return False
         return _apply_native_interface_scale(INTERFACE_SCALE_PENDING)
 
-    def interface_scale_open_confirm(self) -> bool:
-        return _open_interface_scale_dialog()
+    def interface_scale_confirm(self) -> bool:
+        global INTERFACE_SCALE_CONFIRMED
+        _save_interface_scale(INTERFACE_SCALE_PENDING)
+        INTERFACE_SCALE_CONFIRMED = True
+        return True
 
     def interface_scale_rollback(self) -> bool:
         _rollback_interface_scale()
@@ -326,7 +297,7 @@ def _create_map_control() -> bool:
         from System.Drawing import Rectangle
         form = WINDOW.native
         control = WebView2()
-        control.ZoomFactor = max(0.25, min(2.0, float(storage.load_config().get('interface_scale', 100) or 100) / 100.0))
+        control.ZoomFactor = max(0.25, min(2.0, float(INTERFACE_SCALE_PENDING) / 100.0))
         control.Visible = False
         control.Bounds = Rectangle(0, 0, 1, 1)
         form.Controls.Add(control)
@@ -1264,6 +1235,7 @@ def _open_guide_window() -> None:
 
     try:
         GUIDE_WINDOW.events.closed += forget
+        GUIDE_WINDOW.events.loaded += lambda: _apply_native_interface_scale(INTERFACE_SCALE_PENDING)
     except Exception:
         pass
 
