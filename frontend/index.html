@@ -1682,9 +1682,9 @@
           <p class="report-settings-hint">При входе в Windows откроется эта копия программы.</p>
           <div class="interface-scale-settings">
             <label class="report-settings-label" for="interface-scale">Масштаб интерфейса <strong id="interface-scale-value">100%</strong></label>
-            <div class="interface-scale-row">
-              <input id="interface-scale" type="range" min="25" max="200" step="5" value="100" />
-              <button type="button" class="btn small primary" id="interface-scale-apply">Применить</button>
+            <div class="interface-scale-row" style="display:flex; align-items:center; gap:12px; width:100%;">
+              <input id="interface-scale" type="range" min="25" max="200" step="5" value="100" style="flex:1 1 auto; min-width:0; width:100%;" />
+              <button type="button" class="btn small primary" id="interface-scale-apply" style="flex:0 0 auto; white-space:nowrap;">Применить</button>
             </div>
             <p class="report-settings-hint">После применения появится окно подтверждения на 15 секунд. Если не подтвердить, прежний масштаб автоматически восстановится.</p>
           </div>
