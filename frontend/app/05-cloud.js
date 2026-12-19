@@ -3157,6 +3157,15 @@
         setInterfaceScale(scalePrevious);
         scalePending = false;
         toast("Разрешите отдельное окно подтверждения масштаба.");
+      } else {
+        const monitor = setInterval(() => {
+          if (!popup.closed || !scalePending) return;
+          clearInterval(monitor);
+          setInterfaceScale(scalePrevious);
+          if (slider) slider.value = scalePrevious;
+          if (label) label.textContent = scalePrevious + "%";
+          scalePending = false;
+        }, 250);
       }
     });
     window.addEventListener("message", async (event) => {
