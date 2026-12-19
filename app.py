@@ -1473,6 +1473,24 @@ def api_bootstrap():
     )
 
 
+@app.get("/api/interface-scale")
+def api_interface_scale_get():
+    return jsonify({"scale": int(storage.load_config().get("interface_scale", 100) or 100)})
+
+
+@app.post("/api/interface-scale")
+def api_interface_scale_set():
+    data = request.get_json(silent=True) or {}
+    try:
+        scale = max(25, min(200, int(data.get("scale", 100))))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Масштаб должен быть числом от 25 до 200."}), 400
+    cfg = storage.load_config()
+    cfg["interface_scale"] = scale
+    storage.save_config(cfg)
+    return jsonify({"ok": True, "scale": scale})
+
+
 @app.get("/api/runtime")
 def api_runtime():
     return jsonify(runtime.status())
