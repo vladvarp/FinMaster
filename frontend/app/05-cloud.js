@@ -1373,6 +1373,7 @@
       '[role="listbox"]:not([hidden])',
       '[role="tooltip"]:not([hidden])',
       "#history-panel:not([hidden])",
+      "#dictionary-layer.open:not(.is-fold)",
       ".file-menu:not([hidden])",
     ];
 
