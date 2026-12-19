@@ -1473,6 +1473,15 @@ def api_bootstrap():
     )
 
 
+@app.get("/interface-scale-confirm")
+def interface_scale_confirm_window():
+    return """
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Подтверждение масштаба</title>
+<style>body{font:15px Segoe UI,sans-serif;background:#f8fafc;color:#172033;margin:0;padding:24px;text-align:center}main{max-width:330px;margin:auto}h2{font-size:20px;margin:0 0 12px}#count{font-size:32px;font-weight:700;color:#0f766e;margin:12px}button{border:0;border-radius:8px;padding:11px 20px;font-weight:600;background:#0f766e;color:white;cursor:pointer}p{color:#536174;line-height:1.45}</style><main><h2>Подтвердите новый масштаб</h2><p>Проверьте, удобно ли пользоваться интерфейсом. Если не подтвердить, настройки автоматически вернутся.</p><div id="count">15</div><button id="yes">Оставить этот масштаб</button></main>
+<script>let left=15;const c=document.getElementById('count');const t=setInterval(()=>{left--;c.textContent=left;if(left<=0){clearInterval(t);try{opener.postMessage({type:'finmaster-scale-rollback'},location.origin)}catch(e){}window.close()}},1000);document.getElementById('yes').onclick=()=>{clearInterval(t);try{opener.postMessage({type:'finmaster-scale-confirm'},location.origin)}catch(e){}window.close()};</script></html>
+"""
+
+
 @app.get("/api/interface-scale")
 def api_interface_scale_get():
     return jsonify({"scale": int(storage.load_config().get("interface_scale", 100) or 100)})
