@@ -1135,7 +1135,7 @@ select {
 
 /* Меню выбора валюты раскрывается поверх содержимого, не сдвигая контролы; отступ от диапазона сохраняется. */
 .history-controls {
-    gap:10px;
+    gap:16px;
     align-items:flex-start;
 }
 .history-controls .fx-select--compact {
