@@ -314,12 +314,17 @@
     document.querySelectorAll("[data-copy]").forEach((button) => {
         button.addEventListener("click", async () => {
             try {
-                const text = await navigator.clipboard.readText();
+                const api = window.pywebview?.api ?? window.parent.pywebview?.api;
+                if (!api?.clipboard_read_text) {
+                    throw new Error("Системный буфер обмена недоступен.");
+                }
+
+                const text = await api.clipboard_read_text();
                 $(button.dataset.copy).value = text;
                 compareTexts();
                 $("status").textContent = "Текст вставлен";
             } catch {
-                $("status").textContent = "Разрешите доступ к буферу обмена";
+                $("status").textContent = "Не удалось прочитать системный буфер обмена";
             }
         });
     });
