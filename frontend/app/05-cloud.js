@@ -3129,9 +3129,6 @@
     try {
       const data = await apiGet("/api/interface-scale");
       const scale = Math.max(25, Math.min(200, Number(data.scale) || 100));
-      if (window.pywebview?.api?.interface_scale_preview) {
-        await window.pywebview.api.interface_scale_preview(scale);
-      }
       scalePrevious = scale;
       const slider = $("interface-scale");
       const label = $("interface-scale-value");
