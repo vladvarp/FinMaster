@@ -66,8 +66,115 @@ FAQ_DIR = os.path.join(ROOT, "FAQ")
 
 app = Flask(__name__, static_folder=FRONTEND, static_url_path="")
 
+
+
+INTERFACE_SCALE_PENDING = 100
+INTERFACE_SCALE_PREVIOUS = 100
+INTERFACE_SCALE_DIALOG = None
+INTERFACE_SCALE_CONFIRMED = False
+
+def _apply_native_interface_scale(value: int) -> bool:
+    """Меняет настоящий zoom factor WebView2 главного окна, не CSS-масштаб."""
+    if WINDOW is None or sys.platform != "win32":
+        return False
+    factor = max(0.25, min(2.0, float(value) / 100.0))
+    def apply():
+        native = WINDOW.native
+        for control in native.Controls:
+            if control.GetType().Name == "WebView2":
+                control.ZoomFactor = factor
+                return True
+        # pywebview EdgeChromium control may be wrapped by its browser adapter
+        browser = getattr(getattr(WINDOW, "gui", None), "browser", None)
+        webview_control = getattr(browser, "web_view", None)
+        if webview_control is not None:
+            webview_control.ZoomFactor = factor
+            return True
+        return False
+    try:
+        from System import Action
+        native = WINDOW.native
+        if native.InvokeRequired:
+            result = []
+            native.Invoke(Action(lambda: result.append(apply())))
+            return bool(result and result[0])
+        return bool(apply())
+    except Exception as exc:
+        print(f"Не удалось изменить масштаб WebView2: {exc}")
+        return False
+
+
+def _rollback_interface_scale():
+    global INTERFACE_SCALE_CONFIRMED
+    if not INTERFACE_SCALE_CONFIRMED:
+        _apply_native_interface_scale(INTERFACE_SCALE_PREVIOUS)
+
+
+def _save_interface_scale(value: int) -> bool:
+    cfg = storage.load_config()
+    cfg["interface_scale"] = int(value)
+    storage.save_config(cfg)
+    return True
+
+
+class InterfaceScaleDialogBridge:
+    def confirm_interface_scale(self):
+        global INTERFACE_SCALE_CONFIRMED
+        _save_interface_scale(INTERFACE_SCALE_PENDING)
+        INTERFACE_SCALE_CONFIRMED = True
+        return True
+
+    def rollback_interface_scale(self):
+        _rollback_interface_scale()
+        return True
+
+    def close_interface_scale_dialog(self):
+        global INTERFACE_SCALE_DIALOG
+        _rollback_interface_scale()
+        try:
+            if INTERFACE_SCALE_DIALOG is not None:
+                INTERFACE_SCALE_DIALOG.destroy()
+        except Exception:
+            pass
+        INTERFACE_SCALE_DIALOG = None
+        return True
+
+
+def _open_interface_scale_dialog():
+    global INTERFACE_SCALE_DIALOG, INTERFACE_SCALE_CONFIRMED
+    import webview
+    INTERFACE_SCALE_CONFIRMED = False
+    html = """<!doctype html><html lang="ru"><meta charset="utf-8"><title>Подтверждение масштаба</title>
+<style>body{font:15px Segoe UI,sans-serif;background:#f8fafc;color:#172033;margin:0;padding:24px;text-align:center}main{max-width:330px;margin:auto}h2{font-size:20px;margin:0 0 12px}#count{font-size:32px;font-weight:700;color:#0f766e;margin:12px}button{border:0;border-radius:8px;padding:11px 20px;font-weight:600;background:#0f766e;color:white;cursor:pointer}p{color:#536174;line-height:1.45}</style>
+<main><h2>Подтвердите новый масштаб</h2><p>Проверьте, удобно ли пользоваться интерфейсом. Если не подтвердить, прежний масштаб восстановится автоматически.</p><div id="count">15</div><button id="yes">Оставить этот масштаб</button></main>
+<script>let left=15;const c=document.getElementById('count');const timer=setInterval(()=>{left--;c.textContent=left;if(left<=0){clearInterval(timer);pywebview.api.rollback_interface_scale().then(()=>pywebview.api.close_interface_scale_dialog())}},1000);document.getElementById('yes').onclick=()=>{clearInterval(timer);pywebview.api.confirm_interface_scale().then(()=>pywebview.api.close_interface_scale_dialog())};window.addEventListener('beforeunload',()=>{clearInterval(timer)});</script></html>"""
+    INTERFACE_SCALE_DIALOG = webview.create_window(
+        "FinMaster — подтверждение масштаба", html=html, width=420, height=300,
+        resizable=False, on_top=True, js_api=InterfaceScaleDialogBridge(),
+        background_color="#f8fafc",
+    )
+    INTERFACE_SCALE_DIALOG.events.closed += _rollback_interface_scale
+    return True
+
+
 class DesktopBridge:
     """Локальные функции для интерфейса pywebview."""
+
+    def interface_scale_preview(self, value: int) -> bool:
+        global INTERFACE_SCALE_PENDING, INTERFACE_SCALE_PREVIOUS
+        try:
+            INTERFACE_SCALE_PENDING = max(25, min(200, int(value)))
+            INTERFACE_SCALE_PREVIOUS = int(storage.load_config().get("interface_scale", 100) or 100)
+        except (TypeError, ValueError):
+            return False
+        return _apply_native_interface_scale(INTERFACE_SCALE_PENDING)
+
+    def interface_scale_open_confirm(self) -> bool:
+        return _open_interface_scale_dialog()
+
+    def interface_scale_rollback(self) -> bool:
+        _rollback_interface_scale()
+        return True
 
     def clipboard_read_text(self) -> str:
         from backend.clipboard import read_text_from_clipboard
