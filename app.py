@@ -154,7 +154,7 @@ def _open_interface_scale_dialog():
 <script>let left=15;const c=document.getElementById('count');const timer=setInterval(()=>{left--;c.textContent=left;if(left<=0){clearInterval(timer);pywebview.api.rollback_interface_scale().then(()=>pywebview.api.close_interface_scale_dialog())}},1000);document.getElementById('yes').onclick=()=>{clearInterval(timer);pywebview.api.confirm_interface_scale().then(()=>pywebview.api.close_interface_scale_dialog())};window.addEventListener('beforeunload',()=>{clearInterval(timer)});</script></html>"""
     INTERFACE_SCALE_DIALOG = webview.create_window(
         "FinMaster — подтверждение масштаба", html=html, width=420, height=300,
-        resizable=False, on_top=True, parent=WINDOW, modal=True, js_api=InterfaceScaleDialogBridge(),
+        resizable=False, on_top=True, js_api=InterfaceScaleDialogBridge(),
         background_color="#0b1220",
     )
     INTERFACE_SCALE_DIALOG.events.closed += _rollback_interface_scale
