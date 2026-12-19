@@ -1030,7 +1030,7 @@ select {
     color:var(--ink);
 }
 #sort-currencies {
-    width:150px;
+    width:180px;
 }
 #history-range {
     width:128px;
@@ -1115,15 +1115,19 @@ select {
     color:var(--accent);
 }
 #sort-currencies {
-    width:150px;
+    width:180px;
 }
 #history-range {
     width:128px;
 }
 #sort-currencies + .styled-select-trigger {
-    width:150px;
+    width:180px;
+    white-space:nowrap;
 }
 #history-range + .styled-select-trigger {
     width:128px;
     white-space:nowrap;
+}
+.history-controls .styled-select[data-select-id="history-range"] {
+    margin-right:12px;
 }
