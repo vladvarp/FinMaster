@@ -4603,6 +4603,7 @@
       btn.addEventListener("click", () => applySharePreset(btn.dataset.sharePreset));
     });
     $("share-copy-text").addEventListener("click", copyShareText);
+    $("share-copy-tab").addEventListener("click", copyShareTab);
     $("share-copy").addEventListener("click", copySharePng);
     $("share-save").addEventListener("click", saveSharePng);
     $("share-grand")?.addEventListener("change", (e) => {
@@ -6747,6 +6748,43 @@
       reader.onerror = reject;
       reader.readAsDataURL(blob);
     });
+  }
+
+  function shareToTab() {
+    const blocks = selectedShareBlocks();
+    if (!blocks.length) throw new Error("Выберите заказы и строки для снимка");
+    const fields = currentShareFields();
+    const cols = SHARE_FIELDS.filter((f) => f.kind === "col" && fields.includes(f.id));
+    if (!cols.length) throw new Error("Включите хотя бы одну колонку таблицы");
+    const cleanCell = (value) => String(value ?? "").replace(/\t/g, " ").replace(/\r?\n/g, " ").trim();
+    const out = [];
+    blocks.forEach(({ order, lines }, bi) => {
+      if (bi) out.push("");
+      const rows = [cols.map((c) => c.label), ...lines.map((line) => cols.map((c) => String(shareLineValue(line, c.id) ?? "—")))];
+      const foot = shareFooterCells(cols, lines);
+      if (foot && foot.some(Boolean)) rows.push(foot.map((v) => v || ""));
+      rows.forEach((row) => out.push(row.map(cleanCell).join("\t")));
+    });
+    return out.join("\n");
+  }
+
+  async function copyShareTab() {
+    try {
+      const text = shareToTab();
+      if (state.desktop) {
+        await apiPost("/api/clipboard-text", { text });
+        toast("Таблица скопирована — вставьте в Excel (Ctrl+V)");
+        return;
+      }
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        toast("Таблица скопирована — вставьте в Excel (Ctrl+V)");
+        return;
+      }
+      throw new Error("clipboard");
+    } catch (err) {
+      toast(`Не удалось скопировать таблицу: ${err.message || err}`);
+    }
   }
 
   async function copyShareText() {
