@@ -2281,6 +2281,16 @@
       const planner = bp.nodes.find((item) => item.id === nodeId && item.type === "planner");
       if (planner) {
         const changed = plannerUseLayout(planner, plannerCard.dataset.plannerLayout);
+        if (changed) {
+          const graph = computeGraph(bp);
+          const layout = plannerActive(planner);
+          const individual = layout ? graph.values?.[`${planner.id}:height-in:${layout.id}`] : null;
+          const global = graph.values?.[`${planner.id}:height-global-in`] ?? graph.values?.[`${planner.id}:height-in`];
+          const incomingHeight = Number.isFinite(individual) ? individual : global;
+          const model = plannerModel(planner, Number.isFinite(incomingHeight) ? incomingHeight : null);
+          const summary = nodeEl.querySelector(".calc-node-sub");
+          if (summary) summary.textContent = `пол ${fmtShort(model.floor)} м² · ${model.walls.length} стен · h ${fmtShort(model.height)} м`;
+        }
         session.selected = planner.id;
         session.selectedLink = "";
         nodeEl.querySelectorAll(".calc-film-card[data-planner-layout]").forEach((card) => {
