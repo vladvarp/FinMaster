@@ -3777,6 +3777,7 @@
         }
         const statusCounts = [...statusCountsMap];
         const typeCounts = [...typeCountsMap];
+        const orderMapAddress = (state.doc?.map_addresses || []).find((item) => (Array.isArray(item.order_ids) ? item.order_ids.map(String) : item.order_id != null ? [String(item.order_id)] : []).includes(String(order.id)) && Number.isFinite(Number(item.lon)) && Number.isFinite(Number(item.lat)));
         const cardLinesCompact = ordersLinesCompactOverrides.has(order.id)
           ? ordersLinesCompactOverrides.get(order.id)
           : ordersLinesCompact;
@@ -3802,6 +3803,7 @@
             <button class="btn small primary" data-act="payall" title="Допишет оплату до итога. Если дата уже стоит, спросит, менять ли её на сегодня">Оплатить все</button>
             <button class="btn icon small order-lines-toggle" type="button" data-act="toggle-order-lines" title="${cardLinesCompact ? "Развернуть позиции заказа" : "Свернуть позиции заказа"}" aria-label="${cardLinesCompact ? "Развернуть позиции заказа" : "Свернуть позиции заказа"}" aria-pressed="${cardLinesCompact ? "true" : "false"}">${cardLinesCompact ? "▤" : "▥"}</button>
             ${cardLinesCompact ? "" : `<button class="btn icon small order-bulk-toggle" type="button" data-act="toggle-bulk" title="Массовые действия" aria-label="Массовые действия" aria-expanded="${openOrderBulkActions.has(order.id) ? "true" : "false"}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6h7m4 0h5M4 12h3m4 0h9M4 18h9m4 0h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="13" cy="6" r="2" fill="var(--card)" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="12" r="2" fill="var(--card)" stroke="currentColor" stroke-width="1.8"/><circle cx="15" cy="18" r="2" fill="var(--card)" stroke="currentColor" stroke-width="1.8"/></svg></button>`}
+            ${orderMapAddress ? `<button type="button" class="btn icon small order-map-open" data-act="open-order-map" data-order-id="${esc(order.id)}" title="Открыть заказ на карте" aria-label="Открыть заказ на карте"><svg class="lucide lucide-map" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15"/><path d="M15 6v15"/></svg></button>` : ""}
             <button type="button" class="note-btn ${order.notes ? "has-note" : ""}" data-act="notes" title="Заметки к заказу" aria-label="Заметки к заказу">i</button>
           </div>
           <div class="order-notes">
