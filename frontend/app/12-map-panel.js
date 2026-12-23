@@ -487,6 +487,24 @@
   window.addEventListener("pointercancel",finishMapPanelResize);
   mapPanelResize?.addEventListener("lostpointercapture",finishMapPanelResize);
   window.__fmMapPanelRefresh = refresh;
+  window.__fmMapOpenOrder = async orderId => {
+    mapPanelReadDocument();
+    normalizeAddresses();
+    const marker = address(orderId);
+    if (!marker) return false;
+    document.querySelector('nav button[data-view="map"]')?.click();
+    const city = String(marker.city || "shakhty").replace(/[^a-z0-9-]/gi, "");
+    const markerUrl = marker.url && parse(marker.url)?.type === "address"
+      ? marker.url
+      : "https://2gis.ru/" + city + "/geo/" + (marker.geo_id ? String(marker.geo_id) + "/" : "") + encodeURIComponent(coord(marker));
+    try {
+      await navigate(markerUrl);
+      return true;
+    } catch (error) {
+      notify(error.message || "Не удалось открыть метку заказа");
+      return false;
+    }
+  };
   refresh();
 }
 })();

@@ -1404,6 +1404,11 @@
       if (!open) requestAnimationFrame(() => noteRow?.querySelector("textarea")?.focus());
       return;
     }
+    if (act === "open-order-map") {
+      const orderId = e.target.closest("[data-order-id]")?.dataset.orderId || order.id;
+      if (typeof window.__fmMapOpenOrder === "function") window.__fmMapOpenOrder(orderId);
+      return;
+    }
     if (act === "notes") {
       const panel = card.querySelector(".order-notes");
       const btn = card.querySelector(".note-btn");
