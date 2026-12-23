@@ -4792,7 +4792,7 @@
     });
   }
 
-  const ORDERS_PAGE_SIZE = 30;
+  const ORDERS_PAGE_SIZE = 15;
   let ordersCurrentPage = 1;
   let ordersAnchorId = "";
   let ordersAnchorTop = 12;
