@@ -99,14 +99,15 @@
     const firstAvailable = firstMonth + "-01";
     const recentStart = forecastDayShift(lastMonthEnd, -364);
     const historyStart = recentStart > firstAvailable ? recentStart : firstAvailable;
+    const today = new Date();
+    const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
     const historyDays = [];
-    for (let day = historyStart; day <= lastMonthEnd; day = forecastDayShift(day, 1)) historyDays.push(day);
+    for (let day = historyStart; day <= todayKey; day = forecastDayShift(day, 1)) historyDays.push(day);
 
-    const futureStart = future[0] + "-01";
     const lastFutureMonth = future[future.length - 1];
     const futureEnd = forecastDayShift(forecastMonthShift(lastFutureMonth, 1) + "-01", -1);
     const futureDays = [];
-    for (let day = futureStart; day <= futureEnd; day = forecastDayShift(day, 1)) futureDays.push(day);
+    for (let day = forecastDayShift(todayKey, 1); day <= futureEnd; day = forecastDayShift(day, 1)) futureDays.push(day);
 
     const actualValues = historyDays.map((day) => forecastMetricValue(history.daily.get(day) || { revenue: 0, paid: 0, cost: 0 }, metric));
     const lead = actualValues.length ? actualValues[actualValues.length - 1] : 0;
@@ -806,7 +807,7 @@
     if (horizonBox) horizonBox.value = String(horizon);
     const savedMode = state.doc?.ui?.forecast_mode;
     forecastUi.mode = ["monthly", "dates", "daily"].includes(savedMode) ? savedMode : "monthly";
-    forecastUi.hideZeroDays = state.doc?.ui?.forecast_hide_zero_days === true;
+    forecastUi.hideZeroDays = state.doc?.ui?.forecast_hide_zero_days !== false;
     const modeButton = $("forecast-mode-switch");
     if (modeButton) {
       const details = forecastModeDetails(forecastUi.mode);
