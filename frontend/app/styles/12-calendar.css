@@ -26,6 +26,17 @@
   border-color: transparent;
   color: #fff;
 }
+
+/* Компактный режим уменьшает высоту самой полосы навигатора, а не кнопок управления. */
+#view-calendar.is-cal-nav-compact .tl-nav { margin-bottom: 4px; }
+#view-calendar.is-cal-nav-compact .tl-nav-meta { margin-bottom: 2px; font-size: 10px; }
+#view-calendar.is-cal-nav-compact .tl-nav-track {
+  height: max(34px, calc(12px + var(--lanes, 1) * 5px));
+  max-height: 90px;
+  border-radius: 7px;
+}
+#view-calendar.is-cal-nav-compact .tl-nav-bars { top: 10px; bottom: 4px; }
+#view-calendar.is-cal-nav-compact .tl-nav-tick { padding: 1px 3px; font-size: 8px; }
 .cal-nav .cal-filter-menu { left: auto; right: 0; }
 .cal-title {
   display: inline-flex;
