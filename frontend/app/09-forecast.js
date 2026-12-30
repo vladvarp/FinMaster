@@ -292,14 +292,14 @@
 
   function forecastDailySeries(history, future, metric, allowNegative) {
     const firstMonth = history.months[0];
-    const lastMonth = history.months[history.months.length - 1];
-    const lastMonthEnd = forecastDayShift(forecastMonthShift(lastMonth, 1) + "-01", -1);
+    const today = new Date();
+    const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
     const historyDays = [];
-    for (let day = firstMonth + "-01"; day <= lastMonthEnd; day = forecastDayShift(day, 1)) historyDays.push(day);
+    for (let day = firstMonth + "-01"; day <= todayKey; day = forecastDayShift(day, 1)) historyDays.push(day);
     const actualValues = historyDays.map((day) => forecastMetricValue(history.daily.get(day) || { revenue: 0, paid: 0, cost: 0 }, metric));
     const futureEnd = forecastDayShift(forecastMonthShift(future[future.length - 1], 1) + "-01", -1);
     const futureDays = [];
-    for (let day = forecastDayShift(lastMonthEnd, 1); day <= futureEnd; day = forecastDayShift(day, 1)) futureDays.push(day);
+    for (let day = forecastDayShift(todayKey, 1); day <= futureEnd; day = forecastDayShift(day, 1)) futureDays.push(day);
 
     const calendar = forecastDailyFit(historyDays, actualValues, futureDays, allowNegative);
     const models = [{
