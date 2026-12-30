@@ -810,12 +810,14 @@
     forecastUi.hideZeroDays = state.doc?.ui?.forecast_hide_zero_days !== false;
     const modeButton = $("forecast-mode-switch");
     if (modeButton) {
-      const details = forecastModeDetails(forecastUi.mode);
       modeButton.hidden = !byPayment;
-      modeButton.innerHTML = details.icon;
-      modeButton.title = "Режим: " + details.label + " · Нажмите, чтобы включить: " + details.next;
-      modeButton.setAttribute("aria-label", modeButton.title);
-      modeButton.setAttribute("aria-pressed", String(byPayment));
+      const modes = ["monthly", "dates", "daily"];
+      modeButton.querySelectorAll("[data-forecast-mode]").forEach((button) => {
+        const mode = button.dataset.forecastMode;
+        button.innerHTML = forecastModeDetails(mode).icon;
+        button.classList.toggle("active", mode === forecastUi.mode);
+        button.setAttribute("aria-pressed", String(mode === forecastUi.mode));
+      });
     }
     const zeroToggle = $("forecast-zero-toggle");
     const dateChartMode = byPayment && forecastUi.mode !== "monthly";
@@ -1244,11 +1246,9 @@
       if (state.view === "forecast") renderForecast();
     });
     $("view-forecast")?.addEventListener("click", (event) => {
-      const toggle = event.target.closest("[data-forecast-mode-toggle]");
-      if (toggle && state.doc && payFactOn("forecast")) {
-        const modes = ["monthly", "dates", "daily"];
-        const current = modes.includes(forecastUi.mode) ? forecastUi.mode : "monthly";
-        const next = modes[(modes.indexOf(current) + 1) % modes.length];
+      const modePick = event.target.closest("[data-forecast-mode]");
+      if (modePick && state.doc && payFactOn("forecast")) {
+        const next = modePick.dataset.forecastMode;
         const ui = state.doc.ui && typeof state.doc.ui === "object" ? state.doc.ui : (state.doc.ui = {});
         if (ui.forecast_mode !== next) {
           ui.forecast_mode = next;
