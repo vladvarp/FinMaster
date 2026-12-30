@@ -26,6 +26,12 @@
   border-color: transparent;
   color: #fff;
 }
+
+#view-calendar.is-cal-nav-compact .cal-nav { gap: 4px; }
+#view-calendar.is-cal-nav-compact .cal-nav > .btn:not(.cal-ico) { min-height: 28px; padding: 3px 8px; }
+#view-calendar.is-cal-nav-compact .cal-nav .cal-ico { width: 28px; min-width: 28px; height: 28px; padding: 4px; }
+#view-calendar.is-cal-nav-compact .cal-nav .cal-ico svg { width: 15px; height: 15px; }
+#view-calendar.is-cal-nav-compact .cal-title { min-width: 140px; font-size: 13px; }
 .cal-nav .cal-filter-menu { left: auto; right: 0; }
 .cal-title {
   display: inline-flex;

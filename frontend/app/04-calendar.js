@@ -1628,6 +1628,7 @@
         viewFrom: null,
         viewDays: TL_DEFAULT_DAYS,
         followOrder: readCalFollow(),
+        navCompact: readCalNavCompact(),
         hidePause: readCalHidePause(),
         showUndated: readCalShowUndated(),
       };
@@ -1639,6 +1640,17 @@
       state.calendar.anchor = clockToday();
     }
     return state.calendar;
+  }
+
+  function readCalNavCompact() {
+    try {
+      const raw = localStorage.getItem(LS_CAL_NAV_COMPACT);
+      if (raw === "false" || raw === "0") return false;
+      if (raw === "true" || raw === "1") return true;
+    } catch {
+      /* ignore */
+    }
+    return false;
   }
 
   function readCalFollow() {
@@ -2361,6 +2373,13 @@
       off.weekends.join() !== DEFAULT_WEEKENDS.join() || off.offDays.length > 0 || off.workDays.length > 0;
     weekendBtn?.classList.toggle("active", customOff);
     weekendBtn?.setAttribute("aria-expanded", String(!!weekendOpen));
+    const navCompact = cal.navCompact === true;
+    $("view-calendar")?.classList.toggle("is-cal-nav-compact", navCompact);
+    const navCompactBtn = $("cal-nav-compact");
+    navCompactBtn?.classList.toggle("active", navCompact);
+    navCompactBtn?.setAttribute("aria-pressed", String(navCompact));
+    navCompactBtn?.setAttribute("title", navCompact ? "Вернуть обычную высоту навигатора" : "Сделать навигатор компактнее");
+    if (navCompactBtn) navCompactBtn.hidden = cal.mode !== "timeline";
     const followBtn = $("cal-follow");
     const followOn = cal.followOrder !== false;
     followBtn?.classList.toggle("active", followOn);
@@ -3488,6 +3507,13 @@
         toast("Сначала выделите день");
         return;
       }
+      renderCalendar();
+      return;
+    }
+    if (e.target.closest("#cal-nav-compact")) {
+      const cal = calendarState();
+      cal.navCompact = cal.navCompact !== true;
+      persistPref(LS_CAL_NAV_COMPACT, JSON.stringify(cal.navCompact), { now: true });
       renderCalendar();
       return;
     }

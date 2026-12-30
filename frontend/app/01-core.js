@@ -45,6 +45,7 @@
   const LS_CHARTS = "finmaster.charts";
   /** localStorage окна программы не переживает перезапуск — эти ключи дублируются в config.json. */
   const LS_CAL_FOLLOW = "finmaster.calFollow";
+  const LS_CAL_NAV_COMPACT = "finmaster.calNavCompact";
   const LS_CAL_HIDE_PAUSE = "finmaster.calHidePause";
   const LS_CAL_SHOW_UNDATED = "finmaster.calShowUndated";
   const LS_CAL_COLORS = "finmaster.calColors";
@@ -59,6 +60,7 @@
     "finmaster.shareGrand": "share_grand",
     "finmaster.formulaProfiles": "formula_profiles",
     [LS_CAL_FOLLOW]: "cal_follow",
+    [LS_CAL_NAV_COMPACT]: "cal_nav_compact",
     [LS_CAL_HIDE_PAUSE]: "cal_hide_pause",
     [LS_CAL_SHOW_UNDATED]: "cal_show_undated",
     [LS_CAL_COLORS]: "cal_colors",
