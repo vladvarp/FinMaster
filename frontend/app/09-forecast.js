@@ -99,14 +99,15 @@
     const firstAvailable = firstMonth + "-01";
     const recentStart = forecastDayShift(lastMonthEnd, -364);
     const historyStart = recentStart > firstAvailable ? recentStart : firstAvailable;
+    const today = new Date();
+    const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
     const historyDays = [];
-    for (let day = historyStart; day <= lastMonthEnd; day = forecastDayShift(day, 1)) historyDays.push(day);
+    for (let day = historyStart; day <= todayKey; day = forecastDayShift(day, 1)) historyDays.push(day);
 
-    const futureStart = future[0] + "-01";
     const lastFutureMonth = future[future.length - 1];
     const futureEnd = forecastDayShift(forecastMonthShift(lastFutureMonth, 1) + "-01", -1);
     const futureDays = [];
-    for (let day = futureStart; day <= futureEnd; day = forecastDayShift(day, 1)) futureDays.push(day);
+    for (let day = forecastDayShift(todayKey, 1); day <= futureEnd; day = forecastDayShift(day, 1)) futureDays.push(day);
 
     const actualValues = historyDays.map((day) => forecastMetricValue(history.daily.get(day) || { revenue: 0, paid: 0, cost: 0 }, metric));
     const lead = actualValues.length ? actualValues[actualValues.length - 1] : 0;
@@ -292,14 +293,14 @@
 
   function forecastDailySeries(history, future, metric, allowNegative) {
     const firstMonth = history.months[0];
-    const lastMonth = history.months[history.months.length - 1];
-    const lastMonthEnd = forecastDayShift(forecastMonthShift(lastMonth, 1) + "-01", -1);
+    const today = new Date();
+    const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
     const historyDays = [];
-    for (let day = firstMonth + "-01"; day <= lastMonthEnd; day = forecastDayShift(day, 1)) historyDays.push(day);
+    for (let day = firstMonth + "-01"; day <= todayKey; day = forecastDayShift(day, 1)) historyDays.push(day);
     const actualValues = historyDays.map((day) => forecastMetricValue(history.daily.get(day) || { revenue: 0, paid: 0, cost: 0 }, metric));
     const futureEnd = forecastDayShift(forecastMonthShift(future[future.length - 1], 1) + "-01", -1);
     const futureDays = [];
-    for (let day = forecastDayShift(lastMonthEnd, 1); day <= futureEnd; day = forecastDayShift(day, 1)) futureDays.push(day);
+    for (let day = forecastDayShift(todayKey, 1); day <= futureEnd; day = forecastDayShift(day, 1)) futureDays.push(day);
 
     const calendar = forecastDailyFit(historyDays, actualValues, futureDays, allowNegative);
     const models = [{
@@ -806,15 +807,17 @@
     if (horizonBox) horizonBox.value = String(horizon);
     const savedMode = state.doc?.ui?.forecast_mode;
     forecastUi.mode = ["monthly", "dates", "daily"].includes(savedMode) ? savedMode : "monthly";
-    forecastUi.hideZeroDays = state.doc?.ui?.forecast_hide_zero_days === true;
+    forecastUi.hideZeroDays = state.doc?.ui?.forecast_hide_zero_days !== false;
     const modeButton = $("forecast-mode-switch");
     if (modeButton) {
-      const details = forecastModeDetails(forecastUi.mode);
       modeButton.hidden = !byPayment;
-      modeButton.innerHTML = details.icon;
-      modeButton.title = "Режим: " + details.label + " · Нажмите, чтобы включить: " + details.next;
-      modeButton.setAttribute("aria-label", modeButton.title);
-      modeButton.setAttribute("aria-pressed", String(byPayment));
+      const modes = ["monthly", "dates", "daily"];
+      modeButton.querySelectorAll("[data-forecast-mode]").forEach((button) => {
+        const mode = button.dataset.forecastMode;
+        button.innerHTML = forecastModeDetails(mode).icon;
+        button.classList.toggle("active", mode === forecastUi.mode);
+        button.setAttribute("aria-pressed", String(mode === forecastUi.mode));
+      });
     }
     const zeroToggle = $("forecast-zero-toggle");
     const dateChartMode = byPayment && forecastUi.mode !== "monthly";
@@ -1243,11 +1246,9 @@
       if (state.view === "forecast") renderForecast();
     });
     $("view-forecast")?.addEventListener("click", (event) => {
-      const toggle = event.target.closest("[data-forecast-mode-toggle]");
-      if (toggle && state.doc && payFactOn("forecast")) {
-        const modes = ["monthly", "dates", "daily"];
-        const current = modes.includes(forecastUi.mode) ? forecastUi.mode : "monthly";
-        const next = modes[(modes.indexOf(current) + 1) % modes.length];
+      const modePick = event.target.closest("[data-forecast-mode]");
+      if (modePick && state.doc && payFactOn("forecast")) {
+        const next = modePick.dataset.forecastMode;
         const ui = state.doc.ui && typeof state.doc.ui === "object" ? state.doc.ui : (state.doc.ui = {});
         if (ui.forecast_mode !== next) {
           ui.forecast_mode = next;

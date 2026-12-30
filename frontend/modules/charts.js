@@ -200,10 +200,30 @@ const FinCharts = (() => {
 
   function bindEvents(inst) {
     const canvas = inst.canvas;
+    let pointerStart = null;
+    let dragged = false;
+    canvas.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      pointerStart = { x: e.clientX, y: e.clientY };
+      dragged = false;
+    });
     canvas.addEventListener("pointermove", (e) => {
+      if (pointerStart && Math.hypot(e.clientX - pointerStart.x, e.clientY - pointerStart.y) > 5) {
+        dragged = true;
+      }
       const rect = canvas.getBoundingClientRect();
       inst.pointer = { x: e.clientX - rect.left, y: e.clientY - rect.top };
       hitTest(inst);
+    });
+    canvas.addEventListener("pointerup", () => {
+      if (pointerStart) {
+        if (dragged) canvas.dataset.ignoreNextChartClick = "1";
+        pointerStart = null;
+      }
+    });
+    canvas.addEventListener("pointercancel", () => {
+      pointerStart = null;
+      dragged = false;
     });
     canvas.addEventListener("pointerleave", () => {
       inst.pointer = null;
@@ -214,6 +234,10 @@ const FinCharts = (() => {
       hideTip(inst);
     });
     canvas.addEventListener("click", (e) => {
+      if (canvas.dataset.ignoreNextChartClick) {
+        delete canvas.dataset.ignoreNextChartClick;
+        return;
+      }
       if (!["line", "bar"].includes(inst.type) || typeof inst.opts?.onPick !== "function") return;
       const rect = canvas.getBoundingClientRect();
       inst.pointer = { x: e.clientX - rect.left, y: e.clientY - rect.top };

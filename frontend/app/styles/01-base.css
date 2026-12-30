@@ -824,17 +824,35 @@ input[type="search"]::-webkit-search-decoration {
   white-space: nowrap;
 }
 .pay-fact:has(input:checked) { color: var(--ink); }
-.forecast-mode-button[hidden] { display: none !important; }
-.forecast-mode-button {
+.forecast-mode-switch[hidden] { display: none !important; }
+.forecast-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg-2);
+}
+.forecast-mode-option {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  min-width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
 }
-.forecast-mode-button svg { display: block; }
+.forecast-mode-option svg { display: block; width: 17px; height: 17px; }
+.forecast-mode-option.active {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line);
+}
 .chart-legend { display: flex; flex-wrap: wrap; gap: 6px; }
 .chart-leg {
   display: inline-flex;
