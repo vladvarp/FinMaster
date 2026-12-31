@@ -3245,9 +3245,9 @@
         indicator.remove();
         return;
       }
-      const status = String(line.status || "без статуса");
+      const status = workStatusMeta(lineWorkProxy(order, line)).label;
       indicator.style.setProperty("--line-indicator-color", color);
-      indicator.title = `Статус позиции: ${status}`;
+      indicator.title = `Состояние в календаре: ${status}`;
       indicator.setAttribute("aria-label", indicator.title);
     });
   }
@@ -3921,9 +3921,9 @@
     const t = lineTotals(line);
     const oid = order?.id || "";
     const indicatorColor = calendarLineIndicatorColor(order, line);
-    const indicatorStatus = String(line.status || "без статуса");
+    const indicatorStatus = workStatusMeta(lineWorkProxy(order, line)).label;
     const calendarIndicator = indicatorColor
-      ? `<i class="line-calendar-indicator" data-calendar-line-indicator data-order-id="${esc(oid)}" data-line-id="${esc(line.id)}" style="--line-indicator-color:${esc(indicatorColor)}" title="Статус позиции: ${esc(indicatorStatus)}" aria-label="Статус позиции: ${esc(indicatorStatus)}"></i>`
+      ? `<i class="line-calendar-indicator" data-calendar-line-indicator data-order-id="${esc(oid)}" data-line-id="${esc(line.id)}" style="--line-indicator-color:${esc(indicatorColor)}" title="Состояние в календаре: ${esc(indicatorStatus)}" aria-label="Состояние в календаре: ${esc(indicatorStatus)}"></i>`
       : "";
     const lockQty = calcLockFor(oid, line.id, "qty");
     const lockPrice = calcLockFor(oid, line.id, "price");
