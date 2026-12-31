@@ -8,8 +8,16 @@
 
 **Единая модель данных, граф расчётов и аналитика поверх рабочего процесса.**
 
+<div align="center">
+
+<a href="https://github.com/vladvarp/FinMaster/releases/download/FinMaster/FinMaster.exe">
+  <img src="https://img.shields.io/badge/⬇%20Скачать%20FinMaster-Windows%20%7C%20EXE-00C9A7?style=for-the-badge&logo=windows&logoColor=white" alt="Скачать FinMaster">
+</a>
+
+</div>
+
 <p>
-  <a href="FAQ/index.html"><strong>Технический FAQ</strong></a> ·
+  <a href="https://vladvarp.github.io/FinMaster/#about"><strong>Технический FAQ</strong></a> ·
   <a href="https://github.com/vladvarp/FinMaster/releases">Релизы</a> ·
   <a href="https://github.com/vladvarp/FinMaster/issues">Обсуждения и ошибки</a> ·
   <a href="https://t.me/Var_production">Связь с разработчиком</a>
@@ -114,9 +122,9 @@ flowchart TB
 
 <div align="center">
 
-<a href="FAQ/index.html"><img src="https://img.shields.io/badge/FinMaster-Technical_FAQ-0F766E?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Открыть технический FAQ"></a>
+<a href="https://vladvarp.github.io/FinMaster/#about"><img src="https://img.shields.io/badge/FinMaster-Technical_FAQ-0F766E?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Открыть технический FAQ"></a>
 
-**[Открыть FAQ →](FAQ/index.html)**
+**[Открыть FAQ →](https://vladvarp.github.io/FinMaster/#about)**
 
 </div>
 
