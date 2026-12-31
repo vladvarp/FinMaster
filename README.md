@@ -69,32 +69,32 @@ FinMaster — настольное приложение для управлен�
 ```mermaid
 flowchart TB
     subgraph Clients["Клиентские интерфейсы"]
-        Desktop["Desktop · WebView2"]
-        Mobile["Mobile · смартфон"]
-        Browser["Browser · /desk"]
-        Telegram["Telegram Bot / Mini App"]
+        Desktop["Настольное приложение · WebView2"]
+        Mobile["Мобильный интерфейс · смартфон"]
+        Browser["Браузерный интерфейс · /desk"]
+        Telegram["Telegram · бот и Mini App"]
     end
 
-    subgraph Runtime["Локальный runtime"]
-        Shell["FinMaster.exe / launcher"]
-        Python["Python runtime"]
-        Flask["Flask application"]
-        API["HTTP API · session/token checks"]
+    subgraph Runtime["Локальная среда выполнения"]
+        Shell["FinMaster.exe · загрузчик"]
+        Python["Среда Python"]
+        Flask["Приложение Flask"]
+        API["HTTP API · проверка сессий и токенов"]
     end
 
-    subgraph Core["Application core"]
-        Document["Document model · .fmaster"]
-        Finance["Finance & normalization"]
-        Remote["Remote sessions & sync"]
-        Storage["Storage · backups · history"]
-        Modules["Frontend modules"]
+    subgraph Core["Ядро приложения"]
+        Document["Модель документа · .fmaster"]
+        Finance["Финансы и нормализация данных"]
+        Remote["Удалённые сессии и синхронизация"]
+        Storage["Хранилище · резервные копии · история"]
+        Modules["Модули интерфейса"]
     end
 
-    subgraph Persistence["Local persistence"]
-        Reports["Report files"]
-        Config["config.json"]
-        Secrets["secrets.bin"]
-        Backups["Backup history"]
+    subgraph Persistence["Локальное хранение"]
+        Reports["Файлы отчётов"]
+        Config["config.json · настройки"]
+        Secrets["secrets.bin · секреты"]
+        Backups["История резервных копий"]
     end
 
     Desktop --> Flask
